@@ -1,0 +1,233 @@
+import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { randomBytes, randomUUID, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { spawn } from 'node:child_process';
+import { AppError, statuses, uuid, text, intake, edit, range, day, csvCell } from './lib/domain.mjs';
+import { sqliteStore, supabaseStore } from './lib/store.mjs';
+
+import {itemInput,snapshot,changes,margin} from './lib/catalog.mjs';
+import {createTracker} from './lib/tracking.mjs';
+
+const base=path.dirname(fileURLToPath(import.meta.url));
+const files=new Map([
+  ['/', ['public/index.html','text/html; charset=utf-8']],
+  ['/app.css',['public/app.css','text/css; charset=utf-8']],
+  ['/app.js',['public/app.js','text/javascript; charset=utf-8']],
+  ['/favicon.svg',['public/favicon.svg','image/svg+xml']]
+]);
+const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
+  'X-Frame-Options':'DENY','Permissions-Policy':'camera=(), microphone=(), geolocation=()',
+  'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"};
+const digest=s=>createHash('sha256').update(String(s)).digest();
+const equal=(a,b)=>timingSafeEqual(digest(a),digest(b));
+function json(res,status,value){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(value));}
+async function body(req){
+  if(!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type']||''))throw new AppError(415,'Очікується JSON.');
+  if(Number(req.headers['content-length']||0)>16384)throw new AppError(413,'Завеликий запит.');
+  let size=0;const chunks=[];
+  for await(const chunk of req){size+=chunk.length;if(size>16384)throw new AppError(413,'Завеликий запит.');chunks.push(chunk);}
+  try{return JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{throw new AppError(400,'Некоректний JSON.');}
+}
+function filters(p){
+  const r=range(p),status=p.get('status')||'',source=p.get('source')||'',q=text(p.get('q')||'',80);
+  if((status&&!Object.hasOwn(statuses,status))||(source&&!/^[a-z0-9][a-z0-9-]{0,63}$/.test(source)))throw new AppError(400,'Перевірте фільтри.');
+  return {...r,status,source,q};
+}
+export async function createCrmServer({env=process.env,store:given, demo=false, trackingFetch=fetch}={}){
+  const production=env.NODE_ENV==='production'||Boolean(env.RENDER_EXTERNAL_URL);
+  if(demo&&production)throw Error('Demo is local only.');
+  const originValue=env.PUBLIC_BASE_URL||env.RENDER_EXTERNAL_URL;let origin='';
+  if(originValue){const u=new URL(originValue);if(u.username||u.password||u.search||u.hash||u.pathname!=='/'||!['http:','https:'].includes(u.protocol)||(production&&u.protocol!=='https:'))throw Error('Invalid public origin.');origin=u.origin;}
+  if(production&&!origin)throw Error('Set PUBLIC_BASE_URL or RENDER_EXTERNAL_URL.');
+  if(!demo&&(!env.CRM_USERNAME||!env.CRM_PASSWORD||env.CRM_PASSWORD.length<12||!env.CRM_INGEST_TOKEN||env.CRM_INGEST_TOKEN.length<32))throw Error('Set CRM_USERNAME, CRM_PASSWORD (12+), CRM_INGEST_TOKEN (32+).');
+  if(production&&(!env.SUPABASE_URL||!env.SUPABASE_SECRET_KEY))throw Error('Production requires Supabase durable storage.');
+  if(Boolean(env.SUPABASE_URL)!==Boolean(env.SUPABASE_SECRET_KEY))throw Error('Set both Supabase variables.');
+  const store=given||(demo?await sqliteStore(':memory:'):env.SUPABASE_URL?supabaseStore(env):await sqliteStore(env.CRM_DB_PATH||'data/crm.sqlite'));
+  // Notify signed-in tabs about writes. Data still comes from the regular authenticated routes.
+  const streams=new Map();
+  function send(res,message){
+    const session=streams.get(res);
+    if(!demo && !(sessions.get(session)>Date.now())){
+      streams.delete(res);
+      res.end('event: signed-out\ndata: end\n\n');
+    }else if(res.destroyed||!res.write(message)){
+      streams.delete(res);
+      res.destroy();
+    }
+  }
+  function notify(){
+    for(const res of streams.keys())send(res,'data: changed\n\n');
+  }
+  const storage=demo?'demo':env.SUPABASE_URL?'supabase':'sqlite';
+  const tracker=createTracker(store,env.NOVA_POSHTA_API_KEY,trackingFetch,notify,!demo);
+  async function checkNewNumber(lead,previous=null){
+    if(!tracker.enabled||!lead.ttn||lead.ttn===previous)return lead;
+    // A temporary carrier failure must not undo a stored order.
+    try{return await tracker.refresh(lead);}catch{return lead;}
+  }
+  if(demo&&!given){
+    const examples=[['Розкладачка','rozkladachka','Розкладачка Primaveo',2499],['Ноутбуки','noutbuky','Ноутбук 15″',18990],['Дім плюс+','dim-plus','Садовий стілець',1299]];
+    const names=['Олена Коваль','Андрій Бондар','Марія Шевчук','Ігор Мельник','Софія Литвин','Олексій Сокіл'];
+    for(const [i,[,,name,sale_price]] of examples.entries()){
+      await store.saveProduct(itemInput({name,sale_price,cost_price:[1600,15200,940][i]}));
+    }
+    const demoDeliveries={5:'Відправлення отримано',8:'Відмова від отримання',10:'Прибуло у відділення',13:'У дорозі'};
+    for(let i=0;i<18;i++){
+      const [landing,source,product,total]=examples[i%3],v=intake({request_id:randomUUID(),source,landing,product,name:names[i%6],phone:'+38067000'+String(i).padStart(4,'0'),quantity:1,total});
+      const ttn=demoDeliveries[i]?String(20000000000000+i):null;
+      const saved=await store.insert(await snapshot(store,v,{ttn}));
+      if(ttn)await store.setTracking(saved.id,ttn,{delivery_status:demoDeliveries[i],checked_at:saved.created_at});
+      if(i>3)await store.update(saved.id,{status:['completed','cancelled','completed','processing','post_refused','completed','processing','cancelled'][i%8],notes:'',version:1});
+    }
+  }
+  const salt=randomBytes(16), hash=scryptSync(env.CRM_PASSWORD||'',salt,32), sessions=new Map();
+  let loginWindow={at:Date.now(),count:0}, intakeWindow={at:Date.now(),count:0};
+  const server=http.createServer({maxHeaderSize:16384},async(req,res)=>{
+    for(const [k,v] of Object.entries(headers))res.setHeader(k,v);
+    try{
+      const url=new URL(req.url||'/','http://internal'),route=url.pathname,method=req.method;
+      if(route==='/healthz'&&['GET','HEAD'].includes(method)){res.writeHead(200,{'Content-Type':'text/plain'});return res.end(method==='HEAD'?undefined:'ok');}
+      if(files.has(route)&&['GET','HEAD'].includes(method)){
+        const [file,type]=files.get(route),data=await readFile(path.join(base,file));
+        res.writeHead(200,{'Content-Type':type});return res.end(method==='HEAD'?undefined:data);
+      }
+      if(!route.startsWith('/api/'))throw new AppError(404,'Не знайдено.');
+      if(route==='/api/intake'&&method==='POST'){
+        if(demo||!env.CRM_INGEST_TOKEN)throw new AppError(503,'Приймання заявок вимкнено.');
+        const auth=req.headers.authorization||'';
+        if(!equal(auth,'Bearer '+env.CRM_INGEST_TOKEN))throw new AppError(401,'Недійсний ключ.');
+        const now=Date.now();if(now-intakeWindow.at>60000)intakeWindow={at:now,count:0};
+        if(++intakeWindow.count>500)throw new AppError(429,'Забагато заявок.');
+        const lead=await store.insert(await snapshot(store,intake(await body(req))));
+        notify();
+        return json(res,200,{ok:true,id:lead.id});
+      }
+      const expected=origin||('http://127.0.0.1:'+server.address().port);
+      const validOrigin=req.headers.origin===expected||(!origin&&req.headers.origin===('http://localhost:'+server.address().port));
+      if(!['GET','HEAD'].includes(method)&&!validOrigin)throw new AppError(403,'Недозволене джерело запиту.');
+      const now=Date.now();for(const [key,expiry] of sessions)if(expiry<now)sessions.delete(key);
+      const cookie=(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('landing_crm_session='))?.slice('landing_crm_session='.length);
+      const authenticated=demo||Boolean(cookie&&sessions.has(cookie));
+      const setCookie=(value,age)=>res.setHeader('Set-Cookie','landing_crm_session='+value+'; HttpOnly; SameSite=Strict; Path=/; Max-Age='+age+(production?'; Secure':''));
+      if(route==='/api/session'&&method==='GET')return json(res,200,{authenticated,demo,username:authenticated?(demo?'Демо':env.CRM_USERNAME):null});
+      if(route==='/api/login'&&method==='POST'){
+        if(demo)return json(res,200,{ok:true});
+        if(now-loginWindow.at>900000)loginWindow={at:now,count:0};
+        if(loginWindow.count>=20)throw new AppError(429,'Забагато спроб. Спробуйте через 15 хвилин.');
+        const v=await body(req);loginWindow.count++;
+        const candidate=typeof v?.password==='string'&&v.password.length<=256?v.password:'';
+        if(!timingSafeEqual(hash,scryptSync(candidate,salt,32))||!equal(v?.username||'',env.CRM_USERNAME))throw new AppError(401,'Неправильний логін або пароль.');
+        loginWindow.count=0;if(sessions.size>=100)sessions.delete(sessions.keys().next().value);
+        const token=randomBytes(32).toString('hex');sessions.set(token,now+43200000);setCookie(token,43200);return json(res,200,{ok:true});
+      }
+      if(!authenticated)throw new AppError(401,'Увійдіть до CRM.');
+      if(route==='/api/logout'&&method==='POST'){
+        sessions.delete(cookie);setCookie('',0);
+        for(const [stream,id] of streams)if(id===cookie)send(stream,': logout\n\n');
+        return json(res,200,{ok:true});
+      }
+      if(route==='/api/events'&&method==='GET'){
+        res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-store, no-transform','X-Accel-Buffering':'no'});
+        streams.set(res,cookie);
+        const ping=setInterval(()=>send(res,': heartbeat\n\n'),20000);
+        ping.unref();
+        res.once('close',()=>{clearInterval(ping);streams.delete(res);});
+        send(res,'retry: 3000\n\n');
+        return;
+      }
+      if(route==='/api/products'&&method==='GET'){
+        return json(res,200,{products:await store.products(),tracking:tracker.enabled,storage});
+      }
+      if(route==='/api/products'&&method==='POST'){
+        const product=await store.saveProduct(itemInput(await body(req)));
+        notify();
+        return json(res,201,{product});
+      }
+      const productRoute=route.match(/^\/api\/products\/([^/]+)$/);
+      if(productRoute&&uuid(productRoute[1])&&method==='PATCH'){
+        const product=await store.saveProduct(itemInput(await body(req),productRoute[1]),true);
+        notify();
+        return json(res,200,{product});
+      }
+      if(productRoute&&uuid(productRoute[1])&&method==='DELETE'){
+        const version=(await body(req))?.version;
+        if(!Number.isSafeInteger(version)||version<1)throw new AppError(400,'Відкрийте товар повторно.');
+        await store.deleteProduct(productRoute[1],version);
+        notify();
+        return json(res,200,{ok:true});
+      }
+      const trackingRoute=route.match(/^\/api\/leads\/([^/]+)\/track$/);
+      if(trackingRoute&&uuid(trackingRoute[1])&&method==='POST'){
+        await body(req);
+        const lead=await store.get(trackingRoute[1]);
+        if(!lead)throw new AppError(404,'Заявку не знайдено.');
+        return json(res,200,{lead:await tracker.refresh(lead)});
+      }
+      if(route==='/api/leads'&&method==='GET'){
+        const page=Number(url.searchParams.get('page')||1);
+        if(!Number.isSafeInteger(page)||page<1||page>10000)throw new AppError(400,'Некоректна сторінка.');
+        return json(res,200,await store.list({...filters(url.searchParams),offset:(page-1)*25,limit:25}));
+      }
+      if(route==='/api/stats'&&method==='GET')return json(res,200,{rows:await store.stats(range(url.searchParams))});
+      if(route==='/api/leads'&&method==='POST'){
+        const v=await body(req);
+        const initial=edit({...v,status:v?.status||'new',version:1});
+        const input=intake({...v,product:v?.product_id?'Каталог':v?.product,request_id:randomUUID(),source:'manual',landing:'Вручну'});
+        const lead=await store.insert(await snapshot(store,{...input,status:initial.status,notes:initial.notes},v));
+        notify();
+        return json(res,201,{lead:await checkNewNumber(lead)});
+      }
+      const match=route.match(/^\/api\/leads\/([^/]+)$/);
+      if(match&&uuid(match[1])&&method==='GET'){
+        const lead=await store.get(match[1]);
+        if(!lead)throw new AppError(404,'Заявку не знайдено.');
+        return json(res,200,{lead});
+      }
+      if(match&&uuid(match[1])&&method==='PATCH'){
+        const input=await body(req),baseEdit=edit(input),current=await store.get(match[1]);
+        if(!current)throw new AppError(404,'Заявку не знайдено.');
+        const lead=await store.update(match[1],{...baseEdit,...await changes(store,current,input)});
+        notify();
+        return json(res,200,{lead:await checkNewNumber(lead,current.ttn)});
+      }
+      if(route==='/api/export'&&method==='GET'){
+        const f=filters(url.searchParams),records=[];
+        for(let offset=0;;offset+=500){
+          const result=await store.list({...f,offset,limit:500});
+          if(result.total>10000)throw new AppError(413,'Звузьте період експорту.');
+          records.push(...result.leads);if(records.length>=result.total||!result.leads.length)break;
+        }
+        const rows=[['Дата','Ім’я','Телефон','Лендінг','Товар','Кількість','Продаж грн','Закупівля за шт. грн','Закупівля всього грн','Різниця грн','ТТН','Статус доставки','Перевірено','Статус','Коментар','UTM'],
+          ...records.map(r=>[new Date(r.created_at).toLocaleString('uk-UA',{timeZone:'Europe/Kyiv'}),r.name,r.phone,r.landing,r.product,r.quantity,r.sale_total??'',r.unit_cost??'',r.unit_cost==null?'':r.quantity*r.unit_cost,margin(r)??'',r.ttn??'',r.delivery_status??'',r.checked_at??'',statuses[r.status],r.notes,JSON.stringify(r.utm)])];
+        res.writeHead(200,{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="landing-leads.csv"'});
+        return res.end('\uFEFF'+rows.map(r=>r.map(csvCell).join(';')).join('\r\n'));
+      }
+      throw new AppError(404,'Не знайдено.');
+    }catch(error){
+      if(res.headersSent||res.destroyed)return res.destroy();
+      if(!req.complete)res.setHeader('Connection','close');
+      json(res,error instanceof AppError?error.status:500,{ok:false,message:error instanceof AppError?error.message:'Не вдалося виконати дію. Спробуйте ще раз.'});
+    }
+  });
+  server.requestTimeout=15000;server.headersTimeout=8000;server.keepAliveTimeout=5000;
+  let poll;
+  if(tracker.enabled)server.once('listening',()=>{
+    const refresh=()=>tracker.sweep().catch(()=>console.warn('Не вдалося оновити відправлення. Наступна перевірка за хвилину.'));
+    poll=setInterval(refresh,60_000);poll.unref();refresh();
+  });
+  server.on('close',()=>{clearInterval(poll);store.close?.();});
+  return server;
+}
+if(process.argv[1]&&pathToFileURL(path.resolve(process.argv[1])).href===import.meta.url){
+  const demo=process.argv.includes('--demo'),port=Number(process.env.PORT||3100);
+  if(!Number.isInteger(port)||port<1||port>65535)throw Error('Invalid PORT.');
+  const server=await createCrmServer({demo});
+  server.listen(port,demo?'127.0.0.1':process.env.NODE_ENV==='production'||process.env.RENDER_EXTERNAL_URL?'0.0.0.0':'127.0.0.1',()=>{
+    console.log('CRM: http://127.0.0.1:'+port+(demo?' (демо)':''));
+    if(process.argv.includes('--open')&&process.platform==='win32'&&!process.env.RENDER_EXTERNAL_URL){
+      const child=spawn('rundll32.exe',['url.dll,FileProtocolHandler','http://127.0.0.1:'+port],{detached:true,stdio:'ignore'});child.unref();
+    }
+  });
+}
