@@ -85,14 +85,34 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:14px}.two{display:grid;gri
 
 #product-count{font-size:12px;padding-left:3px}
 #page-error{margin:12px 0}
-.financials{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-.financials .card{display:grid;gap:6px;padding:18px 22px;color:var(--muted);font-size:14px;font-weight:550}
-.financials strong{font-size:clamp(20px,2vw,29px);font-weight:700;color:var(--ink);overflow-wrap:anywhere}
+.financials{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.financials .card{display:grid;align-content:space-between;gap:6px;padding:16px clamp(12px,1.1vw,20px);color:var(--muted);font-size:14px;font-weight:550}
+.financials strong{font-size:clamp(19px,1.65vw,28px);font-weight:700;color:var(--ink);overflow-wrap:anywhere}
+.financials small{font-weight:450;font-size:12px}
+.financials .transit-money{background:var(--soft);border-color:#cadbf9}
+#in-transit{color:#2459ce}
+#refusal-loss.negative{color:#ac3333}
 .financials .card:last-child{background:#eef8f2;border-color:#a5d9b6}
 .scope,#shipping-status,#missing-cost{font-size:13px;line-height:1.5}
 #analytics>.scope{margin:10px 0}
 #missing-cost{color:#86590a;margin:8px 0 15px}
 #find-product{max-width:260px}
+#catalog .list-head{flex-wrap:wrap}
+.catalog-tools{display:flex;align-items:center;gap:10px;min-width:0}
+#sync-products{gap:8px;padding:10px 14px;min-height:44px;color:var(--blue);border-color:#cbd9f6}
+#import-message:not(:empty){background:var(--soft);color:#214993;padding:10px 14px;border-radius:10px;margin-bottom:12px;overflow-wrap:anywhere;font-size:14px;white-space:pre-line}
+#import-message.warning{background:#fff4dd;color:#814b0e}
+#products .product-site{display:block;margin-top:4px;color:#526880}
+#products .price-needed{color:#94530b;font-size:13px;font-weight:600}
+@media(max-width:760px){
+  .catalog-tools{flex:1 1 100%}
+  #find-product{max-width:none;min-width:0;flex:1}
+  #sync-products{font-size:14px;gap:6px;padding-inline:10px}
+}
+@media(max-width:410px){
+  .catalog-tools{align-items:stretch;flex-direction:column;gap:8px}
+  #find-product{width:100%;flex:auto}
+}
 .product-line{display:grid;grid-template-columns:minmax(130px,2fr) repeat(3,minmax(88px,1fr)) minmax(75px,.65fr) minmax(115px,1fr) auto;align-items:center;gap:12px;padding:15px 0;border-top:1px solid var(--line)}
 .product-line>strong{overflow-wrap:anywhere}
 .product-line span{display:grid;gap:3px;font-weight:650;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
@@ -124,10 +144,13 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:14px}.two{display:grid;gri
   .product-line>strong{grid-column:1/-1}
   .product-line button{font-size:13px;white-space:normal;padding:9px 4px}
 }
-@media(max-width:660px){
+@media(max-width:820px),(min-width:961px) and (max-width:1160px){
   .financials{gap:9px;grid-template-columns:repeat(2,minmax(0,1fr))}
   .financials .card{padding:14px;border-radius:14px;font-size:13px}
   .financials .card:last-child{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}
+  .financials .card:last-child small{display:none}
+}
+@media(max-width:660px){
   #find-product{max-width:none}
   .product-line span{font-size:14px}
   .product-line small{font-size:11px}
@@ -178,7 +201,11 @@ body:has(#workspace:not([hidden])) .top{display:none}
 #settings p{font-size:15px;margin:10px 0}
 #lead-list .table-wrap table{min-width:0}
 #lead-list .table-wrap td{font-size:14px}
-#sales-report .product-line{grid-template-columns:2fr repeat(4,1fr)}
+#sales-report .product-line{grid-template-columns:minmax(0,1.8fr) repeat(6,minmax(0,1fr))}
+@media(max-width:1250px){
+  #sales-report .product-line{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #sales-report .product-line>strong{grid-column:1/-1}
+}
 @media(min-width:961px) and (max-width:1220px){
   .product-line{grid-template-columns:repeat(3,minmax(0,1fr))}
   .product-line>strong{grid-column:1/-1}
@@ -190,8 +217,9 @@ body:has(#workspace:not([hidden])) .top{display:none}
 }
 @media(max-width:1100px){
   .insights{grid-template-columns:1fr}
+}
+@media(max-width:540px){
   #sales-report .product-line{grid-template-columns:1fr 1fr}
-  #sales-report .product-line>strong{grid-column:1/-1}
 }
 @media(max-width:960px){
   #workspace{grid-template-columns:minmax(0,1fr);gap:12px}
@@ -252,7 +280,7 @@ dialog label{grid-template-columns:minmax(0,1fr)}
 
 #rows .shipping{margin-top:6px;color:var(--muted);font-variant-numeric:tabular-nums}
 #rows .shipping span{display:block;font-size:13px;line-height:1.35;margin-top:3px}
-#rows .shipping .known,#storage-state{color:#1953a4;font-weight:650}
+#rows .shipping .known{color:#1953a4;font-weight:650}
 #rows .shipping .warn,#shipping-status.warn{color:#8b5206}
 #shipping-status:not(:empty){background:#edf4ff;color:#254975;padding:9px 12px;border-radius:10px;overflow-wrap:anywhere}
 #shipping-status.warn:not(:empty){background:#fff5dd;color:#794504}
@@ -305,8 +333,18 @@ dialog label{grid-template-columns:minmax(0,1fr)}
 .delivery .delivered{background:#e4f7ed;color:#126640}
 .delivery .refused{background:#ffeded;color:#a32632}
 .delivery .warning{background:#fff3db;color:#885006}
-.delivery .waybill{font-variant-numeric:tabular-nums;margin-top:4px}
 .delivery .stale{color:#885006}
+.delivery .add-ttn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 10px;min-height:38px;font-size:13px;font-weight:650;color:var(--blue);background:var(--soft);border:1px solid #cfddff;border-radius:10px;white-space:nowrap}
+.delivery .add-ttn:hover{background:#e0ebff;border-color:#9ab9fa}
+.delivery .add-ttn svg{width:15px;height:15px}
+#quick-ttn{width:min(400px,calc(100% - 24px));padding-bottom:0}
+#quick-ttn-form{display:grid;gap:14px}
+#quick-ttn-order{font-size:14px;overflow-wrap:anywhere}
+#quick-ttn input{font-size:18px;font-variant-numeric:tabular-nums}
+@media(max-width:600px){
+  #quick-ttn{padding:16px 14px 0}
+  .delivery .add-ttn{min-height:44px}
+}
 @media(min-width:961px){
   #lead-list.with-delivery td:nth-child(5){width:1%}
   #lead-list.with-delivery td.delivery{width:22%;min-width:155px}
@@ -316,17 +354,17 @@ dialog label{grid-template-columns:minmax(0,1fr)}
   #lead-list.with-delivery td:nth-child(5){grid-column:2;grid-row:1/3;justify-self:end;align-self:start}
   .delivery{grid-row:4;display:flex;align-items:center;gap:5px 10px;flex-wrap:wrap}
   .delivery-label{display:block;font-size:13px;color:var(--muted)}
-  .delivery .waybill{margin:0;font-size:13px}
 }
 .outcomes{padding:20px 22px;margin:18px 0}
 .outcome-head,.outcome-foot,.outcome-foot>div{display:flex;align-items:center;justify-content:space-between;gap:8px 18px;flex-wrap:wrap}
 .outcome-head>span,.outcome-foot{font-size:14px;color:var(--muted)}
 .outcome-head strong{color:var(--ink);font-variant-numeric:tabular-nums}
 .outcome-bar{display:block;width:100%;height:10px;overflow:hidden;background:#e8edf4;border-radius:8px;margin:18px 0 12px}
-.outcome-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 -10px}
+.outcome-links{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 -10px}
 .outcome-links button{min-width:0;text-align:left;border:0;border-radius:12px;padding:10px;background:transparent;color:var(--ink);font-size:15px;font-weight:600}
 .outcome-links button:hover,.outcome-links button:focus-visible{background:#f4f7fb}
-.outcome-links [data-report=completed]{--tone:#136f43;--marker:#168252}
+.outcome-links [data-report=received]{--tone:#136f43;--marker:#168252}
+.outcome-links [data-report=transit]{--tone:#2459ce;--marker:#3268dc}
 .outcome-links [data-report=cancelled]{--tone:#b02530;--marker:#cf444b}
 .outcome-links [data-report=post_refused]{--tone:#975207;--marker:#df8a21}
 .outcome-name{display:flex;gap:8px;align-items:center}
@@ -453,7 +491,7 @@ dialog label{grid-template-columns:minmax(0,1fr)}
       </button>
       <button type="button" id="completed-tab" data-view="completed" data-queue="completed" aria-pressed="false">
         <span class="tile"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9M8 12l3 3 5-6"/></svg></span>
-        <span class="caption">Виконані заявки<small>Завершені продажі</small></span><b id="m-completed">—</b><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        <span class="caption">Замовлення<small>Доставка та ТТН</small></span><b id="m-completed">—</b><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
       </button>
       <button type="button" id="catalog-tab" data-view="catalog"  aria-pressed="false">
         <span class="tile"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10m-5-17 9 5"/></svg></span>
@@ -500,8 +538,15 @@ dialog label{grid-template-columns:minmax(0,1fr)}
   <section id="catalog" hidden aria-label="Мої товари">
     <section class="card list">
       <div class="list-head"><div><h2>Каталог</h2><p>Ціни за одиницю та продажі за весь час</p></div>
-        <input id="find-product" type="search" placeholder="Знайти товар" aria-label="Знайти товар">
+        <div class="catalog-tools">
+          <button id="sync-products" type="button" class="secondary" title="Додати відсутні товари з активних сайтів, зокрема видалені з каталогу">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+            Імпорт із сайтів
+          </button>
+          <input id="find-product" type="search" placeholder="Знайти товар" aria-label="Знайти товар">
+        </div>
       </div>
+      <p id="import-message" role="status" aria-live="polite"></p>
       <p id="catalog-message" role="status"></p>
       <div id="products"></div>
       <p class="empty" id="no-products">Додайте свій перший товар.</p>
@@ -509,11 +554,13 @@ dialog label{grid-template-columns:minmax(0,1fr)}
   </section>
   <section id="analytics" hidden aria-label="Аналітика">
     <div class="financials">
-      <div class="card"><span>Продажі</span><strong id="revenue">—</strong></div>
-      <div class="card"><span>Закупівля</span><strong id="expenses">—</strong></div>
-      <div class="card"><span>Валовий прибуток</span><strong id="profit">—</strong></div>
+      <div class="card"><span>Отримано</span><strong id="revenue">—</strong><small>Сума продажів</small></div>
+      <div class="card transit-money"><span>Гроші в процесі</span><strong id="in-transit">—</strong><small>До видачі посилок</small></div>
+      <div class="card"><span>Закупівля</span><strong id="expenses">—</strong><small>Видані товари</small></div>
+      <div class="card"><span>Втрати на пошті</span><strong id="refusal-loss">—</strong><small id="refusal-formula"></small></div>
+      <div class="card"><span>Прибуток</span><strong id="profit">—</strong><small>Після відмов</small></div>
     </div>
-    <p class="scope">За заявками зі статусом «Виконано». Відмови, реклама й доставка не входять у розрахунок.</p>
+    <p class="scope">У продажі входять лише отримані посилки. Із прибутку віднімаємо 250 грн за кожну відмову на пошті.</p>
     <p id="missing-cost" hidden></p>
     <article class="card outcomes" aria-labelledby="outcome-title">
       <div class="outcome-head">
@@ -521,14 +568,19 @@ dialog label{grid-template-columns:minmax(0,1fr)}
         <span>Опрацьовано <strong id="answered">—</strong> із <strong id="m-total">—</strong></span>
       </div>
       <svg class="outcome-bar" viewBox="0 0 1000 10" preserveAspectRatio="none" aria-hidden="true">
-        <rect id="bar-completed" width="0" height="10" fill="#168252"/>
+        <rect id="bar-received" width="0" height="10" fill="#168252"/>
+        <rect id="bar-transit" width="0" height="10" fill="#3268dc"/>
         <rect id="bar-cancelled" width="0" height="10" fill="#cf444b"/>
         <rect id="bar-post_refused" width="0" height="10" fill="#df8a21"/>
       </svg>
       <div class="outcome-links">
-        <button type="button" data-report="completed">
-          <span class="outcome-name">Замовили</span>
-          <strong id="rate-completed">—</strong><span id="qty-completed">—</span>
+        <button type="button" data-report="received">
+          <span class="outcome-name">Завершено</span>
+          <strong id="rate-received">—</strong><span id="qty-received">—</span>
+        </button>
+        <button type="button" data-report="transit">
+          <span class="outcome-name">У процесі</span>
+          <strong id="rate-transit">—</strong><span id="qty-transit">—</span>
         </button>
         <button type="button" data-report="cancelled">
           <span class="outcome-name">Не замовили</span>
@@ -544,20 +596,21 @@ dialog label{grid-template-columns:minmax(0,1fr)}
         <div>
           <button type="button" class="report-link" data-report="new">Нові <strong id="qty-new">—</strong></button>
           <button type="button" class="report-link" data-report="processing">У роботі <strong id="m-processing">—</strong></button>
+          <button type="button" class="report-link" data-report="pending">Без підтвердження <strong id="qty-pending">—</strong></button>
         </div>
       </div>
-      <p class="scope" id="outcome-info">Частки серед опрацьованих заявок. Нові та в роботі не враховано.</p>
+      <p class="scope" id="outcome-info">«У процесі» охоплює посилки в дорозі та у відділенні до видачі. Нові заявки, заявки в роботі та замовлення без підтвердженого відправлення до відсотків не входять.</p>
     </article>
   <section class="insights">
     <article class="card insight"><h2>Динаміка заявок</h2><p>За датою надходження</p><div id="chart" class="chart"></div></article>
     <article class="card insight"><h2>За лендінгами</h2><p id="sources-period">Заявки за весь час</p><div id="sources-summary"></div></article>
   </section>
-    <article class="card insight"><h2>Продажі за товарами</h2><p>Лише виконані заявки</p><div id="sales-report"></div></article>
+    <article class="card insight"><h2>Продажі за товарами</h2><p>У прибутку враховано втрати за відмови на пошті.</p><div id="sales-report"></div></article>
   </section>
   <section id="settings" hidden aria-label="Налаштування">
     <section class="card insight" id="site-card" aria-labelledby="site-title">
       <h2 id="site-title">Підключення лендінгів</h2>
-      <p id="site-help">Вставте адресу лендінгу «Дім плюс+» на Render. Нові заявки з’являться в CRM і надходитимуть у Telegram.</p>
+      <p id="site-help">Вставте адресу лендінгу «Дім плюс+» на Render. Товар автоматично з’явиться в каталозі. Ціну закупівлі вкажіть у розділі «Товари». Нові заявки надходитимуть у CRM і Telegram.</p>
       <form id="site-form">
         <label>Адреса лендінгу<input id="site-url" type="url" maxlength="180" required placeholder="https://rozkladushki.onrender.com" autocapitalize="none" spellcheck="false"></label>
         <label>Назва в CRM<input id="site-name" maxlength="120" placeholder="Необов’язково"></label>
@@ -565,16 +618,6 @@ dialog label{grid-template-columns:minmax(0,1fr)}
       </form>
       <p id="site-msg" role="status" aria-live="polite"></p>
       <div id="site-list"></div>
-    </section>
-    <section class="card insight"><h2>Нова пошта</h2>
-      <p id="np-state"></p>
-      <p>Вставте 14 цифр ТТН у картку й збережіть заявку. Статус з’явиться у списку та в картці. Можна також натиснути «Перевірити» в будь-який момент.</p>
-      <p>CRM надсилає перевізнику лише номер накладної без імені та телефона покупця. Статус доставки не змінює статус продажу.</p>
-    </section>
-    <section class="card insight">
-      <h2>Зберігання даних</h2>
-      <p id="storage-state" role="status">Перевіряємо підключення…</p>
-      <p id="storage-info"></p>
     </section>
     <section class="card insight"><h2>Оновлення заявок</h2>
       <p>CRM отримує зміни автоматично. Додаткова перевірка допомагає підхопити пропущені зміни після перебоїв зв’язку.</p>
@@ -618,6 +661,23 @@ dialog label{grid-template-columns:minmax(0,1fr)}
     </div>
   </form>
 </dialog>
+<dialog id="quick-ttn" aria-labelledby="quick-ttn-title" aria-describedby="quick-ttn-order">
+  <form id="quick-ttn-form">
+    <div class="dialog-head">
+      <h2 id="quick-ttn-title">Додати ТТН</h2>
+      <button type="button" class="ghost" id="quick-ttn-close" aria-label="Закрити">✕</button>
+    </div>
+    <p id="quick-ttn-order"></p>
+    <label>ТТН Нової пошти
+      <input name="ttn" inputmode="numeric" autocomplete="off" maxlength="30" placeholder="Вставте 14 цифр" required autofocus aria-describedby="quick-ttn-error">
+    </label>
+    <p id="quick-ttn-error" class="error" role="alert"></p>
+    <div class="actions">
+      <button type="button" class="secondary" id="quick-ttn-cancel">Скасувати</button>
+      <button class="primary" type="submit">Зберегти ТТН</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="lead-dialog" aria-labelledby="dialog-title">
   <form id="lead-form">
     <div class="dialog-head"><h2 id="dialog-title">Заявка</h2><button id="close" class="ghost" type="button" aria-label="Закрити">✕</button></div>
@@ -650,7 +710,7 @@ dialog label{grid-template-columns:minmax(0,1fr)}
       </div>
       <span id="copy-result" role="status"></span>
     </section>
-    <label>Статус заявки<select name="status"><option value="new">Нова</option><option value="processing">У роботі</option><option value="completed">Виконано</option><option value="cancelled">Не замовив</option><option value="post_refused">Відмова на пошті</option></select></label>
+    <label>Статус заявки<select name="status"><option value="new">Нова</option><option value="processing">У роботі</option><option value="completed">Замовив</option><option value="cancelled">Не замовив</option><option value="post_refused">Відмова на пошті</option></select></label>
     <label>Коментар<textarea name="notes" rows="4" maxlength="2000" placeholder="Додайте нотатку"></textarea></label>
     <p id="form-error" class="error" role="alert"></p>
     <div class="actions"><button id="cancel" type="button" class="secondary">Скасувати</button><button class="primary">Зберегти</button></div>
@@ -660,7 +720,7 @@ dialog label{grid-template-columns:minmax(0,1fr)}
   <form id="product-form">
     <div class="dialog-head"><h2 id="product-title">Новий товар</h2><button id="close-product" class="ghost" type="button" aria-label="Закрити">✕</button></div>
     <label>Назва товару<input name="name" required maxlength="240" placeholder="Як на лендінгу"></label>
-    <p class="scope">Для автоматичної підстановки закупівлі назва має збігатися з назвою в заявці з лендінгу.</p>
+    <p class="scope" id="product-help">Для автоматичної підстановки закупівлі назва має збігатися з назвою в заявці з лендінгу.</p>
     <div class="two">
       <label>Продаж, грн за шт.<input name="sale_price" type="number" min="0" max="100000000" step="1" required placeholder="1 000"></label>
       <label>У дропера, грн за шт.<input name="cost_price" type="number" min="0" max="100000000" step="1" required placeholder="600"></label>
@@ -681,7 +741,93 @@ dialog label{grid-template-columns:minmax(0,1fr)}
     <button type="button" class="primary" id="confirm-delete">Видалити</button>
   </div>
 </dialog>
-<script>// Offline preview only. No real contacts or network requests.
+<script type="module">// Shared by the server, the date-filtered report and the offline preview.
+export const refusalFee=250;
+export const outcomes=['new','processing','pending','transit','received','cancelled','post_refused'];
+
+const returned=/відмов|отказ|(?:повернен(?:ня|о)|повернут[ое]|повертається)(?:$|[.,!)]| (?:до )?(?:відправ|посил|вантаж))|отримано відправником|возврат отправителю/;
+const postalCancellation=/(?:скасування|скасовано|відміна|відмінено) (?:на пошті|[ув] відділенні)|(?:одержувач|отримувач) скасува(?:в|ла) отримання/;
+const receipt=/^(?:(?:відправлення|посилку|посилка|вантаж|товар|отправление|посылка) )?(?:отримано|одержано|вручено|видано (?:одержувачу|отримувачу)|получено)(?:$|[.,!; ](?!кошти|грош|від відправника))/;
+const recipient=/^(?:одержувач|отримувач|клієнт) (?:отримав|отримала|одержав|одержала)(?:$|[.,!; ])/;
+const unconfirmed=/видален|скасован|не знайден|не отриман|не одержан|ще не нада|не переда|створен/;
+const moving=/дорозі|шляху|прямує|транзит|відправлено|відправлене|прибул|виїхал|вибул|прийнято|надійшло|отримано від відправника|[ву] відділенні|поштомат|очікує (?:на )?(?:отримання|одержувача|видачі)|передано кур|передано для достав|на доставці|в пути|прибыл/;
+
+export function outcomeFor({status,ttn,delivery_status}){
+  // A manager's explicit refusal takes precedence over an earlier tracking update.
+  if(status==='post_refused'||status==='cancelled')return status;
+  const label=ttn?String(delivery_status||'').trim().toLocaleLowerCase('uk').replace(/\s+/g,' '):'';
+  if(label){
+    if(returned.test(label)||postalCancellation.test(label))return 'post_refused';
+    // Arrival at a branch, creation of a waybill and a transfer of funds are not receipts.
+    if(receipt.test(label)||recipient.test(label))return 'received';
+    if(!unconfirmed.test(label)&&moving.test(label))return 'transit';
+  }
+  return status==='completed'?'pending':status;
+}
+
+// Preserve the original order values and workflow status. Split shipments before
+// aggregating so two orders for the same product on the same day can settle separately.
+export function addStats(groups,leads){
+  for(const lead of leads){
+    const {created_day:day,source,landing,status,product_id,product,quantity,sale_total,unit_cost}=lead;
+    const outcome=outcomeFor(lead);
+    const key=JSON.stringify([day,source,landing,status,outcome,product_id,product]);
+    let row=groups.get(key);
+    if(!row){
+      row={day,source,landing,status,outcome,product_id,product,total:0,units:0,sales:null,costs:null,profit:null,incomplete:0,missingSale:0};
+      groups.set(key,row);
+    }
+    row.total++;
+    row.units+=quantity;
+    if(sale_total!=null)row.sales=(row.sales??0)+sale_total;
+    else row.missingSale++;
+    if(unit_cost!=null)row.costs=(row.costs??0)+unit_cost*quantity;
+    if(sale_total==null||unit_cost==null)row.incomplete++;
+    else row.profit=(row.profit??0)+sale_total-unit_cost*quantity;
+  }
+  return groups;
+}
+
+function amounts(){
+  return {received:0,units:0,sales:0,costs:0,profit:0,refusals:0,loss:0,incomplete:0,
+    hasSales:false,hasCosts:false,transit:0,inTransit:0,hasTransitAmount:false,missingTransit:0};
+}
+function addAmounts(a,row){
+  if(row.outcome==='post_refused'){
+    a.refusals+=row.total;
+    a.loss+=row.total*refusalFee;
+    a.profit-=row.total*refusalFee;
+  }else if(row.outcome==='transit'){
+    a.transit+=row.total;
+    a.inTransit+=row.sales??0;
+    a.missingTransit+=row.missingSale;
+    a.hasTransitAmount ||= row.sales!=null;
+  }else if(row.outcome==='received'){
+    a.received+=row.total;
+    a.units+=row.units;
+    a.sales+=row.sales??0;
+    a.costs+=row.costs??0;
+    a.profit+=row.profit??0;
+    a.incomplete+=row.incomplete;
+    a.hasSales ||= row.sales!=null;
+    a.hasCosts ||= row.costs!=null;
+  }
+}
+export function summarize(rows){
+  const totals=Object.fromEntries(outcomes.map(key=>[key,0]));
+  const money=amounts(),products=new Map();
+  for(const row of rows){
+    totals[row.outcome]+=row.total;
+    if(!['received','transit','post_refused'].includes(row.outcome))continue;
+    const key=row.product_id||'free:'+row.product;
+    if(!products.has(key))products.set(key,{...amounts(),id:row.product_id,name:row.product});
+    addAmounts(money,row);
+    addAmounts(products.get(key),row);
+  }
+  return {totals,money,products};
+}
+
+// Offline preview only. No real contacts or network requests.
 (() => {
   const names=['Олена Коваль','Андрій Бондар','Марія Шевчук','Ігор Мельник','Софія Литвин','Олексій Сокіл'];
   const products=[['Розкладачка','Розкладачка Primaveo',2499],['Ноутбуки','Ноутбук 15″',18990],['Дім плюс+','Садовий стілець',1299]];
@@ -697,7 +843,22 @@ dialog label{grid-template-columns:minmax(0,1fr)}
       product_id:catalog[i%3].id,unit_cost:catalog[i%3].cost_price,sale_total:total,quantity:1,status:i<3?'new':statuses[i%statuses.length],notes:'',utm:{},version:1,created_at:date.toISOString(),created_day:dayOf(date)};
   });
   const response=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
-  const sites=[{origin:'https://demo-shop.onrender.com',name:'Розкладачка',source:'demo-0',enabled:true,version:1}];
+  const sites=[
+    {origin:'https://demo-shop.onrender.com',name:'Розкладачка',source:'demo-0',enabled:true,version:1,product_id:catalog[0].id,title:catalog[0].name,price:2499},
+    {origin:'https://demo-garden.onrender.com',name:'Садові меблі',source:'demo-garden',enabled:true,version:1,title:'Складаний стіл для пікніка',price:1590}
+  ];
+  function importItem(site,restore=false){
+    if(!site.enabled||(!restore&&site.product_id===null))return {skipped:true};
+    let product=catalog.find(p=>p.id===site.product_id)||catalog.find(p=>normalize(site.title)===normalize(p.name));
+    const created=!product;
+    if(created){
+      product={id:'p-'+crypto.randomUUID(),name:site.title,sale_price:site.price,cost_price:null,version:1};
+      catalog.push(product);
+      catalog.sort((a,b)=>a.name.localeCompare(b.name,'uk'));
+    }
+    site.product_id=product.id;
+    return {created,name:product.name,product_id:product.id,missingCost:product.cost_price==null};
+  }
   window.fetch=async(path,options={})=>{
     const url=new URL(String(path),'https://preview.invalid'),p=url.searchParams,method=options.method||'GET';
     if(p.get('scope')==='all'){p.set('from','0001-01-01');p.set('to','9999-12-31');}
@@ -710,19 +871,27 @@ dialog label{grid-template-columns:minmax(0,1fr)}
       let site=sites.find(s=>s.origin===origin);
       if(input.action==='connect'){
         if(site)return response({message:'Сайт уже є у списку. Виберіть «Перевірити».'},409);
-        site={origin,name:input.name||match[1],source:'preview-'+sites.length,version:1,enabled:true};
+        site={origin,name:input.name||match[1],source:'preview-'+sites.length,version:1,enabled:true,title:'Товар із '+match[1],price:1290};
         sites.push(site);
       }else if(!site||input.version!==site.version)return response({message:'Список змінився.'},409);
       else if(input.action!=='check'){site.enabled=input.action!=='pause';site.version++;}
-      return response({site});
+      return response({site,catalog:importItem(site)});
     }
-    if(url.pathname==='/api/session')return response({authenticated:true,demo:true,username:'Демо'});
+    if(url.pathname==='/api/products/sync'&&method==='POST'){
+      const active=sites.filter(s=>s.enabled);
+      const results=active.filter(s=>!input.automatic||s.product_id===undefined)
+        .map(s=>({origin:s.origin,...importItem(s,!input.automatic)}));
+      const links=active.filter(s=>s.product_id).map(({origin,product_id})=>({origin,product_id}));
+      return response({active:active.length,results,links});
+    }
+    if(url.pathname==='/api/session')return response({authenticated:true,demo:true,preview:true,username:'Демо'});
     if(url.pathname==='/api/products'&&method==='GET')return response({products:catalog,tracking:false});
     if(url.pathname.startsWith('/api/products/')&&method==='DELETE'){
       const id=url.pathname.split('/').at(-1);
       const index=catalog.findIndex(p=>p.id===id&&p.version===input.version);
       if(index<0)return response({message:'Товар уже змінено або видалено.'},409);
       catalog.splice(index,1);
+      for(const s of sites)if(s.product_id===id)s.product_id=null;
       for(const l of leads)if(l.product_id===id){l.product_id=null;l.version++;}
       return response({ok:true});
     }
@@ -739,20 +908,15 @@ dialog label{grid-template-columns:minmax(0,1fr)}
     }
     if(typeof input.ttn==='string')input.ttn=input.ttn.replace(/[\s-]/g,'')||null;
     if(url.pathname==='/api/stats'){
-      const map=new Map();
-      for(const l of leads.filter(l=>l.created_day>=p.get('from')&&l.created_day<=p.get('to'))){
-        const key=JSON.stringify([l.created_day,l.source,l.status,l.product_id,l.product]);
-        const r=map.get(key)||{day:l.created_day,source:l.source,landing:l.landing,status:l.status,product_id:l.product_id,product:l.product,total:0,units:0,sales:null,costs:null,profit:0,incomplete:0};
-        r.total++;r.units+=l.quantity;if(l.sale_total!=null)r.sales+=l.sale_total;if(l.unit_cost!=null)r.costs+=l.unit_cost*l.quantity;
-        if(l.unit_cost==null||l.sale_total==null)r.incomplete++;
-        else r.profit+=l.sale_total-l.unit_cost*l.quantity;
-        map.set(key,r);
-      }
-      return response({rows:[...map.values()]});
+      const selected=leads.filter(l=>l.created_day>=p.get('from')&&l.created_day<=p.get('to'));
+      const rows=[...addStats(new Map(),selected).values()];
+      const {totals,money}=summarize(rows);
+      return response({rows,totals,money});
     }
     if(url.pathname==='/api/leads'&&method==='GET'){
       const q=(p.get('q')||'').toLowerCase();
       const filtered=leads.filter(l=>l.created_day>=p.get('from')&&l.created_day<=p.get('to')&&(!p.get('source')||l.source===p.get('source'))&&
+        (!p.get('outcome')||outcomeFor(l)===p.get('outcome'))&&
         (!p.get('status')||l.status===p.get('status'))&&[l.name,l.phone,l.product,l.landing].join(' ').toLowerCase().includes(q));
       const offset=(Number(p.get('page')||1)-1)*25;return response({leads:filtered.slice(offset,offset+25),total:filtered.length});
     }
@@ -771,10 +935,12 @@ dialog label{grid-template-columns:minmax(0,1fr)}
     return response({message:'Недоступно в демо.'},400);
   };
 })();
-</script><script>(() => {
+
+
+(() => {
 'use strict';
 const $=s=>document.querySelector(s);
-const labels={new:'Нова',processing:'У роботі',completed:'Виконано',cancelled:'Не замовив',post_refused:'Відмова на пошті'};
+const labels={new:'Нова',processing:'У роботі',completed:'Замовив',cancelled:'Не замовив',post_refused:'Відмова на пошті'};
 const state={queue:'new',page:1,total:0,leads:[],editing:null,demo:false,loaded:false,sequence:0,products:[],grouped:new Map(),view:"orders",tracking:false};
 const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function today(){
@@ -794,17 +960,18 @@ function selectedDates(){
   return {from,to};
 }
 function query(){
+  if(state.view!=='orders')return new URLSearchParams({scope:'all',status:'new',page:'1'});
   const dates=state.queue==='completed'||fromReport?selectedDates():null;
-  return new URLSearchParams({...(dates||{scope:'all'}),status:state.queue,q:$('#search').value.trim(),page:String(state.page)});
+  return new URLSearchParams({...(dates||{scope:'all'}),[fromReport?'outcome':'status']:state.queue,q:$('#search').value.trim(),page:String(state.page)});
 }
 function showPeriod(){
   const orders=state.view==='orders',analytics=state.view==='analytics';
-  const canFilter=analytics||(orders&&state.queue==='completed');
+  const canFilter=analytics||(orders&&(state.queue==='completed'||fromReport));
   const dates=selectedDates(),filter=$('#pick-dates'),clear=$('#clear-period');
   $('.heading-tools').hidden=!orders&&!analytics;
   filter.hidden=!canFilter;
   filter.classList.toggle('active',!!dates);
-  clear.hidden=!dates||!(canFilter||(orders&&fromReport));
+  clear.hidden=!dates||!canFilter;
   if(clear.hidden)return;
   const range=dates.from===dates.to?stamp(dates.from):stamp(dates.from)+' – '+stamp(dates.to);
   const label=period.key==='custom'?range:period.key==='today'?'Сьогодні':'Останні '+period.key+' днів';
@@ -830,14 +997,8 @@ $('#pick-dates').onclick=()=>{
 $('#close-dates').onclick=()=>dateDialog.close();
 $('#reset-dates').onclick=()=>applyPeriod('all');
 $('#clear-period').onclick=()=>{
-  if(state.view==='orders'&&fromReport&&state.queue!=='completed'){
-    fromReport=false;
-    selectQueue(state.queue);
-    $('#search').focus();
-  }else{
-    applyPeriod('all');
-    $('#pick-dates').focus();
-  }
+  applyPeriod('all');
+  $('#pick-dates').focus();
 };
 dateForm.oninput=()=>{
   $('#date-error').textContent='';
@@ -856,7 +1017,7 @@ dateForm.onsubmit=e=>{
 };
 async function api(path,options={}){
   let res;
-  try{res=await fetch(path,{...options,headers:{'Content-Type':'application/json',...options.headers},credentials:'same-origin',signal:AbortSignal.timeout(20000)});}
+  try{res=await fetch(path,{...options,headers:{'Content-Type':'application/json',...options.headers},credentials:'same-origin',signal:options.signal||AbortSignal.timeout(20000)});}
   catch{throw Error('Немає зв’язку із сервером. Спробуйте ще раз.');}
   const data=await res.json();
   if(!res.ok){
@@ -928,7 +1089,7 @@ async function manageSite(action,site){
   const input=site?{url:site.origin,version:site.version}:{url:$('#site-url').value.trim(),name:$('#site-name').value.trim()};
   saySite(action==='pause'?'Призупиняємо передачу…':'Перевіряємо підключення…');
   try{
-    const {site:saved}=await post('/api/sites',{...input,action});
+    const {site:saved,catalog}=await post('/api/sites',{...input,action});
     if(seq!==siteSequence)return;
     siteItems=[...siteItems.filter(x=>x.origin!==saved.origin),saved];
     siteRetry='';siteLoadError=false;
@@ -940,7 +1101,14 @@ async function manageSite(action,site){
       resume:'Передачу нових заявок у CRM відновлено.',
       reconnect:'Ключ оновлено. Передачу нових заявок у CRM увімкнено.'
     };
-    saySite((state.demo?'Демо · ':'')+saved.origin+' · '+messages[action],'done');
+    let note='';
+    if(catalog?.error)note=' Імпорт товару не вдався. '+catalog.error;
+    else if(catalog?.name){
+      note=(catalog.created?' До каталогу додано «':' У каталозі є «')+catalog.name+'».';
+      if(catalog.missingCost)note+=' Вкажіть закупівлю в розділі «Товари».';
+      requestSync();
+    }
+    saySite((state.demo?'Демо · ':'')+saved.origin+' · '+messages[action]+note,catalog?.error?'':'done');
     drawSites();
   }catch(e){
     if(seq!==siteSequence)return;
@@ -965,8 +1133,10 @@ function showLogin(){
   if(productDialog.open)productDialog.close();
   if(deleteDialog.open)deleteDialog.close();
   if(dateDialog.open)dateDialog.close();
+  if(quickTtn.open)quickTtn.close();
   period={key:'all'};fromReport=false;statsRows=[];
   $('#catalog-message').textContent='';
+  ++importSequence;productLinks=[];importButton.disabled=false;importStatus.textContent='';
   form.reset();productForm.reset();$('#search').value='';$('#find-product').value='';state.queue='new';state.page=1;
   $('#sales-report').replaceChildren();$('#products').replaceChildren();$('#lead-info').replaceChildren();
   state.editing=null;state.productEditing=null;menu(false);
@@ -974,11 +1144,14 @@ function showLogin(){
 }
 function showWorkspace(s){
   state.demo=s.demo;
+  isPreview=s.preview===true||location.protocol==='file:';
+  importButton.hidden=state.demo&&!isPreview;
   if(state.demo)$('#site-help').textContent='Демо підключення. Перевірки й зміни у перегляді не впливають на реальні сайти.';
   $('#loading').hidden=true;$('#login').hidden=true;$('#workspace').hidden=false;$('#account').hidden=false;
   $('#username-label').textContent=s.username||'Адміністратор';$('#demo').hidden=!s.demo;$('#logout').hidden=s.demo;state.loaded=true;selectView("orders");startSync();load();
 }
-const listTitles = { new:'Нові заявки', completed:'Виконані заявки', processing:'Заявки в роботі', cancelled:'Не замовили', post_refused:'Відмови на пошті', '':'Усі заявки' };
+const listTitles = { new:'Нові заявки', completed:'Замовлення', processing:'Заявки в роботі', cancelled:'Не замовили', post_refused:'Відмови на пошті',
+  received:'Завершені замовлення',transit:'Замовлення в процесі',pending:'Без підтвердження відправлення','':'Усі заявки' };
 const moving = new Set();
 let messageTimer, lastQuery;
 function selectQueue(status){
@@ -999,7 +1172,7 @@ function quickAction(lead){
     '<button type="button" class="secondary '+style+'" data-change="'+escape(lead.id)+'" data-next="'+status+'" '+
     'aria-label="'+label+' — '+escape(lead.name)+'"'+(moving.has(lead.id)?' disabled':'')+'>'+label+'</button>';
   if(lead.status==='completed')return '';
-  if(lead.status==='post_refused')return button('completed','return','Повернути у виконані');
+  if(lead.status==='post_refused')return button('completed','return','Повернути в замовлення');
   if(lead.status==='cancelled')return button('new','return','Повернути в нові');
   return button('completed','finish','Замовив')+button('cancelled','decline','Не замовив');
 }
@@ -1007,7 +1180,7 @@ const editIcon='<svg aria-hidden="true" focusable="false" width="19" height="19"
   '<path d="M14.8 5.2 18.6 9M3 21l4.8-1 12.6-12.6a2.7 2.7 0 0 0-3.8-3.8L4 16.2 3 21Z"/></svg>';
 function renderRows(leads){
   state.leads=leads;
-  const completed=state.queue==='completed';
+  const completed=['completed','received','transit','pending','post_refused'].includes(state.queue);
   $('#delivery-column').hidden=!completed;
   $('#lead-list').classList.toggle('with-delivery',completed);
   $('#rows').innerHTML=leads.map(l=>{
@@ -1021,13 +1194,14 @@ function renderRows(leads){
   }).join('');
   $('#empty').hidden=leads.length>0;
 }
-const outcomeKeys=['completed','cancelled','post_refused'];
+const outcomeKeys=['received','transit','cancelled','post_refused'];
 const numbers=new Intl.NumberFormat('uk-UA',{maximumFractionDigits:1});
 function renderOutcomes(totals){
   const counts=outcomeKeys.map(key=>totals[key]);
   const answered=counts.reduce((sum,value)=>sum+value,0);
   $('#answered').textContent=numbers.format(answered);
   $('#qty-new').textContent=totals.new;
+  $('#qty-pending').textContent=totals.pending;
   // Keep the bars proportional and round only the text, so equal counts have equal percentages.
   const rateLabel=n=>answered?numbers.format(n*100/answered)+'%':'—';
   let offset=0;
@@ -1053,16 +1227,16 @@ function renderStats(all){
   for(const row of all)if(Object.hasOwn(counts,row.status))counts[row.status]+=Number(row.total);
   $('#m-new').textContent=counts.new;
   $('#m-completed').textContent=counts.completed;
-  state.grouped=groupSales(all);
+  const report=summarize(all);
+  state.grouped=report.products;
   renderCatalog();
-  renderAnalytics(all);
+  renderAnalytics(all,report);
 }
-function renderAnalytics(all){
+function renderAnalytics(all,fullReport){
   const range=selectedDates();
   const rows=range?all.filter(r=>r.day>=range.from&&r.day<=range.to):all;
-  const totals={new:0,processing:0,completed:0,cancelled:0,post_refused:0};
-  financialStats(rows,range?groupSales(rows):state.grouped);
-  rows.forEach(r=>{totals[r.status]+=Number(r.total);});
+  const {totals,money,products}=range||!fullReport?summarize(rows):fullReport;
+  financialStats(money,products);
   $('#m-total').textContent=Object.values(totals).reduce((a,b)=>a+b,0);
   $('#m-processing').textContent=totals.processing;
   renderOutcomes(totals);
@@ -1121,13 +1295,6 @@ async function load(){
     const catalogChanged=JSON.stringify(state.products)!==JSON.stringify(inventory.products);
     const rowsChanged=catalogChanged||inventory.tracking!==state.tracking||JSON.stringify(state.leads)!==JSON.stringify(list.leads);
     state.products=inventory.products;state.tracking=inventory.tracking;
-    $('#np-state').textContent=state.demo?'У демо перевірка вимкнена. Для реальних ТТН запустіть CRM.':
-      'Автоперевірку ввімкнено. CRM запитує статус після збереження ТТН і приблизно кожні 30 хвилин, поки працює сервер. Особистий ключ для базової перевірки не потрібен.';
-    const cloud=inventory.storage==='supabase';
-    $('#storage-state').textContent=state.demo?'Демонстраційні дані':cloud?'Supabase · хмарна база':'SQLite · локальна база';
-    $('#storage-info').textContent=state.demo?(isPreview?'Зміни зникають після перезавантаження сторінки.':'Зміни зникають після зупинки демосервера.'):
-      cloud?'Заявки, контакти, товари, ціни, ТТН і останні статуси доставки зберігаються у підключеному проєкті Supabase.':
-      'Заявки, контакти, товари, ціни, ТТН і останні статуси доставки зберігаються на комп’ютері, де запущено CRM. Синхронізацію із Supabase не ввімкнено.';
     state.total=list.total;
     if(rowsChanged||!list.leads.length)renderRows(list.leads);
     renderStats(stats.rows);
@@ -1186,14 +1353,14 @@ function selectView(view){
   const titles={catalog:'Товари',analytics:'Аналітика',settings:'Налаштування'};
   $('#heading').textContent=orders?listTitles[state.queue]:titles[view];
   for(const button of document.querySelectorAll('[data-view]')){
-    const active=button.dataset.view===(orders?state.queue:view);
+    const active=button.dataset.view===(orders?(fromReport?'analytics':state.queue):view);
     button.setAttribute('aria-pressed',String(active));
     if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
   }
 }
 for(const link of document.querySelectorAll('[data-report]'))link.onclick=()=>{
   $('#search').value='';$('#move-message').textContent='';
-  fromReport=period.key!=='all';
+  fromReport=true;
   selectView('orders');selectQueue(link.dataset.report);window.scrollTo(0,0);
 };
 for(const button of document.querySelectorAll('[data-view]'))button.onclick=()=>{
@@ -1204,11 +1371,14 @@ for(const button of document.querySelectorAll('[data-view]'))button.onclick=()=>
   if(button.dataset.queue){
     $('#search').value='';
     selectView('orders');selectQueue(key);
-  }else{selectView(key);load();}
+  }else{
+    selectView(key);load();
+    if(key==='catalog')syncProducts(true);
+  }
   window.scrollTo(0,0);
 };
 let interval,events,pending,syncing=false;
-const isPreview=location.protocol==='file:';
+let isPreview=false;
 const active=()=>state.loaded&&!document.hidden;
 function syncStatus(message,waiting=false){
   const label=$('#sync');
@@ -1296,7 +1466,7 @@ function syncDialogs(latest,catalogChanged){
       if(productDirty)$('#product-changed').hidden=false;
       else{
         state.productEditing=fresh;
-        pf.name.value=fresh.name;pf.sale_price.value=fresh.sale_price;pf.cost_price.value=fresh.cost_price;
+        pf.name.value=fresh.name;pf.sale_price.value=fresh.sale_price??'';pf.cost_price.value=fresh.cost_price??'';
         calculateProduct();
       }
     }
@@ -1326,7 +1496,9 @@ function syncDialogs(latest,catalogChanged){
   }
 }
 const amountCell=l=>{
-  if(l.status==='post_refused')return '<td class="amount">'+cash(l.sale_total)+'<small class="negative">Відмова на пошті</small></td>';
+  const outcome=outcomeFor(l);
+  if(outcome==='post_refused')return '<td class="amount">'+cash(l.sale_total)+'<small class="negative">Відмова · −'+cash(refusalFee)+'</small></td>';
+  if(outcome==='transit'||outcome==='pending')return '<td class="amount">'+cash(l.sale_total)+'<small>'+(outcome==='transit'?'У процесі':'Без підтвердження')+'</small></td>';
   if(l.status==='cancelled')return '<td class="amount">'+cash(l.sale_total)+'<small class="negative">Без продажу</small></td>';
   const gap=diff(l.sale_total,l.unit_cost,l.quantity);
   return '<td class="amount">'+cash(l.sale_total)+'<small class="'+tone(gap)+'">'+
@@ -1334,26 +1506,26 @@ const amountCell=l=>{
 };
 const validTTN=number=>/^\d{14}$/.test(number);
 function deliveryCell(l){
-  const hasNumber=validTTN(l.ttn);
-  const error=hasNumber&&l.tracking_error;
-  const status=hasNumber&&l.delivery_status;
-  let label='Немає ТТН',style='neutral';
-  if(hasNumber){
-    label=status||(error?(error.startsWith('Номер не знайдено')?'ТТН не знайдено':'Не вдалося перевірити'):
-      state.tracking?'Очікує перевірки':'Перевірку вимкнено');
-    // Only style the carrier's text. It never changes the sales outcome.
-    if(error)style='warning';
-    else if(status){
-      if(/відмов|повернен|скасован|видален/iu.test(status))style='refused';
-      else if(/^(?:відправлення |посилку |вантаж )?(?:отримано|одержано)|^одержувач отримав/iu.test(status))style='delivered';
-      else if(/прибул|у відділенні|очікує на отримання/iu.test(status))style='arrival';
-      else style='transit';
-    }
+  const start='<td class="delivery"><span class="delivery-label">Нова пошта</span>';
+  if(!validTTN(l.ttn)){
+    return start+'<button type="button" class="add-ttn" data-ttn="'+escape(l.id)+'" aria-haspopup="dialog" aria-controls="quick-ttn" '+
+      'aria-label="Немає ТТН. Додати ТТН — '+escape(l.name)+'" title="Додати ТТН">'+
+      '<svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 2v12M2 8h12"/></svg>Немає ТТН</button></td>';
+  }
+  const error=l.tracking_error,status=l.delivery_status;
+  const label=status||(error?(error.startsWith('Номер не знайдено')?'ТТН не знайдено':'Не вдалося перевірити'):
+    state.tracking?'Очікує перевірки':'Перевірку вимкнено');
+  let style='neutral';
+  if(error)style='warning';
+  else if(status){
+    const outcome=outcomeFor(l);
+    if(outcome==='post_refused'||/скасован|видален/iu.test(status))style='refused';
+    else if(outcome==='received')style='delivered';
+    else if(/прибул|у відділенні|очікує на отримання/iu.test(status))style='arrival';
+    else if(outcome==='transit')style='transit';
   }
   const note=status&&error?'<small class="stale">Не вдалося оновити</small>':'';
-  return '<td class="delivery"><span class="delivery-label">Нова пошта</span>'+
-    '<span class="parcel '+style+'">'+escape(label)+'</span>'+
-    (hasNumber?'<small class="waybill">ТТН '+escape(l.ttn)+'</small>':'')+note+'</td>';
+  return start+'<span class="parcel '+style+'">'+escape(label)+'</span>'+note+'</td>';
 }
 function deliveryLine(l){
   if(!validTTN(l.ttn))return '';
@@ -1367,6 +1539,38 @@ function deliveryLine(l){
 function stat(label,value,cls=''){
   return '<span class="'+cls+'"><small>'+label+'</small>'+value+'</span>';
 }
+const importButton=$('#sync-products'),importStatus=$('#import-message');
+let importSequence=0,productLinks=[];
+importButton.onclick=()=>syncProducts(false);
+async function syncProducts(automatic){
+  if(importButton.hidden||importButton.disabled||!state.loaded)return;
+  const seq=++importSequence;
+  importButton.disabled=true;
+  importStatus.className='';
+  importStatus.textContent='Перевіряємо підключені сайти…';
+  try{
+    const {active,results,links}=await api('/api/products/sync',{method:'POST',body:JSON.stringify({automatic}),signal:AbortSignal.timeout(120000)});
+    if(seq!==importSequence)return;
+    productLinks=links;
+    const added=results.filter(r=>r.created).length,updated=results.filter(r=>r.updated).length;
+    const issues=results.filter(r=>r.error).map(r=>r.origin+' — '+r.error);
+    const messages=[];
+    if(!active)messages.push('Підключіть лендінг у «Налаштуваннях», щоб товари додавалися автоматично.');
+    if(added)messages.push('Нових товарів — '+added+'. Щоб вказати ціну закупівлі, натисніть «Змінити».');
+    if(updated)messages.push('Заповнено відсутні ціни продажу ('+updated+').');
+    if(active&&!automatic&&!added&&!updated&&!issues.length)messages.push('Усі товари з активних сайтів уже є в каталозі.');
+    if(issues.length)importStatus.className='warning';
+    importStatus.textContent=[...messages,...issues].join('\n');
+    if(added||updated||links.some(link=>!productById(link.product_id)))requestSync();
+    renderCatalog();
+  }catch(e){
+    if(seq!==importSequence)return;
+    importStatus.className='warning';
+    importStatus.textContent='Не вдалося імпортувати товари. '+e.message;
+  }finally{
+    if(seq===importSequence)importButton.disabled=false;
+  }
+}
 function renderCatalog(){
   const q=$('#find-product').value.toLocaleLowerCase('uk').trim();
   $('#product-count').textContent=state.products.length;
@@ -1375,45 +1579,44 @@ function renderCatalog(){
   $('#no-products').textContent=state.products.length?'Товарів за запитом немає.':'Додайте свій перший товар.';
   $('#products').innerHTML=products.map(p=>{
     const g=state.grouped.get(p.id);
-    const delta=p.sale_price-p.cost_price;
-    return '<article class="product-line"><strong>'+escape(p.name)+'</strong>'+
-      stat('Продаж',cash(p.sale_price))+stat('У дропера',cash(p.cost_price))+
+    const delta=diff(p.sale_price,p.cost_price,1);
+    const sites=productLinks.filter(link=>link.product_id===p.id)
+      .map(link=>'<small class="product-site">'+escape(link.origin.replace('https://',''))+'</small>').join('');
+    return '<article class="product-line"><strong>'+escape(p.name)+sites+'</strong>'+
+      stat('Продаж',cash(p.sale_price))+stat('У дропера',p.cost_price==null?'Не вказано':cash(p.cost_price),p.cost_price==null?'price-needed':'')+
       stat('Різниця',cash(delta),tone(delta))+stat('Продано',(g?.units||0)+' шт.')+
-      stat('Прибуток',g?.incomplete?'—':cash(g?.profit||0),tone(g?.profit))+
+      stat('Прибуток',cash(profitAmount(g)),tone(profitAmount(g)))+
       '<div class="item-actions"><button class="secondary" type="button" data-edit="'+escape(p.id)+'">Змінити</button>'+
       '<button class="secondary remove-item" type="button" data-delete="'+escape(p.id)+'" aria-label="Видалити '+escape(p.name)+'">Видалити</button></div></article>';
   }).join('');
 }
-function groupSales(rows){
-  const groups=new Map();
-  for(const r of rows){
-    if(r.status!=='completed')continue;
-    const key=r.product_id||'free:'+r.product;
-    const g=groups.get(key)||{hasSales:false,name:productById(r.product_id)?.name||r.product,units:0,sales:0,costs:0,profit:0,incomplete:0};
-    for(const k of ['units','sales','costs','profit','incomplete'])g[k]+=Number(r[k]||0);
-    g.hasSales ||= r.sales!=null;
-    groups.set(key,g);
-  }
-  return groups;
+function profitAmount(a){
+  if(!a)return 0;
+  return a.received&&a.incomplete===a.received&&!a.refusals?null:a.profit;
 }
-function financialStats(rows,groups){
-  let revenue=0,costs=0,profit=0,incomplete=0,completed=0,hasSales=false,hasCosts=false;
-  for(const r of rows){
-    if(r.status!=='completed')continue;
-    hasSales ||= r.sales!=null;hasCosts ||= r.costs!=null;
-    revenue+=Number(r.sales||0);costs+=Number(r.costs||0);profit+=Number(r.profit||0);
-    incomplete+=Number(r.incomplete||0);completed+=Number(r.total);
-  }
-  $('#revenue').textContent=completed&&!hasSales?'—':cash(revenue);
-  $('#expenses').textContent=completed&&!hasCosts?'—':cash(costs);
-  $('#profit').textContent=completed && completed===incomplete?'—':cash(profit);
-  $('#profit').className=completed&&completed===incomplete?'':tone(profit);
-  $('#missing-cost').hidden=!incomplete;
-  $('#missing-cost').textContent='Заявок без повних цін — '+incomplete+'. Показано відомі суми. У прибуток увійшли тільки заявки з обома цінами.';
-  $('#sales-report').innerHTML=[...groups.values()].sort((a,b)=>b.units-a.units).map(g=>
-    '<div class="product-line"><strong>'+escape(g.name)+'</strong>'+stat('Продано',g.units+' шт.')+
-    stat('Продажі',g.hasSales?cash(g.sales):'—')+stat('Закупівля',g.incomplete?'—':cash(g.costs))+
-    stat('Прибуток',g.incomplete?'—':cash(g.profit),tone(g.profit))+'</div>').join('')||'<p>Ще немає виконаних заявок.</p>';
+const receivedSales=a=>a.received&&!a.hasSales?null:a.sales;
+const receivedCosts=a=>a.received&&!a.hasCosts?null:a.costs;
+const inTransit=a=>a.transit&&!a.hasTransitAmount?null:a.inTransit;
+function financialStats(money,groups){
+  $('#revenue').textContent=cash(receivedSales(money));
+  $('#expenses').textContent=cash(receivedCosts(money));
+  $('#in-transit').textContent=cash(inTransit(money));
+  $('#refusal-loss').textContent=money.loss?'−'+cash(money.loss):cash(0);
+  $('#refusal-loss').className=money.loss?'negative':'';
+  $('#refusal-formula').textContent=money.refusals+' × '+cash(refusalFee);
+  const profit=profitAmount(money);
+  $('#profit').textContent=cash(profit);
+  $('#profit').className=tone(profit);
+  const warnings=[];
+  if(money.incomplete)warnings.push('Отримано без повних цін — '+money.incomplete+'. Прибуток враховує лише відомі різниці та всі відмови на пошті.');
+  if(money.missingTransit)warnings.push('У процесі без суми продажу — '+money.missingTransit+'.');
+  $('#missing-cost').hidden=!warnings.length;
+  $('#missing-cost').textContent=warnings.join(' ');
+  $('#sales-report').innerHTML=[...groups.values()].sort((a,b)=>b.units-a.units||b.inTransit-a.inTransit).map(g=>
+    '<div class="product-line"><strong>'+escape(productById(g.id)?.name||g.name)+'</strong>'+stat('Продано',g.units+' шт.')+
+    stat('Продажі',cash(receivedSales(g)))+stat('У процесі',cash(inTransit(g)))+
+    stat('Закупівля',cash(receivedCosts(g)))+stat('Відмови',g.loss?'−'+cash(g.loss):cash(0),g.loss?'negative':'')+
+    stat('Прибуток',cash(profitAmount(g)),tone(profitAmount(g)))+'</div>').join('')||'<p>Ще немає відправлень або відмов на пошті.</p>';
 }
 $('#find-product').oninput=renderCatalog;
 function showDifference(output,amount,cost,count,unit=false){
@@ -1426,10 +1629,13 @@ function editProduct(p=null){
   productDirty=false;$('#product-changed').hidden=true;productForm.querySelector('.primary').disabled=false;
   productForm.reset();state.productEditing=p;
   $('#product-title').textContent=p?'Змінити товар':'Новий товар';
+  $('#product-help').textContent=p&&productLinks.some(link=>link.product_id===p.id)
+    ?'Зв’язок із сайтом збережеться, навіть якщо скоротити назву. Ціну закупівлі вкажіть за одну одиницю.'
+    :'Для автоматичної підстановки закупівлі назва має збігатися з назвою в заявці з лендінгу.';
   $('#historical').hidden=!p;
   $('#product-error').textContent='';
   if(p){
-    pf.name.value=p.name;pf.sale_price.value=p.sale_price;pf.cost_price.value=p.cost_price;
+    pf.name.value=p.name;pf.sale_price.value=p.sale_price??'';pf.cost_price.value=p.cost_price??'';
   }else if(dialog.open){
     pf.name.value=state.editing?.product||f.product.value;
     if(f.total.value!==''&&Number(f.quantity.value)>0)pf.sale_price.value=Math.round(Number(f.total.value)/Number(f.quantity.value));
@@ -1513,13 +1719,13 @@ function chooseProduct(){
   showProductFields();
   const p=productById(f.product_id.value);
   f.unit_cost.value=p?.cost_price??'';
-  if(!state.editing || f.total.value==='')f.total.value=p?p.sale_price*Number(f.quantity.value):'';
+  if(!state.editing || f.total.value==='')f.total.value=p?.sale_price!=null?p.sale_price*Number(f.quantity.value):'';
   calculateOrder();
 }
 f.product_id.onchange=chooseProduct;
 f.quantity.oninput=()=>{
   const item=productById(f.product_id.value);
-  if(item)f.total.value=item.sale_price*Number(f.quantity.value);
+  if(item?.sale_price!=null)f.total.value=item.sale_price*Number(f.quantity.value);
   calculateOrder();
 };
 f.total.oninput=f.unit_cost.oninput=calculateOrder;
@@ -1588,12 +1794,62 @@ function openLead(lead=null){
   fillLead(lead);
   dialog.showModal();dialog.scrollTop=0;
 }
+const quickTtn=$('#quick-ttn'),ttnForm=$('#quick-ttn-form'),ttnInput=ttnForm.elements.ttn;
+const ttnError=$('#quick-ttn-error'),ttnSave=ttnForm.querySelector('.primary');
+let ttnLead=null;
+function openTtn(lead){
+  ttnLead=lead;
+  ttnForm.reset();
+  ttnError.textContent='';
+  $('#quick-ttn-order').textContent=lead.name+' · '+(productById(lead.product_id)?.name||lead.product);
+  quickTtn.showModal();
+  ttnInput.focus();
+}
+$('#quick-ttn-close').onclick=$('#quick-ttn-cancel').onclick=()=>quickTtn.close();
+quickTtn.oncancel=e=>{if(ttnInput.readOnly)e.preventDefault();};
+quickTtn.onclose=()=>{
+  ttnLead=null;
+  ttnForm.reset();
+  $('#quick-ttn-order').textContent='';
+  ttnError.textContent='';
+};
+ttnInput.oninput=()=>{ttnError.textContent='';};
+ttnForm.onsubmit=async e=>{
+  e.preventDefault();
+  const lead=ttnLead,ttn=ttnInput.value.replace(/[\s-]/g,'');
+  if(!lead||ttnSave.disabled)return;
+  if(!validTTN(ttn)){
+    ttnError.textContent='Введіть 14 цифр ТТН Нової пошти.';
+    ttnInput.focus();return;
+  }
+  ttnError.textContent='';
+  ttnInput.readOnly=true;
+  for(const button of ttnForm.querySelectorAll('button'))button.disabled=true;
+  ttnSave.textContent='Зберігаємо…';
+  try{
+    const {status,notes,version}=lead;
+    await api('/api/leads/'+lead.id,{method:'PATCH',body:JSON.stringify({ttn,status,notes,version})});
+    if(!state.loaded||ttnLead!==lead)return;
+    quickTtn.close();
+    showMoveMessage('ТТН збережено.');
+    await load();
+  }catch(error){
+    if(!state.loaded||ttnLead!==lead)return;
+    ttnError.textContent=error.status===409?'Заявку вже змінено. Закрийте вікно й перевірте актуальну ТТН.':error.message;
+    if(error.status===409)await load();
+  }finally{
+    ttnInput.readOnly=false;
+    for(const button of ttnForm.querySelectorAll('button'))button.disabled=false;
+    ttnSave.textContent='Зберегти ТТН';
+  }
+};
 $('#add').addEventListener('click',()=>openLead());
 $('#rows').addEventListener('click',async e=>{
   const button=e.target.closest('button');
   if(!button)return;
-  const lead=state.leads.find(l=>l.id===(button.dataset.id||button.dataset.change));
+  const lead=state.leads.find(l=>l.id===(button.dataset.id||button.dataset.change||button.dataset.ttn));
   if(!lead||moving.has(lead.id))return;
+  if(button.dataset.ttn){openTtn(lead);return;}
   if(button.dataset.id){openLead(lead);return;}
   const status=button.dataset.next;
   if(!['new','completed','cancelled'].includes(status))return;
@@ -1605,7 +1861,7 @@ $('#rows').addEventListener('click',async e=>{
   try{
     await api('/api/leads/'+lead.id,{method:'PATCH',body:JSON.stringify({status,notes:lead.notes,version:lead.version})});
     if(!state.loaded)return;
-    const notices={completed:'Заявку перенесено у виконані.',cancelled:'Заявка в розділі «Аналітика» → «Не замовили».',new:'Заявку повернуто в нові.'};
+    const notices={completed:'Заявку перенесено в «Замовлення». Продаж зарахуємо після отримання.',cancelled:'Заявка в розділі «Аналітика» → «Не замовили».',new:'Заявку повернуто в нові.'};
     showMoveMessage(notices[status],status);
   }catch(err){
     moving.delete(lead.id);
@@ -1644,7 +1900,7 @@ form.addEventListener('submit',async e=>{
       selectQueue(common.status);
     }else{
       if(changed) showMoveMessage(common.status==='post_refused'
-        ?'Відмову на пошті враховано. Заявку виключено з продажів і прибутку.'
+        ?'Відмову на пошті враховано. Із прибутку віднято '+cash(refusalFee)+'.'
         :'Збережено статус «'+labels[common.status]+'».',common.status);
       lastQuery=null;load();
     }

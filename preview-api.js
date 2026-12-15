@@ -14,7 +14,22 @@
       product_id:catalog[i%3].id,unit_cost:catalog[i%3].cost_price,sale_total:total,quantity:1,status:i<3?'new':statuses[i%statuses.length],notes:'',utm:{},version:1,created_at:date.toISOString(),created_day:dayOf(date)};
   });
   const response=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
-  const sites=[{origin:'https://demo-shop.onrender.com',name:'Розкладачка',source:'demo-0',enabled:true,version:1}];
+  const sites=[
+    {origin:'https://demo-shop.onrender.com',name:'Розкладачка',source:'demo-0',enabled:true,version:1,product_id:catalog[0].id,title:catalog[0].name,price:2499},
+    {origin:'https://demo-garden.onrender.com',name:'Садові меблі',source:'demo-garden',enabled:true,version:1,title:'Складаний стіл для пікніка',price:1590}
+  ];
+  function importItem(site,restore=false){
+    if(!site.enabled||(!restore&&site.product_id===null))return {skipped:true};
+    let product=catalog.find(p=>p.id===site.product_id)||catalog.find(p=>normalize(site.title)===normalize(p.name));
+    const created=!product;
+    if(created){
+      product={id:'p-'+crypto.randomUUID(),name:site.title,sale_price:site.price,cost_price:null,version:1};
+      catalog.push(product);
+      catalog.sort((a,b)=>a.name.localeCompare(b.name,'uk'));
+    }
+    site.product_id=product.id;
+    return {created,name:product.name,product_id:product.id,missingCost:product.cost_price==null};
+  }
   window.fetch=async(path,options={})=>{
     const url=new URL(String(path),'https://preview.invalid'),p=url.searchParams,method=options.method||'GET';
     if(p.get('scope')==='all'){p.set('from','0001-01-01');p.set('to','9999-12-31');}
@@ -27,19 +42,27 @@
       let site=sites.find(s=>s.origin===origin);
       if(input.action==='connect'){
         if(site)return response({message:'Сайт уже є у списку. Виберіть «Перевірити».'},409);
-        site={origin,name:input.name||match[1],source:'preview-'+sites.length,version:1,enabled:true};
+        site={origin,name:input.name||match[1],source:'preview-'+sites.length,version:1,enabled:true,title:'Товар із '+match[1],price:1290};
         sites.push(site);
       }else if(!site||input.version!==site.version)return response({message:'Список змінився.'},409);
       else if(input.action!=='check'){site.enabled=input.action!=='pause';site.version++;}
-      return response({site});
+      return response({site,catalog:importItem(site)});
     }
-    if(url.pathname==='/api/session')return response({authenticated:true,demo:true,username:'Демо'});
+    if(url.pathname==='/api/products/sync'&&method==='POST'){
+      const active=sites.filter(s=>s.enabled);
+      const results=active.filter(s=>!input.automatic||s.product_id===undefined)
+        .map(s=>({origin:s.origin,...importItem(s,!input.automatic)}));
+      const links=active.filter(s=>s.product_id).map(({origin,product_id})=>({origin,product_id}));
+      return response({active:active.length,results,links});
+    }
+    if(url.pathname==='/api/session')return response({authenticated:true,demo:true,preview:true,username:'Демо'});
     if(url.pathname==='/api/products'&&method==='GET')return response({products:catalog,tracking:false});
     if(url.pathname.startsWith('/api/products/')&&method==='DELETE'){
       const id=url.pathname.split('/').at(-1);
       const index=catalog.findIndex(p=>p.id===id&&p.version===input.version);
       if(index<0)return response({message:'Товар уже змінено або видалено.'},409);
       catalog.splice(index,1);
+      for(const s of sites)if(s.product_id===id)s.product_id=null;
       for(const l of leads)if(l.product_id===id){l.product_id=null;l.version++;}
       return response({ok:true});
     }
@@ -56,20 +79,15 @@
     }
     if(typeof input.ttn==='string')input.ttn=input.ttn.replace(/[\s-]/g,'')||null;
     if(url.pathname==='/api/stats'){
-      const map=new Map();
-      for(const l of leads.filter(l=>l.created_day>=p.get('from')&&l.created_day<=p.get('to'))){
-        const key=JSON.stringify([l.created_day,l.source,l.status,l.product_id,l.product]);
-        const r=map.get(key)||{day:l.created_day,source:l.source,landing:l.landing,status:l.status,product_id:l.product_id,product:l.product,total:0,units:0,sales:null,costs:null,profit:0,incomplete:0};
-        r.total++;r.units+=l.quantity;if(l.sale_total!=null)r.sales+=l.sale_total;if(l.unit_cost!=null)r.costs+=l.unit_cost*l.quantity;
-        if(l.unit_cost==null||l.sale_total==null)r.incomplete++;
-        else r.profit+=l.sale_total-l.unit_cost*l.quantity;
-        map.set(key,r);
-      }
-      return response({rows:[...map.values()]});
+      const selected=leads.filter(l=>l.created_day>=p.get('from')&&l.created_day<=p.get('to'));
+      const rows=[...addStats(new Map(),selected).values()];
+      const {totals,money}=summarize(rows);
+      return response({rows,totals,money});
     }
     if(url.pathname==='/api/leads'&&method==='GET'){
       const q=(p.get('q')||'').toLowerCase();
       const filtered=leads.filter(l=>l.created_day>=p.get('from')&&l.created_day<=p.get('to')&&(!p.get('source')||l.source===p.get('source'))&&
+        (!p.get('outcome')||outcomeFor(l)===p.get('outcome'))&&
         (!p.get('status')||l.status===p.get('status'))&&[l.name,l.phone,l.product,l.landing].join(' ').toLowerCase().includes(q));
       const offset=(Number(p.get('page')||1)-1)*25;return response({leads:filtered.slice(offset,offset+25),total:filtered.length});
     }

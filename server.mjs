@@ -8,14 +8,16 @@ import { AppError, statuses, uuid, text, intake, edit, range, day, csvCell } fro
 import { sqliteStore, supabaseStore } from './lib/store.mjs';
 
 import {itemInput,snapshot,changes,margin} from './lib/catalog.mjs';
-import {manageSite,publicSite,siteForKey} from './lib/sites.mjs';
+import {manageSite,publicSite,siteForKey,syncSiteProducts} from './lib/sites.mjs';
 import {createTracker} from './lib/tracking.mjs';
+import {outcomes,summarize} from './public/analytics.js';
 
 const base=path.dirname(fileURLToPath(import.meta.url));
 const files=new Map([
   ['/', ['public/index.html','text/html; charset=utf-8']],
   ['/app.css',['public/app.css','text/css; charset=utf-8']],
   ['/app.js',['public/app.js','text/javascript; charset=utf-8']],
+  ['/analytics.js',['public/analytics.js','text/javascript; charset=utf-8']],
   ['/favicon.svg',['public/favicon.svg','image/svg+xml']]
 ]);
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
@@ -48,6 +50,7 @@ export async function createCrmServer({env=process.env,store:given, demo=false, 
   const store=given||(demo?await sqliteStore(':memory:'):env.SUPABASE_URL?supabaseStore(env):await sqliteStore(env.CRM_DB_PATH||'data/crm.sqlite'));
   // Notify signed-in tabs about writes. Data still comes from the regular authenticated routes.
   const streams=new Map();
+  const catalogSyncs=new Map();
   function send(res,message){
     const session=streams.get(res);
     if(!demo && !(sessions.get(session)>Date.now())){
@@ -74,7 +77,7 @@ export async function createCrmServer({env=process.env,store:given, demo=false, 
     for(const [i,[,,name,sale_price]] of examples.entries()){
       await store.saveProduct(itemInput({name,sale_price,cost_price:[1600,15200,940][i]}));
     }
-    const demoDeliveries={5:'Відправлення отримано',8:'Відмова від отримання',10:'Прибуло у відділення',13:'У дорозі'};
+    const demoDeliveries={5:'Відправлення отримано',8:'Відмова від отримання',10:'Прибуло у відділення',13:'У дорозі',16:'Відправлення отримано'};
     for(let i=0;i<18;i++){
       const [landing,source,product,total]=examples[i%3],v=intake({request_id:randomUUID(),source,landing,product,name:names[i%6],phone:'+38067000'+String(i).padStart(4,'0'),quantity:1,total});
       const ttn=demoDeliveries[i]?String(20000000000000+i):null;
@@ -109,7 +112,8 @@ export async function createCrmServer({env=process.env,store:given, demo=false, 
         const now=Date.now();if(now-intakeWindow.at>60000)intakeWindow={at:now,count:0};
         if(++intakeWindow.count>500)throw new AppError(429,'Забагато заявок.');
         const payload=await body(req);
-        const lead=await store.insert(await snapshot(store,intake(site?{...payload,source:site.source,landing:site.name}:payload)));
+        const order=intake(site?{...payload,source:site.source,landing:site.name}:payload);
+        const lead=await store.insert(await snapshot(store,order,null,site));
         notify();
         return json(res,200,{ok:true,id:lead.id});
       }
@@ -152,9 +156,20 @@ export async function createCrmServer({env=process.env,store:given, demo=false, 
       if(route==='/api/sites'&&method==='POST'){
         if(demo)throw new AppError(403,'Зовнішні підключення у демо вимкнено.');
         const input=await body(req);
-        const site=await manageSite(store,input,expected,siteFetch);
-        if(input.action!=='check')notify();
-        return json(res,200,{site:publicSite(site)});
+        const {site,catalog}=await manageSite(store,input,expected,siteFetch);
+        if(input.action!=='check'||catalog?.created||catalog?.updated)notify();
+        return json(res,200,{site:publicSite(site),catalog});
+      }
+      if(route==='/api/products/sync'&&method==='POST'){
+        if(demo)throw new AppError(403,'Зовнішні підключення у демо вимкнено.');
+        const automatic=(await body(req))?.automatic===true;
+        if(!catalogSyncs.has(automatic)){
+          catalogSyncs.set(automatic,syncSiteProducts(store,expected,siteFetch,automatic).then(report=>{
+            if(report.results.some(r=>r.created||r.updated))notify();
+            return report;
+          }).finally(()=>catalogSyncs.delete(automatic)));
+        }
+        return json(res,200,await catalogSyncs.get(automatic));
       }
       if(route==='/api/products'&&method==='GET'){
         return json(res,200,{products:await store.products(),tracking:tracker.enabled,storage});
@@ -187,9 +202,15 @@ export async function createCrmServer({env=process.env,store:given, demo=false, 
       if(route==='/api/leads'&&method==='GET'){
         const page=Number(url.searchParams.get('page')||1);
         if(!Number.isSafeInteger(page)||page<1||page>10000)throw new AppError(400,'Некоректна сторінка.');
-        return json(res,200,await store.list({...filters(url.searchParams),offset:(page-1)*25,limit:25}));
+        const outcome=url.searchParams.get('outcome')||'';
+        if(outcome&&!outcomes.includes(outcome))throw new AppError(400,'Перевірте результат доставки.');
+        return json(res,200,await store.list({...filters(url.searchParams),outcome,offset:(page-1)*25,limit:25}));
       }
-      if(route==='/api/stats'&&method==='GET')return json(res,200,{rows:await store.stats(range(url.searchParams))});
+      if(route==='/api/stats'&&method==='GET'){
+        const rows=await store.stats(range(url.searchParams));
+        const {totals,money}=summarize(rows);
+        return json(res,200,{rows,totals,money});
+      }
       if(route==='/api/leads'&&method==='POST'){
         const v=await body(req);
         const initial=edit({...v,status:v?.status||'new',version:1});
