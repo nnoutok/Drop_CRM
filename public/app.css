@@ -394,6 +394,10 @@ dialog label{grid-template-columns:minmax(0,1fr)}
 .periods{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .periods button{min-height:42px;white-space:nowrap;font-size:14px;font-weight:600;color:#334d78;background:#f2f5fa;border:1px solid #e5ebf6;border-radius:10px;padding:7px 5px}
 .periods button:hover,.periods button[aria-pressed=true]{color:#184db9;background:var(--soft);border-color:#b4cbfc}
+#outcome-filter legend{font-weight:650;color:var(--ink);margin-bottom:7px}
+.outcome-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.outcome-options button{min-height:42px;font:inherit;font-weight:600;color:#334d78;background:#f2f5fa;border:1px solid #e5ebf6;border-radius:10px;padding:7px}
+.outcome-options button:hover,.outcome-options button[aria-pressed=true]{color:#184db9;background:var(--soft);border-color:#b4cbfc}
 .lead-search{position:relative;flex:1;min-width:0;display:flex;align-items:center}
 .lead-search svg{position:absolute;left:13px;color:#687993;pointer-events:none}
 #search{padding:10px 12px 10px 39px;font-size:14px;font-weight:400;height:46px}

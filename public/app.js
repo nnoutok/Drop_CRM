@@ -13,7 +13,9 @@ function today(){
 const dateDialog=$('#date-dialog'),dateForm=$('#date-form');
 const presets=document.querySelectorAll('#date-form [data-period]');
 const stamp=s=>s.split('-').reverse().join('.');
-let period={key:'all'},fromReport=false,statsRows=[];
+let period={key:'all'},fromReport=false,statsRows=[],orderOutcome='',draftOutcome='',draftPreset=null;
+const outcomeLabels={received:'Отримано',post_refused:'Відмова',transit:'В процесі'};
+const canFilterOutcome=()=>state.view==='orders'&&state.queue==='completed'&&!fromReport;
 function selectedDates(){
   if(period.key==='all')return null;
   if(period.key==='custom')return {from:period.from,to:period.to};
@@ -25,7 +27,8 @@ function selectedDates(){
 function query(){
   if(state.view!=='orders')return new URLSearchParams({scope:'all',status:'new',page:'1'});
   const dates=state.queue==='completed'||fromReport?selectedDates():null;
-  return new URLSearchParams({...(dates||{scope:'all'}),[fromReport?'outcome':'status']:state.queue,q:$('#search').value.trim(),page:String(state.page)});
+  const selection=canFilterOutcome()&&orderOutcome?{outcome:orderOutcome}:{[fromReport?'outcome':'status']:state.queue};
+  return new URLSearchParams({...(dates||{scope:'all'}),...selection,q:$('#search').value.trim(),page:String(state.page)});
 }
 function showPeriod(){
   const orders=state.view==='orders',analytics=state.view==='analytics';
@@ -33,49 +36,68 @@ function showPeriod(){
   const dates=selectedDates(),filter=$('#pick-dates'),clear=$('#clear-period');
   $('.heading-tools').hidden=!orders&&!analytics;
   filter.hidden=!canFilter;
-  filter.classList.toggle('active',!!dates);
-  clear.hidden=!dates||!canFilter;
+  const outcome=canFilterOutcome()?orderOutcome:'';
+  filter.classList.toggle('active',!!dates||!!outcome);
+  clear.hidden=(!dates&&!outcome)||!canFilter;
   if(clear.hidden)return;
-  const range=dates.from===dates.to?stamp(dates.from):stamp(dates.from)+' – '+stamp(dates.to);
-  const label=period.key==='custom'?range:period.key==='today'?'Сьогодні':'Останні '+period.key+' днів';
+  const range=dates?(dates.from===dates.to?stamp(dates.from):stamp(dates.from)+' – '+stamp(dates.to)):'';
+  const dateLabel=!dates?'':period.key==='custom'?range:period.key==='today'?'Сьогодні':'Останні '+period.key+' днів';
+  const label=[dateLabel,outcomeLabels[outcome]].filter(Boolean).join(' · ');
   $('#date-label').textContent=label;
-  clear.setAttribute('aria-label','Скинути період «'+label+'»');
-  clear.title=range+' · Скинути період';
+  clear.setAttribute('aria-label','Скинути фільтри «'+label+'»');
+  clear.title='Скинути фільтри';
 }
-function applyPeriod(key,from,to){
+function applyFilters(key,from,to,outcome=''){
   if(dateDialog.open)dateDialog.close();
   period={key,from,to};
+  if(canFilterOutcome())orderOutcome=outcome;
   showPeriod();
   renderAnalytics(statsRows);
   if(state.view==='orders')selectQueue(state.queue);
 }
-for(const button of presets)button.onclick=()=>applyPeriod(button.dataset.period);
+function markDraft(){
+  for(const button of presets)button.setAttribute('aria-pressed',String(button.dataset.period===draftPreset));
+  for(const button of document.querySelectorAll('[data-outcome]'))button.setAttribute('aria-pressed',String(button.dataset.outcome===draftOutcome));
+}
+for(const button of presets)button.onclick=()=>{
+  draftPreset=button.dataset.period;
+  $('#date-from').value='';$('#date-to').value='';
+  $('#date-error').textContent='';markDraft();
+};
+for(const button of document.querySelectorAll('[data-outcome]'))button.onclick=()=>{
+  draftOutcome=button.dataset.outcome;markDraft();
+};
 $('#pick-dates').onclick=()=>{
-  for(const button of presets)button.setAttribute('aria-pressed',String(button.dataset.period===period.key));
+  draftPreset=['today','7','30','90'].includes(period.key)?period.key:null;
+  draftOutcome=canFilterOutcome()?orderOutcome:'';
+  $('#outcome-filter').hidden=!canFilterOutcome();
+  markDraft();
   $('#date-from').value=period.from||'';
   $('#date-to').value=period.from===period.to?'':period.to;
   $('#date-error').textContent='';
   dateDialog.showModal();
 };
 $('#close-dates').onclick=()=>dateDialog.close();
-$('#reset-dates').onclick=()=>applyPeriod('all');
+$('#reset-dates').onclick=()=>applyFilters('all');
 $('#clear-period').onclick=()=>{
-  applyPeriod('all');
+  applyFilters('all');
   $('#pick-dates').focus();
 };
-dateForm.oninput=()=>{
+dateForm.oninput=e=>{
+  if(!e.target.matches('input[type=date]'))return;
   $('#date-error').textContent='';
-  for(const button of presets)button.setAttribute('aria-pressed','false');
+  draftPreset=null;markDraft();
 };
 dateForm.onsubmit=e=>{
   e.preventDefault();
+  if(draftPreset)return applyFilters(draftPreset,undefined,undefined,draftOutcome);
   const start=$('#date-from').value,end=$('#date-to').value;
   const from=start||end,to=end||start;
   const error=$('#date-error');
-  if(!from)error.textContent='Вкажіть дату або оберіть готовий період.';
+  if(!from)return applyFilters('all',undefined,undefined,draftOutcome);
   else if(from>to)error.textContent='Дата «До» має бути не раніше за дату «Від».';
   else if(Date.parse(to)-Date.parse(from)>365*86400000)error.textContent='Оберіть період до 366 днів включно.';
-  else return applyPeriod('custom',from,to);
+  else return applyFilters('custom',from,to,draftOutcome);
   $(from?'#date-to':'#date-from').focus();
 };
 async function api(path,options={}){
@@ -198,7 +220,7 @@ function showLogin(){
   if(deleteDialog.open)deleteDialog.close();
   if(dateDialog.open)dateDialog.close();
   if(quickTtn.open)quickTtn.close();
-  period={key:'all'};fromReport=false;statsRows=[];
+  period={key:'all'};fromReport=false;statsRows=[];orderOutcome='';
   $('#catalog-message').textContent='';
   ++importSequence;productLinks=[];importButton.disabled=false;importStatus.textContent='';
   form.reset();productForm.reset();$('#search').value='';$('#find-product').value='';state.queue='new';state.page=1;
@@ -969,7 +991,7 @@ form.addEventListener('submit',async e=>{
     if(created){
       $('#search').value='';
       fromReport=false;
-      if(common.status==='completed')period={key:'all'};
+      if(common.status==='completed'){period={key:'all'};orderOutcome='';}
       selectQueue(common.status);
     }else{
       if(changed) showMoveMessage(common.status==='post_refused'

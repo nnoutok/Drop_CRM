@@ -64,7 +64,7 @@
       </div>
     </div>
     <div class="heading-tools">
-      <button id="pick-dates" class="secondary" type="button" aria-controls="date-dialog" aria-haspopup="dialog" aria-label="Фільтр за датою" title="Фільтр за датою" hidden>
+      <button id="pick-dates" class="secondary" type="button" aria-controls="date-dialog" aria-haspopup="dialog" aria-label="Фільтри" title="Фільтри" hidden>
         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M3 4h18v2l-7 8v5l-4 2v-7L3 6z"/></svg>
       </button>
       <div id="order-tools">
@@ -222,7 +222,7 @@
 <dialog id="date-dialog" aria-labelledby="date-title" aria-describedby="date-hint">
   <form id="date-form">
     <div class="dialog-head">
-      <h2 id="date-title">Фільтр за датою</h2>
+      <h2 id="date-title">Фільтри</h2>
       <button id="close-dates" class="ghost" type="button" aria-label="Закрити фільтр">✕</button>
     </div>
     <p id="date-hint">Дата надходження заявки за київським часом.</p>
@@ -237,6 +237,15 @@
       <label>До<input type="date" id="date-to" min="0001-01-01" max="9999-12-31"></label>
     </div>
     <p class="date-help">Для одного дня достатньо однієї дати.</p>
+    <fieldset id="outcome-filter" hidden>
+      <legend>Статус доставки</legend>
+      <div class="outcome-options" role="group" aria-label="Статус доставки">
+        <button type="button" data-outcome="">Усі</button>
+        <button type="button" data-outcome="received">Отримано</button>
+        <button type="button" data-outcome="post_refused">Відмова</button>
+        <button type="button" data-outcome="transit">В процесі</button>
+      </div>
+    </fieldset>
     <p class="error" role="alert" id="date-error"></p>
     <div class="actions">
       <button type="button" class="secondary" id="reset-dates">Скинути</button>
