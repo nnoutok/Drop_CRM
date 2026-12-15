@@ -1,4 +1,4 @@
-import {outcomeFor,refusalFee,summarize} from './analytics.js';
+import {leadPageSize,outcomeFor,refusalFee,summarize} from './analytics.js';
 (() => {
 'use strict';
 const $=s=>document.querySelector(s);
@@ -241,8 +241,8 @@ const editIcon='<svg aria-hidden="true" focusable="false" width="19" height="19"
   '<path d="M14.8 5.2 18.6 9M3 21l4.8-1 12.6-12.6a2.7 2.7 0 0 0-3.8-3.8L4 16.2 3 21Z"/></svg>';
 function renderRows(leads){
   state.leads=leads;
-  const showLanding=state.queue!=='new';
   const completed=['completed','received','transit','pending','post_refused'].includes(state.queue);
+  const showLanding=!completed&&state.queue!=='new';
   $('#product-column').textContent=showLanding?'Товар / лендінг':'Товар';
   $('#delivery-column').hidden=!completed;
   $('#lead-list').classList.toggle('with-delivery',completed);
@@ -340,7 +340,7 @@ async function load(){
     renderRows([]);
     $('#empty').hidden=true;
     $('#list-count').textContent='…';
-    $('#page-label').textContent='';
+    $('.pagination').hidden=true;
     $('#prev').disabled=$('#next').disabled=true;
     lastQuery=key;
   }
@@ -354,7 +354,7 @@ async function load(){
       if(seq!==state.sequence)return;
     }
     error.hidden=true;
-    const pages=Math.max(1,Math.ceil(list.total/25));
+    const pages=Math.max(1,Math.ceil(list.total/leadPageSize));
     if(state.page>pages){state.page=pages;return load();}
     const catalogChanged=JSON.stringify(state.products)!==JSON.stringify(inventory.products);
     const rowsChanged=catalogChanged||inventory.tracking!==state.tracking||JSON.stringify(state.leads)!==JSON.stringify(list.leads);
@@ -367,8 +367,9 @@ async function load(){
     const countText=numbers.format(state.total);
     count.title=(p.get('q')?'Збігів за пошуком — ':p.has('from')?'Заявок за період — ':'Заявок у розділі — ')+countText;
     if(count.textContent!==countText)count.textContent=countText;
-    $('#page-label').textContent='Сторінка '+state.page+' із '+Math.max(1,Math.ceil(state.total/25));
-    $('#prev').disabled=state.page<=1;$('#next').disabled=state.page*25>=state.total;
+    $('.pagination').hidden=state.total<leadPageSize;
+    $('#page-label').textContent='Сторінка '+state.page+' із '+pages;
+    $('#prev').disabled=state.page<=1;$('#next').disabled=state.page>=pages;
     syncStatus((isPreview?'Демо · ':'Автооновлення · ')+new Date().toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit',second:'2-digit'}));
   }catch(e){
     if(seq===state.sequence){
@@ -391,7 +392,7 @@ compactSearch.addEventListener('change',sizeSearchLabel);
 sizeSearchLabel();
 let timer;$('#search').addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(()=>{state.page=1;load();},250);});
 $('#prev').addEventListener('click',()=>{if(state.page>1){state.page--;load();}});
-$('#next').addEventListener('click',()=>{if(state.page*25<state.total){state.page++;load();}});
+$('#next').addEventListener('click',()=>{if(state.page*leadPageSize<state.total){state.page++;load();}});
 const dialog=$('#lead-dialog'),form=$('#lead-form'),f=form.elements;
 const cash=n=>n==null?'—':Number(n).toLocaleString('uk-UA')+' грн';
 const tone=n=>n==null?'':n<0?'negative':'positive';

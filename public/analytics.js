@@ -1,4 +1,5 @@
 // Shared by the server, the date-filtered report and the offline preview.
+export const leadPageSize=20;
 export const refusalFee=250;
 export const outcomes=['new','processing','pending','transit','received','cancelled','post_refused'];
 
