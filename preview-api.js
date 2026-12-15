@@ -14,10 +14,25 @@
       product_id:catalog[i%3].id,unit_cost:catalog[i%3].cost_price,sale_total:total,quantity:1,status:i<3?'new':statuses[i%statuses.length],notes:'',utm:{},version:1,created_at:date.toISOString(),created_day:dayOf(date)};
   });
   const response=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
+  const sites=[{origin:'https://demo-shop.onrender.com',name:'Розкладачка',source:'demo-0',enabled:true,version:1}];
   window.fetch=async(path,options={})=>{
     const url=new URL(String(path),'https://preview.invalid'),p=url.searchParams,method=options.method||'GET';
     if(p.get('scope')==='all'){p.set('from','0001-01-01');p.set('to','9999-12-31');}
     const input=options.body?JSON.parse(options.body):{};
+    if(url.pathname==='/api/sites'){
+      if(method==='GET')return response({sites});
+      const match=/^https:\/\/([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\.onrender\.com(?:\/(?:index\.html)?)?$/i.exec(input.url);
+      if(!match)return response({message:'Вставте HTTPS-адресу лендінгу на onrender.com без параметрів.'},400);
+      const origin=new URL(input.url).origin;
+      let site=sites.find(s=>s.origin===origin);
+      if(input.action==='connect'){
+        if(site)return response({message:'Сайт уже є у списку. Виберіть «Перевірити».'},409);
+        site={origin,name:input.name||match[1],source:'preview-'+sites.length,version:1,enabled:true};
+        sites.push(site);
+      }else if(!site||input.version!==site.version)return response({message:'Список змінився.'},409);
+      else if(input.action!=='check'){site.enabled=input.action!=='pause';site.version++;}
+      return response({site});
+    }
     if(url.pathname==='/api/session')return response({authenticated:true,demo:true,username:'Демо'});
     if(url.pathname==='/api/products'&&method==='GET')return response({products:catalog,tracking:false});
     if(url.pathname.startsWith('/api/products/')&&method==='DELETE'){

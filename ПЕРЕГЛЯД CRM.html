@@ -406,6 +406,29 @@ dialog label{grid-template-columns:minmax(0,1fr)}
   #date-form .actions button{padding-inline:8px;font-size:14px}
   .periods{grid-template-columns:repeat(2,1fr)}
 }
+
+/* Good tap targets even when a long product name wraps. */
+#site-form{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) auto;gap:12px;align-items:end;margin:18px 0}
+#settings #site-form label{max-width:none;min-width:0}
+#site-form input{min-width:0;width:100%;height:46px}
+#site-add{min-height:46px}
+#site-list{border-top:1px solid var(--line)}
+#site-list:empty,#site-msg:empty{display:none}
+.site-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:17px 0;flex-wrap:wrap}
+.site-row+.site-row{border-top:1px solid var(--line)}
+.site-row:last-child{padding-bottom:1px}
+.site-data{min-width:0;flex:1 1 290px;overflow-wrap:anywhere}
+.site-data strong,.site-data small{display:block}
+.site-data small{color:var(--muted);margin-top:3px;font-size:14px}
+.site-badge{font-size:12px;font-weight:650;display:inline-block;padding:3px 10px;border-radius:99px;margin:0 9px 4px 0;color:#16603c;background:#e6f6ee}
+.site-badge.paused{color:#844609;background:#fff2da}
+.site-actions{display:flex;flex-wrap:wrap;gap:8px}
+.site-actions button{padding:9px 12px;font-size:14px;min-height:42px}
+#settings #site-msg:not(:empty){background:var(--soft);color:#214993;border-radius:10px;padding:11px 14px;overflow-wrap:anywhere}
+#settings #site-msg.error{background:#fff1f0;color:#a12e30}
+#settings #site-msg.done{background:#eaf8f1;color:#135f38}
+@media(max-width:970px){#site-form{grid-template-columns:1fr 1fr}#site-form label:first-child{grid-column:1/-1}}
+@media(max-width:595px){#site-form{grid-template-columns:minmax(0,1fr)}.site-actions{width:100%}.site-actions button{flex:1 1 auto}}
 </style>
 </head>
 <body>
@@ -532,6 +555,17 @@ dialog label{grid-template-columns:minmax(0,1fr)}
     <article class="card insight"><h2>Продажі за товарами</h2><p>Лише виконані заявки</p><div id="sales-report"></div></article>
   </section>
   <section id="settings" hidden aria-label="Налаштування">
+    <section class="card insight" id="site-card" aria-labelledby="site-title">
+      <h2 id="site-title">Підключення лендінгів</h2>
+      <p id="site-help">Вставте адресу лендінгу «Дім плюс+» на Render. Нові заявки з’являться в CRM і надходитимуть у Telegram.</p>
+      <form id="site-form">
+        <label>Адреса лендінгу<input id="site-url" type="url" maxlength="180" required placeholder="https://rozkladushki.onrender.com" autocapitalize="none" spellcheck="false"></label>
+        <label>Назва в CRM<input id="site-name" maxlength="120" placeholder="Необов’язково"></label>
+        <button class="primary" id="site-add">Підключити</button>
+      </form>
+      <p id="site-msg" role="status" aria-live="polite"></p>
+      <div id="site-list"></div>
+    </section>
     <section class="card insight"><h2>Нова пошта</h2>
       <p id="np-state"></p>
       <p>Вставте 14 цифр ТТН у картку й збережіть заявку. Статус з’явиться у списку та в картці. Можна також натиснути «Перевірити» в будь-який момент.</p>
@@ -663,10 +697,25 @@ dialog label{grid-template-columns:minmax(0,1fr)}
       product_id:catalog[i%3].id,unit_cost:catalog[i%3].cost_price,sale_total:total,quantity:1,status:i<3?'new':statuses[i%statuses.length],notes:'',utm:{},version:1,created_at:date.toISOString(),created_day:dayOf(date)};
   });
   const response=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
+  const sites=[{origin:'https://demo-shop.onrender.com',name:'Розкладачка',source:'demo-0',enabled:true,version:1}];
   window.fetch=async(path,options={})=>{
     const url=new URL(String(path),'https://preview.invalid'),p=url.searchParams,method=options.method||'GET';
     if(p.get('scope')==='all'){p.set('from','0001-01-01');p.set('to','9999-12-31');}
     const input=options.body?JSON.parse(options.body):{};
+    if(url.pathname==='/api/sites'){
+      if(method==='GET')return response({sites});
+      const match=/^https:\/\/([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\.onrender\.com(?:\/(?:index\.html)?)?$/i.exec(input.url);
+      if(!match)return response({message:'Вставте HTTPS-адресу лендінгу на onrender.com без параметрів.'},400);
+      const origin=new URL(input.url).origin;
+      let site=sites.find(s=>s.origin===origin);
+      if(input.action==='connect'){
+        if(site)return response({message:'Сайт уже є у списку. Виберіть «Перевірити».'},409);
+        site={origin,name:input.name||match[1],source:'preview-'+sites.length,version:1,enabled:true};
+        sites.push(site);
+      }else if(!site||input.version!==site.version)return response({message:'Список змінився.'},409);
+      else if(input.action!=='check'){site.enabled=input.action!=='pause';site.version++;}
+      return response({site});
+    }
     if(url.pathname==='/api/session')return response({authenticated:true,demo:true,username:'Демо'});
     if(url.pathname==='/api/products'&&method==='GET')return response({products:catalog,tracking:false});
     if(url.pathname.startsWith('/api/products/')&&method==='DELETE'){
@@ -819,7 +868,97 @@ async function api(path,options={}){
   return data;
 }
 const post=(path,value)=>api(path,{method:'POST',body:JSON.stringify(value)});
+const siteForm=$('#site-form'),siteList=$('#site-list'),siteMessage=$('#site-msg');
+let siteItems=[],siteSequence=0,siteBusy=false,siteRetry='',siteMarkup='',siteLoadError=false;
+function saySite(message,kind=''){
+  siteMessage.textContent=message;
+  siteMessage.className=kind;
+}
+function resetSites(){
+  ++siteSequence;
+  siteItems=[];siteBusy=false;siteRetry='';siteMarkup='';siteLoadError=false;
+  siteList.replaceChildren();siteForm.reset();saySite('');
+  toggleSiteControls(false);
+}
+function toggleSiteControls(disabled){
+  for(const node of document.querySelectorAll('#site-card button,#site-card input'))node.disabled=disabled;
+}
+function drawSites(){
+  const counts=new Map();
+  for(const row of statsRows){
+    const info=counts.get(row.source)||{total:0,day:''};
+    info.total+=Number(row.total);
+    if(row.day>info.day)info.day=row.day;
+    counts.set(row.source,info);
+  }
+  const html=siteItems.map((site,i)=>{
+    const info=counts.get(site.source);
+    const summary=info?'Заявок — '+info.total+' · Остання '+stamp(info.day):'Заявок ще немає';
+    const action=(key,name)=>'<button type="button" class="secondary" data-site="'+i+'" data-action="'+key+'">'+name+'</button>';
+    return '<div class="site-row"><div class="site-data"><strong><span class="site-badge'+(site.enabled?'':' paused')+'">'+
+      (site.enabled?'Увімкнено':'Пауза')+'</span>'+escape(site.name)+'</strong><small>'+escape(site.origin)+'</small><small>'+escape(summary)+'</small></div>'+
+      '<div class="site-actions">'+action('check','Перевірити')+
+      (site.enabled?action('pause','Призупинити'):action('resume','Відновити'))+
+      (siteRetry===site.origin?action('reconnect','Підключити повторно'):'')+'</div></div>';
+  }).join('')||'<p>Підключених лендінгів ще немає.</p>';
+  if(html!==siteMarkup){siteList.innerHTML=html;siteMarkup=html;}
+}
+async function refreshSites(){
+  if(!state.loaded||state.view!=='settings'||siteBusy)return;
+  const seq=++siteSequence;
+  if(!siteMarkup)saySite('Завантажуємо підключення…');
+  try{
+    const data=await api('/api/sites');
+    if(seq!==siteSequence)return;
+    siteItems=data.sites;
+    if(siteLoadError||!siteMarkup)saySite('');
+    siteLoadError=false;
+    drawSites();
+  }catch(e){
+    if(seq!==siteSequence)return;
+    siteLoadError=true;
+    saySite(e.message,'error');
+  }
+}
+async function manageSite(action,site){
+  if(siteBusy||!state.loaded)return;
+  if(action==='reconnect'&&!window.confirm('Замінити ключ і ввімкнути передачу з '+site.origin+'? Переконайтеся, що це ваш сайт.'))return;
+  const seq=++siteSequence;
+  siteBusy=true;toggleSiteControls(true);
+  const input=site?{url:site.origin,version:site.version}:{url:$('#site-url').value.trim(),name:$('#site-name').value.trim()};
+  saySite(action==='pause'?'Призупиняємо передачу…':'Перевіряємо підключення…');
+  try{
+    const {site:saved}=await post('/api/sites',{...input,action});
+    if(seq!==siteSequence)return;
+    siteItems=[...siteItems.filter(x=>x.origin!==saved.origin),saved];
+    siteRetry='';siteLoadError=false;
+    if(action==='connect')siteForm.reset();
+    const messages={
+      check:saved.enabled?'Зв’язок в обидва боки підтверджено. Тестову заявку не створено.':'Зв’язок підтверджено. Передача заявок у CRM на паузі.',
+      connect:'Лендінг підключено. Натисніть «Перевірити», щоб перевірити зв’язок без заявки.',
+      pause:'Передачу в CRM призупинено. Заявки й далі надходитимуть у Telegram.',
+      resume:'Передачу нових заявок у CRM відновлено.',
+      reconnect:'Ключ оновлено. Передачу нових заявок у CRM увімкнено.'
+    };
+    saySite((state.demo?'Демо · ':'')+saved.origin+' · '+messages[action],'done');
+    drawSites();
+  }catch(e){
+    if(seq!==siteSequence)return;
+    saySite(e.message,'error');
+    if(site&&e.status===409&&e.message.includes('Ключ сайту змінився')){
+      siteRetry=site.origin;drawSites();
+    }
+  }finally{
+    if(seq===siteSequence){siteBusy=false;toggleSiteControls(false);}
+  }
+}
+siteForm.addEventListener('submit',e=>{e.preventDefault();manageSite('connect');});
+siteList.addEventListener('click',e=>{
+  const button=e.target.closest('button[data-site]');
+  if(button)manageSite(button.dataset.action,siteItems[Number(button.dataset.site)]);
+});
 function showLogin(){
+  resetSites();
   stopSync();syncing=false;clearTimeout(timer);
   lastQuery=null;state.loaded=false;state.sequence++;$('#workspace').hidden=true;$('#account').hidden=true;$('#login').hidden=false;$('#loading').hidden=true;
   $('#rows').replaceChildren();state.leads=[];state.products=[];state.grouped.clear();
@@ -834,7 +973,9 @@ function showLogin(){
   if($('#lead-dialog').open)$('#lead-dialog').close();
 }
 function showWorkspace(s){
-  state.demo=s.demo;$('#loading').hidden=true;$('#login').hidden=true;$('#workspace').hidden=false;$('#account').hidden=false;
+  state.demo=s.demo;
+  if(state.demo)$('#site-help').textContent='Демо підключення. Перевірки й зміни у перегляді не впливають на реальні сайти.';
+  $('#loading').hidden=true;$('#login').hidden=true;$('#workspace').hidden=false;$('#account').hidden=false;
   $('#username-label').textContent=s.username||'Адміністратор';$('#demo').hidden=!s.demo;$('#logout').hidden=s.demo;state.loaded=true;selectView("orders");startSync();load();
 }
 const listTitles = { new:'Нові заявки', completed:'Виконані заявки', processing:'Заявки в роботі', cancelled:'Не замовили', post_refused:'Відмови на пошті', '':'Усі заявки' };
@@ -907,6 +1048,7 @@ function renderOutcomes(totals){
 function renderStats(all){
   // Menu badges and catalog show lifetime totals. Reuse the daily aggregates for the selected dates.
   statsRows=all;
+  if(state.view==='settings')refreshSites();
   const counts={new:0,completed:0};
   for(const row of all)if(Object.hasOwn(counts,row.status))counts[row.status]+=Number(row.total);
   $('#m-new').textContent=counts.new;

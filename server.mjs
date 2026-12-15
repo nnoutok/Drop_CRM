@@ -8,6 +8,7 @@ import { AppError, statuses, uuid, text, intake, edit, range, day, csvCell } fro
 import { sqliteStore, supabaseStore } from './lib/store.mjs';
 
 import {itemInput,snapshot,changes,margin} from './lib/catalog.mjs';
+import {manageSite,publicSite,siteForKey} from './lib/sites.mjs';
 import {createTracker} from './lib/tracking.mjs';
 
 const base=path.dirname(fileURLToPath(import.meta.url));
@@ -35,13 +36,13 @@ function filters(p){
   if((status&&!Object.hasOwn(statuses,status))||(source&&!/^[a-z0-9][a-z0-9-]{0,63}$/.test(source)))throw new AppError(400,'Перевірте фільтри.');
   return {...r,status,source,q};
 }
-export async function createCrmServer({env=process.env,store:given, demo=false, trackingFetch=fetch}={}){
+export async function createCrmServer({env=process.env,store:given, demo=false, trackingFetch=fetch, siteFetch=fetch}={}){
   const production=env.NODE_ENV==='production'||Boolean(env.RENDER_EXTERNAL_URL);
   if(demo&&production)throw Error('Demo is local only.');
   const originValue=env.PUBLIC_BASE_URL||env.RENDER_EXTERNAL_URL;let origin='';
   if(originValue){const u=new URL(originValue);if(u.username||u.password||u.search||u.hash||u.pathname!=='/'||!['http:','https:'].includes(u.protocol)||(production&&u.protocol!=='https:'))throw Error('Invalid public origin.');origin=u.origin;}
   if(production&&!origin)throw Error('Set PUBLIC_BASE_URL or RENDER_EXTERNAL_URL.');
-  if(!demo&&(!env.CRM_USERNAME||!env.CRM_PASSWORD||env.CRM_PASSWORD.length<12||!env.CRM_INGEST_TOKEN||env.CRM_INGEST_TOKEN.length<32))throw Error('Set CRM_USERNAME, CRM_PASSWORD (12+), CRM_INGEST_TOKEN (32+).');
+  if(!demo&&(!env.CRM_USERNAME||!env.CRM_PASSWORD||env.CRM_PASSWORD.length<12||(env.CRM_INGEST_TOKEN&&env.CRM_INGEST_TOKEN.length<32)))throw Error('Set CRM_USERNAME, CRM_PASSWORD (12+). Optional CRM_INGEST_TOKEN must be 32+ characters.');
   if(production&&(!env.SUPABASE_URL||!env.SUPABASE_SECRET_KEY))throw Error('Production requires Supabase durable storage.');
   if(Boolean(env.SUPABASE_URL)!==Boolean(env.SUPABASE_SECRET_KEY))throw Error('Set both Supabase variables.');
   const store=given||(demo?await sqliteStore(':memory:'):env.SUPABASE_URL?supabaseStore(env):await sqliteStore(env.CRM_DB_PATH||'data/crm.sqlite'));
@@ -94,13 +95,21 @@ export async function createCrmServer({env=process.env,store:given, demo=false, 
         res.writeHead(200,{'Content-Type':type});return res.end(method==='HEAD'?undefined:data);
       }
       if(!route.startsWith('/api/'))throw new AppError(404,'Не знайдено.');
+      if(route==='/api/site-status'&&method==='GET'){
+        if(demo)throw new AppError(503,'Демо.');
+        const site=await siteForKey(store,req.headers.authorization||'');
+        return json(res,200,{state:site?(site.enabled?'active':'paused'):'unlinked'});
+      }
       if(route==='/api/intake'&&method==='POST'){
-        if(demo||!env.CRM_INGEST_TOKEN)throw new AppError(503,'Приймання заявок вимкнено.');
+        if(demo)throw new AppError(503,'Приймання заявок вимкнено.');
         const auth=req.headers.authorization||'';
-        if(!equal(auth,'Bearer '+env.CRM_INGEST_TOKEN))throw new AppError(401,'Недійсний ключ.');
+        const legacy=!!env.CRM_INGEST_TOKEN&&equal(auth,'Bearer '+env.CRM_INGEST_TOKEN);
+        const site=legacy?null:await siteForKey(store,auth);
+        if(!legacy&&!site?.enabled)throw new AppError(401,'Недійсний ключ.');
         const now=Date.now();if(now-intakeWindow.at>60000)intakeWindow={at:now,count:0};
         if(++intakeWindow.count>500)throw new AppError(429,'Забагато заявок.');
-        const lead=await store.insert(await snapshot(store,intake(await body(req))));
+        const payload=await body(req);
+        const lead=await store.insert(await snapshot(store,intake(site?{...payload,source:site.source,landing:site.name}:payload)));
         notify();
         return json(res,200,{ok:true,id:lead.id});
       }
@@ -136,6 +145,16 @@ export async function createCrmServer({env=process.env,store:given, demo=false, 
         res.once('close',()=>{clearInterval(ping);streams.delete(res);});
         send(res,'retry: 3000\n\n');
         return;
+      }
+      if(route==='/api/sites'&&method==='GET'){
+        return json(res,200,{sites:(await store.sites()).map(publicSite)});
+      }
+      if(route==='/api/sites'&&method==='POST'){
+        if(demo)throw new AppError(403,'Зовнішні підключення у демо вимкнено.');
+        const input=await body(req);
+        const site=await manageSite(store,input,expected,siteFetch);
+        if(input.action!=='check')notify();
+        return json(res,200,{site:publicSite(site)});
       }
       if(route==='/api/products'&&method==='GET'){
         return json(res,200,{products:await store.products(),tracking:tracker.enabled,storage});
