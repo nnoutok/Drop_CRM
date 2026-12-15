@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>CRM Лендінгів</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css"><script src="/app.js" defer></script>
+</head>
+<body>
+<header class="top"><div class="top-inner"><a class="brand" href="/"><span class="logo" aria-hidden="true">✓</span><span>CRM Лендінгів</span></a><span id="account" hidden><span id="username-label"></span> <button id="logout" class="ghost">Вийти</button></span></div></header>
+<main class="wrap">
+<div id="loading" class="card">Завантаження…</div>
+<section id="login" class="card login" hidden>
+  <h1>Вхід до CRM</h1><p>Увійдіть, щоб переглянути заявки.</p>
+  <form id="login-form"><label>Логін<input name="username" autocomplete="username" required maxlength="80"></label>
+  <label>Пароль<input name="password" type="password" autocomplete="current-password" required maxlength="256"></label>
+  <button class="primary">Увійти</button><p class="error" id="login-error" role="alert"></p></form>
+</section>
+<div id="workspace" hidden>
+  <aside class="sidebar card">
+    <div class="side-head"><span class="side-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>CRM Лендінгів</span>
+      <button id="menu-toggle" type="button" aria-expanded="false" aria-controls="side-nav">Меню <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    </div>
+    <nav id="side-nav" aria-label="Розділи CRM">
+      <button type="button" id="new-tab" data-view="new" data-queue="new" aria-pressed="true">
+        <span class="tile"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 13 6 5h12l3 8v6H3zM3 13h5l2 3h4l2-3h5"/></svg></span>
+        <span class="caption">Нові заявки<small>Звернення з лендінгів</small></span><b id="m-new">—</b><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
+      <button type="button" id="completed-tab" data-view="completed" data-queue="completed" aria-pressed="false">
+        <span class="tile"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9M8 12l3 3 5-6"/></svg></span>
+        <span class="caption">Виконані заявки<small>Завершені продажі</small></span><b id="m-completed">—</b><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
+      <button type="button" id="catalog-tab" data-view="catalog"  aria-pressed="false">
+        <span class="tile"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10m-5-17 9 5"/></svg></span>
+        <span class="caption">Товари<small>Каталог і ціни</small></span><b id="product-count">—</b><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
+      <button type="button" id="analytics-tab" data-view="analytics"  aria-pressed="false">
+        <span class="tile"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20v-3m5 3v-7m5 7v-4m5 4V9M3 12l6-6 5 5 7-8m-5 0h5v5"/></svg></span>
+        <span class="caption">Аналітика<small>Продажі та прибуток</small></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
+      <button type="button" id="settings-tab" data-view="settings"  aria-pressed="false">
+        <span class="tile"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9.5 3l1-1h3l1 1 .5 2 2 .9 2-.6 2 2-1 2.3.8 2.1L22 13l-1 3-2 .6-1.4 1.6-.1 2.1-3 1.3-1.7-1.4h-2L9 21.6 6 20.3l-.1-2.1-1.5-1.6L2.5 16 2 13l1.8-1.3.8-2.1-1-2.3 2-2 2 .6L9 5zM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0"/></svg></span>
+        <span class="caption">Налаштування<small>Інтеграції й оновлення</small></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
+    </nav>
+    <div class="session"></div>
+  </aside>
+  <div class="main-area">
+  <div id="demo" class="demo" hidden>Демонстраційний режим · усі заявки вигадані, зміни тимчасові.</div>
+  <div class="heading">
+    <div class="heading-text">
+      <div class="title-row"><h1 id="heading">Нові заявки</h1><span id="list-count" aria-live="polite" aria-atomic="true">—</span></div>
+      <div class="heading-info">
+        <span id="sync" title="Дані оновлюються автоматично"></span>
+        <button type="button" id="clear-period" hidden title="Скинути період"><span id="date-label"></span>
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="heading-tools">
+      <button id="pick-dates" class="secondary" type="button" aria-controls="date-dialog" aria-haspopup="dialog" aria-label="Фільтр за датою" title="Фільтр за датою" hidden>
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M3 4h18v2l-7 8v5l-4 2v-7L3 6z"/></svg>
+      </button>
+      <div id="order-tools">
+        <label class="lead-search">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>
+          <input id="search" type="search" placeholder="Ім’я, телефон або товар" aria-label="Пошук заявок" maxlength="80">
+        </label>
+        <button id="add" class="primary">+ Нова заявка</button>
+      </div>
+    </div>
+    <button id="add-product" class="primary" hidden>+ Додати товар</button>
+  </div>
+  <div id="page-error" class="error" role="alert" hidden></div>
+  <section id="catalog" hidden aria-label="Мої товари">
+    <section class="card list">
+      <div class="list-head"><div><h2>Каталог</h2><p>Ціни за одиницю та продажі за весь час</p></div>
+        <input id="find-product" type="search" placeholder="Знайти товар" aria-label="Знайти товар">
+      </div>
+      <p id="catalog-message" role="status"></p>
+      <div id="products"></div>
+      <p class="empty" id="no-products">Додайте свій перший товар.</p>
+    </section>
+  </section>
+  <section id="analytics" hidden aria-label="Аналітика">
+    <div class="financials">
+      <div class="card"><span>Продажі</span><strong id="revenue">—</strong></div>
+      <div class="card"><span>Закупівля</span><strong id="expenses">—</strong></div>
+      <div class="card"><span>Валовий прибуток</span><strong id="profit">—</strong></div>
+    </div>
+    <p class="scope">За заявками зі статусом «Виконано». Відмови, реклама й доставка не входять у розрахунок.</p>
+    <p id="missing-cost" hidden></p>
+    <article class="card outcomes" aria-labelledby="outcome-title">
+      <div class="outcome-head">
+        <h2 id="outcome-title">Результати заявок</h2>
+        <span>Опрацьовано <strong id="answered">—</strong> із <strong id="m-total">—</strong></span>
+      </div>
+      <svg class="outcome-bar" viewBox="0 0 1000 10" preserveAspectRatio="none" aria-hidden="true">
+        <rect id="bar-completed" width="0" height="10" fill="#168252"/>
+        <rect id="bar-cancelled" width="0" height="10" fill="#cf444b"/>
+        <rect id="bar-post_refused" width="0" height="10" fill="#df8a21"/>
+      </svg>
+      <div class="outcome-links">
+        <button type="button" data-report="completed">
+          <span class="outcome-name">Замовили</span>
+          <strong id="rate-completed">—</strong><span id="qty-completed">—</span>
+        </button>
+        <button type="button" data-report="cancelled">
+          <span class="outcome-name">Не замовили</span>
+          <strong id="rate-cancelled">—</strong><span id="qty-cancelled">—</span>
+        </button>
+        <button type="button" data-report="post_refused">
+          <span class="outcome-name">Відмова на пошті</span>
+          <strong id="rate-post_refused">—</strong><span id="qty-post_refused">—</span>
+        </button>
+      </div>
+      <div class="outcome-foot">
+        <span id="refusal-total">—</span>
+        <div>
+          <button type="button" class="report-link" data-report="new">Нові <strong id="qty-new">—</strong></button>
+          <button type="button" class="report-link" data-report="processing">У роботі <strong id="m-processing">—</strong></button>
+        </div>
+      </div>
+      <p class="scope" id="outcome-info">Частки серед опрацьованих заявок. Нові та в роботі не враховано.</p>
+    </article>
+  <section class="insights">
+    <article class="card insight"><h2>Динаміка заявок</h2><p>За датою надходження</p><div id="chart" class="chart"></div></article>
+    <article class="card insight"><h2>За лендінгами</h2><p id="sources-period">Заявки за весь час</p><div id="sources-summary"></div></article>
+  </section>
+    <article class="card insight"><h2>Продажі за товарами</h2><p>Лише виконані заявки</p><div id="sales-report"></div></article>
+  </section>
+  <section id="settings" hidden aria-label="Налаштування">
+    <section class="card insight"><h2>Нова пошта</h2>
+      <p id="np-state"></p>
+      <p>Вставте 14 цифр ТТН у картку й збережіть заявку. Статус з’явиться у списку та в картці. Можна також натиснути «Перевірити» в будь-який момент.</p>
+      <p>CRM надсилає перевізнику лише номер накладної без імені та телефона покупця. Статус доставки не змінює статус продажу.</p>
+    </section>
+    <section class="card insight">
+      <h2>Зберігання даних</h2>
+      <p id="storage-state" role="status">Перевіряємо підключення…</p>
+      <p id="storage-info"></p>
+    </section>
+    <section class="card insight"><h2>Оновлення заявок</h2>
+      <p>CRM отримує зміни автоматично. Додаткова перевірка допомагає підхопити пропущені зміни після перебоїв зв’язку.</p>
+      <label>Резервна перевірка<select id="interval"><option value="15">15 секунд</option><option value="30">30 секунд</option><option value="60">1 хвилина</option></select></label>
+      <p id="prefs-status" role="status"></p>
+    </section>
+  </section>
+  <div id="orders">
+  <section class="card list" id="lead-list" aria-labelledby="heading">
+    <p id="move-message" role="status"></p>
+    <div class="table-wrap"><table><thead><tr><th>Контакт</th><th>Товар / лендінг</th><th>Продаж / різниця</th><th title="Дата надходження заявки за київським часом">Дата</th><th>Дії</th><th id="delivery-column" scope="col" hidden>Нова пошта</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <p id="empty" class="empty" hidden>Заявок за цими умовами немає.</p>
+    <div class="pagination"><span id="page-label"></span><div><button id="prev" class="secondary">Назад</button><button id="next" class="secondary">Далі</button></div></div>
+  </section>
+</div>
+</div>
+</div>
+</main>
+<dialog id="date-dialog" aria-labelledby="date-title" aria-describedby="date-hint">
+  <form id="date-form">
+    <div class="dialog-head">
+      <h2 id="date-title">Фільтр за датою</h2>
+      <button id="close-dates" class="ghost" type="button" aria-label="Закрити фільтр">✕</button>
+    </div>
+    <p id="date-hint">Дата надходження заявки за київським часом.</p>
+    <div class="periods" role="group" aria-label="Швидкий вибір періоду">
+      <button type="button" data-period="today">Сьогодні</button>
+      <button type="button" data-period="7">7 днів</button>
+      <button type="button" data-period="30">30 днів</button>
+      <button type="button" data-period="90">90 днів</button>
+    </div>
+    <div class="two">
+      <label>Від<input type="date" id="date-from" min="0001-01-01" max="9999-12-31"></label>
+      <label>До<input type="date" id="date-to" min="0001-01-01" max="9999-12-31"></label>
+    </div>
+    <p class="date-help">Для одного дня достатньо однієї дати.</p>
+    <p class="error" role="alert" id="date-error"></p>
+    <div class="actions">
+      <button type="button" class="secondary" id="reset-dates">Скинути</button>
+      <button type="submit" class="primary">Застосувати</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="lead-dialog" aria-labelledby="dialog-title">
+  <form id="lead-form">
+    <div class="dialog-head"><h2 id="dialog-title">Заявка</h2><button id="close" class="ghost" type="button" aria-label="Закрити">✕</button></div>
+    <p id="lead-changed" class="change-warning" role="status" hidden>Заявку змінили в іншій вкладці. Ваші правки залишилися у формі. Скопіюйте їх і відкрийте заявку знову, щоб звірити зміни.</p>
+    <div id="lead-info" class="lead-info" hidden></div>
+    <fieldset id="new-fields">
+      <label>Ім’я<input name="name" maxlength="80"></label>
+      <label>Телефон<input name="phone" type="tel" placeholder="+380…" maxlength="24"></label>
+    </fieldset>
+    <div class="catalog-choice">
+      <label>Товар із каталогу<select name="product_id"></select></label>
+      <button id="inline-product" class="secondary" type="button">+ Товар</button>
+    </div>
+    <label id="free-label">Назва товару<input name="product" maxlength="240"></label>
+    <div class="price-grid">
+      <label>Шт.<input name="quantity" type="number" min="1" max="999" value="1" required></label>
+      <label>Продаж, разом<input name="total" type="number" min="0" max="100000000" placeholder="грн" step="1"></label>
+      <label>Закупівля за шт.<input name="unit_cost" type="number" min="0" max="100000000" placeholder="грн" step="1"></label>
+    </div>
+    <output class="calc" id="order-profit" aria-live="polite"></output>
+    <section class="shipment">
+      <label for="ttn">ТТН Нової пошти</label>
+      <div class="tracking-field">
+        <input id="ttn" name="ttn" inputmode="numeric" maxlength="30" placeholder="Вставте номер накладної" autocomplete="off">
+        <button type="button" id="refresh-ttn" class="secondary" hidden>Перевірити</button>
+      </div>
+      <p id="shipping-status" role="status"></p>
+      <div id="track-actions" hidden>
+        <button id="copy-ttn" type="button" class="ghost">Скопіювати ТТН</button>
+      </div>
+      <span id="copy-result" role="status"></span>
+    </section>
+    <label>Статус заявки<select name="status"><option value="new">Нова</option><option value="processing">У роботі</option><option value="completed">Виконано</option><option value="cancelled">Не замовив</option><option value="post_refused">Відмова на пошті</option></select></label>
+    <label>Коментар<textarea name="notes" rows="4" maxlength="2000" placeholder="Додайте нотатку"></textarea></label>
+    <p id="form-error" class="error" role="alert"></p>
+    <div class="actions"><button id="cancel" type="button" class="secondary">Скасувати</button><button class="primary">Зберегти</button></div>
+  </form>
+</dialog>
+<dialog id="product-dialog" aria-labelledby="product-title">
+  <form id="product-form">
+    <div class="dialog-head"><h2 id="product-title">Новий товар</h2><button id="close-product" class="ghost" type="button" aria-label="Закрити">✕</button></div>
+    <label>Назва товару<input name="name" required maxlength="240" placeholder="Як на лендінгу"></label>
+    <p class="scope">Для автоматичної підстановки закупівлі назва має збігатися з назвою в заявці з лендінгу.</p>
+    <div class="two">
+      <label>Продаж, грн за шт.<input name="sale_price" type="number" min="0" max="100000000" step="1" required placeholder="1 000"></label>
+      <label>У дропера, грн за шт.<input name="cost_price" type="number" min="0" max="100000000" step="1" required placeholder="600"></label>
+    </div>
+    <output class="calc" id="unit-profit" aria-live="polite"></output>
+    <p class="scope" id="historical" hidden>Зміни цін діятимуть тільки для нових заявок.</p>
+    <p id="product-changed" class="change-warning" role="status" hidden>Товар уже змінили. Ваші правки залишилися у формі. Скопіюйте їх і відкрийте товар знову.</p>
+    <p id="product-error" class="error" role="alert"></p>
+    <div class="actions"><button type="button" class="secondary" id="cancel-product">Скасувати</button><button class="primary">Зберегти товар</button></div>
+  </form>
+</dialog>
+<dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-info">
+  <h2 id="delete-title">Видалити товар?</h2>
+  <p id="delete-info">«<strong id="delete-name"></strong>» зникне з каталогу. Усі заявки, ціни в них і суми в аналітиці збережуться.</p>
+  <p id="delete-error" class="error" role="alert"></p>
+  <div class="actions">
+    <button type="button" class="secondary" id="cancel-delete" autofocus>Скасувати</button>
+    <button type="button" class="primary" id="confirm-delete">Видалити</button>
+  </div>
+</dialog>
+</body></html>
