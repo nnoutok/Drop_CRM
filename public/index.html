@@ -131,6 +131,17 @@
     <article class="card insight"><h2>Продажі за товарами</h2><p>Лише виконані заявки</p><div id="sales-report"></div></article>
   </section>
   <section id="settings" hidden aria-label="Налаштування">
+    <section class="card insight" id="site-card" aria-labelledby="site-title">
+      <h2 id="site-title">Підключення лендінгів</h2>
+      <p id="site-help">Вставте адресу лендінгу «Дім плюс+» на Render. Нові заявки з’являться в CRM і надходитимуть у Telegram.</p>
+      <form id="site-form">
+        <label>Адреса лендінгу<input id="site-url" type="url" maxlength="180" required placeholder="https://rozkladushki.onrender.com" autocapitalize="none" spellcheck="false"></label>
+        <label>Назва в CRM<input id="site-name" maxlength="120" placeholder="Необов’язково"></label>
+        <button class="primary" id="site-add">Підключити</button>
+      </form>
+      <p id="site-msg" role="status" aria-live="polite"></p>
+      <div id="site-list"></div>
+    </section>
     <section class="card insight"><h2>Нова пошта</h2>
       <p id="np-state"></p>
       <p>Вставте 14 цифр ТТН у картку й збережіть заявку. Статус з’явиться у списку та в картці. Можна також натиснути «Перевірити» в будь-який момент.</p>
