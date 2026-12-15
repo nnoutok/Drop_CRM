@@ -496,6 +496,10 @@ dialog label{grid-template-columns:minmax(0,1fr)}
   border:1px solid transparent;border-radius:10px;font:inherit;font-weight:650;cursor:pointer;
 }
 #checklist button:focus-visible,#checklist input:focus-visible{outline:3px solid #81a7ff;outline-offset:2px}
+#checklist .check-actions{display:flex;align-items:center;gap:2px;flex:none}
+#checklist .check-move{width:36px;min-height:42px;padding:0;background:transparent;color:#2459ce;font-size:20px}
+#checklist .check-move:not(:disabled):hover{background:#edf3ff}
+#checklist .check-move:disabled{color:#aeb8c7;cursor:default}
 #checklist .check-delete{flex:0 0 42px;background:transparent;color:#6b788c}
 #checklist .check-delete:is(:hover,:focus-visible){color:#b32633;background:#ffeded}
 #checklist #check-empty{margin:20px 0}
@@ -688,9 +692,13 @@ dialog label{grid-template-columns:minmax(0,1fr)}
     <template>
       <li>
         <label><input type="checkbox"><span></span></label>
-        <button type="button" class="check-delete" title="Видалити пункт">
+          <div class="check-actions">
+            <button type="button" class="check-move check-up" title="Перемістити вгору"><span aria-hidden="true">↑</span></button>
+            <button type="button" class="check-move check-down" title="Перемістити вниз"><span aria-hidden="true">↓</span></button>
+            <button type="button" class="check-delete" title="Видалити пункт">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/></svg>
-        </button>
+            </button>
+          </div>
       </li>
     </template>
     <p id="check-empty" hidden>Додайте перший пункт.</p>
@@ -701,7 +709,6 @@ dialog label{grid-template-columns:minmax(0,1fr)}
     </form>
     <p id="check-warning" role="alert"></p>
     <div id="check-sync">
-      <button type="button" id="check-import" hidden>Перенести позначки з браузера</button>
       <button type="button" id="check-retry" hidden>Повторити завантаження</button>
     </div>
     <div class="check-footer">
@@ -939,16 +946,15 @@ export function initChecklist(root,{request=null}={}){
   const undo=find('#check-removed'),rowTemplate=find('template');
   const key='crm-checklist-v1-'+root.dataset.checklistId;
   const blank=root.cloneNode(true);
-  const importButton=find('#check-import'),retry=find('#check-retry');
+  const retry=find('#check-retry');
   let removed=null,version=0,ready=!request,busy=false,reading=false,generation=0,disposed=false;
-  let legacy=null,committed;
+  let committed;
   const clone=list=>list.map(item=>({...item}));
   let items=Array.from(list.children,li=>({text:li.textContent.trim(),checked:li.hasAttribute('data-checked')}));
   try{
     const saved=JSON.parse(localStorage.getItem(key));
     if(Array.isArray(saved)&&saved.every(i=>i&&typeof i.text==='string'&&i.text.trim()&&i.text.length<=300&&typeof i.checked==='boolean')){
       if(!request)items=saved;
-      else if(!localStorage.getItem(key+'-imported'))legacy=saved;
     }
   }catch{
     if(!request)warning.textContent='Не вдалося прочитати збережений список у цьому браузері.';
@@ -956,7 +962,6 @@ export function initChecklist(root,{request=null}={}){
   committed=clone(items);
   function syncControls(){
     root.classList.toggle('check-unavailable',!ready);
-    importButton.hidden=!request||!ready||!legacy;
     retry.hidden=true;
     if(request)notice.textContent='Пункти та позначки зберігаються в базі CRM.';
   }
@@ -1020,29 +1025,34 @@ export function initChecklist(root,{request=null}={}){
     }finally{reading=false;}
   }
   retry.onclick=refreshFromServer;
-  importButton.onclick=async()=>{
-    if(!legacy||busy||!ready)return;
-    const merged=clone(items);
-    for(const item of legacy){
-      const existing=merged.find(i=>i.text===item.text);
-      if(existing)existing.checked ||= item.checked;
-      else merged.push({...item});
-    }
-    items=merged;
-    if(await save()){
-      legacy=null;
-      try{localStorage.setItem(key+'-imported','1');}catch{}
-      syncControls();
-      notice.textContent='Позначки з браузера перенесено.';
-    }
-  };
+  async function moveItem(index,direction){
+    const destination=index+direction;
+    if(busy||!ready||destination<0||destination>=items.length)return;
+    const [item]=items.splice(index,1);
+    items.splice(destination,0,item);
+    render();
+    if(!await save()||disposed)return;
+    const row=list.children[destination];
+    if(!row)return;
+    const preferred=row.querySelector(direction<0?'.check-up':'.check-down');
+    const alternate=row.querySelector(direction<0?'.check-down':'.check-up');
+    (preferred.disabled?(alternate.disabled?row.querySelector('input'):alternate):preferred).focus({preventScroll:true});
+    notice.textContent='Пункт переміщено на позицію '+(destination+1)+'.';
+  }
   function render(){
     list.replaceChildren(...items.map((item,index)=>{
       const row=rowTemplate.content.firstElementChild.cloneNode(true);
-      const box=row.querySelector('input'),remove=row.querySelector('button');
+      const box=row.querySelector('input'),remove=row.querySelector('.check-delete');
+      const up=row.querySelector('.check-up'),down=row.querySelector('.check-down');
       row.querySelector('span').textContent=item.text;
       box.checked=item.checked;
       box.onchange=()=>{item.checked=box.checked;save();};
+      up.disabled=index===0;
+      down.disabled=index===items.length-1;
+      up.setAttribute('aria-label','Перемістити вгору пункт «'+item.text+'»');
+      down.setAttribute('aria-label','Перемістити вниз пункт «'+item.text+'»');
+      up.onclick=()=>moveItem(index,-1);
+      down.onclick=()=>moveItem(index,1);
       remove.setAttribute('aria-label','Видалити пункт «'+item.text+'»');
       remove.onclick=async()=>{
         removed={index,item};

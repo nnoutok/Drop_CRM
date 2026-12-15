@@ -33,6 +33,10 @@
   border:1px solid transparent;border-radius:10px;font:inherit;font-weight:650;cursor:pointer;
 }
 #checklist button:focus-visible,#checklist input:focus-visible{outline:3px solid #81a7ff;outline-offset:2px}
+#checklist .check-actions{display:flex;align-items:center;gap:2px;flex:none}
+#checklist .check-move{width:36px;min-height:42px;padding:0;background:transparent;color:#2459ce;font-size:20px}
+#checklist .check-move:not(:disabled):hover{background:#edf3ff}
+#checklist .check-move:disabled{color:#aeb8c7;cursor:default}
 #checklist .check-delete{flex:0 0 42px;background:transparent;color:#6b788c}
 #checklist .check-delete:is(:hover,:focus-visible){color:#b32633;background:#ffeded}
 #checklist #check-empty{margin:20px 0}
