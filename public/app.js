@@ -148,7 +148,7 @@ async function manageSite(action,site){
   if(action==='reconnect'&&!window.confirm('Замінити ключ і ввімкнути передачу з '+site.origin+'? Переконайтеся, що це ваш сайт.'))return;
   const seq=++siteSequence;
   siteBusy=true;toggleSiteControls(true);
-  const input=site?{url:site.origin,version:site.version}:{url:$('#site-url').value.trim(),name:$('#site-name').value.trim()};
+  const input=site?{url:site.origin,version:site.version}:{url:$('#site-url').value.trim()};
   saySite(action==='pause'?'Призупиняємо передачу…':'Перевіряємо підключення…');
   try{
     const {site:saved,catalog}=await post('/api/sites',{...input,action});
@@ -208,7 +208,6 @@ function showWorkspace(s){
   state.demo=s.demo;
   isPreview=s.preview===true||location.protocol==='file:';
   importButton.hidden=state.demo&&!isPreview;
-  if(state.demo)$('#site-help').textContent='Демо підключення. Перевірки й зміни у перегляді не впливають на реальні сайти.';
   $('#loading').hidden=true;$('#login').hidden=true;$('#workspace').hidden=false;$('#account').hidden=false;
   $('#username-label').textContent=s.username||'Адміністратор';$('#demo').hidden=!s.demo;$('#logout').hidden=s.demo;state.loaded=true;selectView("orders");startSync();load();
 }
@@ -242,13 +241,16 @@ const editIcon='<svg aria-hidden="true" focusable="false" width="19" height="19"
   '<path d="M14.8 5.2 18.6 9M3 21l4.8-1 12.6-12.6a2.7 2.7 0 0 0-3.8-3.8L4 16.2 3 21Z"/></svg>';
 function renderRows(leads){
   state.leads=leads;
+  const showLanding=state.queue!=='new';
   const completed=['completed','received','transit','pending','post_refused'].includes(state.queue);
+  $('#product-column').textContent=showLanding?'Товар / лендінг':'Товар';
   $('#delivery-column').hidden=!completed;
   $('#lead-list').classList.toggle('with-delivery',completed);
   $('#rows').innerHTML=leads.map(l=>{
     const date=new Date(l.created_at).toLocaleString('uk-UA',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+    const details=showLanding?'<small>'+escape(l.landing)+' · '+l.quantity+' шт.</small>':'';
     return '<tr><td><strong>'+escape(l.name)+'</strong><small><a href="tel:'+escape(l.phone)+'">'+escape(l.phone)+'</a></small></td>'+
-      '<td><strong>'+escape(productById(l.product_id)?.name||l.product)+'</strong><small>'+escape(l.landing)+' · '+l.quantity+' шт.</small>'+(completed?'':deliveryLine(l))+'</td>'+
+      '<td><strong>'+escape(productById(l.product_id)?.name||l.product)+'</strong>'+details+(completed?'':deliveryLine(l))+'</td>'+
       amountCell(l)+'<td>'+escape(date)+'</td>'+
       '<td><div class="row-actions"><button type="button" class="secondary edit-lead" data-id="'+escape(l.id)+'" title="Редагувати" '+
       'aria-label="Редагувати заявку — '+escape(l.name)+'" aria-haspopup="dialog"'+(moving.has(l.id)?' disabled':'')+'>'+editIcon+'</button>'+quickAction(l)+'</div></td>'+
@@ -411,7 +413,7 @@ function selectView(view){
   $('#order-tools').hidden=!orders;
   $('#list-count').hidden=!orders;
   showPeriod();
-  $('#add-product').hidden=view!=='catalog';
+  $('.catalog-tools').hidden=view!=='catalog';
   const titles={catalog:'Товари',analytics:'Аналітика',settings:'Налаштування'};
   $('#heading').textContent=orders?listTitles[state.queue]:titles[view];
   for(const button of document.querySelectorAll('[data-view]')){

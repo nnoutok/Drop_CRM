@@ -70,20 +70,18 @@
         <button id="add" class="primary">+ Нова заявка</button>
       </div>
     </div>
-    <button id="add-product" class="primary" hidden>+ Додати товар</button>
+    <div class="catalog-tools" hidden>
+      <button id="sync-products" type="button" class="secondary" title="Додати відсутні товари з активних сайтів, зокрема видалені з каталогу">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+        Імпорт із сайтів
+      </button>
+      <input id="find-product" type="search" placeholder="Знайти товар" aria-label="Знайти товар">
+      <button id="add-product" class="primary">+ Додати товар</button>
+    </div>
   </div>
   <div id="page-error" class="error" role="alert" hidden></div>
   <section id="catalog" hidden aria-label="Мої товари">
     <section class="card list">
-      <div class="list-head"><div><h2>Каталог</h2><p>Ціни за одиницю та продажі за весь час</p></div>
-        <div class="catalog-tools">
-          <button id="sync-products" type="button" class="secondary" title="Додати відсутні товари з активних сайтів, зокрема видалені з каталогу">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
-            Імпорт із сайтів
-          </button>
-          <input id="find-product" type="search" placeholder="Знайти товар" aria-label="Знайти товар">
-        </div>
-      </div>
       <p id="import-message" role="status" aria-live="polite"></p>
       <p id="catalog-message" role="status"></p>
       <div id="products"></div>
@@ -148,17 +146,14 @@
   <section id="settings" hidden aria-label="Налаштування">
     <section class="card insight" id="site-card" aria-labelledby="site-title">
       <h2 id="site-title">Підключення лендінгів</h2>
-      <p id="site-help">Вставте адресу лендінгу «Дім плюс+» на Render. Товар автоматично з’явиться в каталозі. Ціну закупівлі вкажіть у розділі «Товари». Нові заявки надходитимуть у CRM і Telegram.</p>
       <form id="site-form">
         <label>Адреса лендінгу<input id="site-url" type="url" maxlength="180" required placeholder="https://rozkladushki.onrender.com" autocapitalize="none" spellcheck="false"></label>
-        <label>Назва в CRM<input id="site-name" maxlength="120" placeholder="Необов’язково"></label>
         <button class="primary" id="site-add">Підключити</button>
       </form>
       <p id="site-msg" role="status" aria-live="polite"></p>
       <div id="site-list"></div>
     </section>
     <section class="card insight"><h2>Оновлення заявок</h2>
-      <p>CRM отримує зміни автоматично. Додаткова перевірка допомагає підхопити пропущені зміни після перебоїв зв’язку.</p>
       <label>Резервна перевірка<select id="interval"><option value="15">15 секунд</option><option value="30">30 секунд</option><option value="60">1 хвилина</option></select></label>
       <p id="prefs-status" role="status"></p>
     </section>
@@ -166,7 +161,7 @@
   <div id="orders">
   <section class="card list" id="lead-list" aria-labelledby="heading">
     <p id="move-message" role="status"></p>
-    <div class="table-wrap"><table><thead><tr><th>Контакт</th><th>Товар / лендінг</th><th>Продаж / різниця</th><th title="Дата надходження заявки за київським часом">Дата</th><th>Дії</th><th id="delivery-column" scope="col" hidden>Нова пошта</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div class="table-wrap"><table><thead><tr><th>Контакт</th><th id="product-column" scope="col">Товар</th><th>Продаж / різниця</th><th title="Дата надходження заявки за київським часом">Дата</th><th>Дії</th><th id="delivery-column" scope="col" hidden>Нова пошта</th></tr></thead><tbody id="rows"></tbody></table></div>
     <p id="empty" class="empty" hidden>Заявок за цими умовами немає.</p>
     <div class="pagination"><span id="page-label"></span><div><button id="prev" class="secondary">Назад</button><button id="next" class="secondary">Далі</button></div></div>
   </section>
