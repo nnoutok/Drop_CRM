@@ -10,7 +10,6 @@
 <script type="module" src="/app.js"></script>
 </head>
 <body>
-<header class="top"><div class="top-inner"><a class="brand" href="/"><span class="logo" aria-hidden="true">✓</span><span>CRM Лендінгів</span></a><span id="account" hidden><span id="username-label"></span> <button id="logout" class="ghost">Вийти</button></span></div></header>
 <main class="wrap">
 <div id="loading" class="card">Завантаження…</div>
 <section id="login" class="card login" hidden>
@@ -50,7 +49,7 @@
         <span class="caption">Налаштування<small>Інтеграції й оновлення</small></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
       </button>
     </nav>
-    <div class="session"></div>
+    <div class="session"><span id="account" hidden><span id="username-label"></span> <button id="logout" class="ghost">Вийти</button></span></div>
   </aside>
   <div class="main-area">
   <div id="demo" class="demo" hidden>Демонстраційний режим · усі заявки вигадані, зміни тимчасові.</div>
@@ -177,6 +176,10 @@
       <button type="submit">+ Додати пункт</button>
     </form>
     <p id="check-warning" role="alert"></p>
+    <div id="check-sync">
+      <button type="button" id="check-import" hidden>Перенести позначки з браузера</button>
+      <button type="button" id="check-retry" hidden>Повторити завантаження</button>
+    </div>
     <div class="check-footer">
       <button type="button" id="check-save">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>

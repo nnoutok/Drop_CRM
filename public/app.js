@@ -189,6 +189,7 @@ siteList.addEventListener('click',e=>{
   if(button)manageSite(button.dataset.action,siteItems[Number(button.dataset.site)]);
 });
 function showLogin(){
+  checklistController?.dispose();checklistController=null;
   resetSites();
   stopSync();syncing=false;clearTimeout(timer);
   lastQuery=null;state.loaded=false;state.sequence++;$('#workspace').hidden=true;$('#account').hidden=true;$('#login').hidden=false;$('#loading').hidden=true;
@@ -208,6 +209,10 @@ function showLogin(){
 function showWorkspace(s){
   state.demo=s.demo;
   isPreview=s.preview===true||location.protocol==='file:';
+  checklistController?.dispose();
+  checklistController=initChecklist($('#checklist'),isPreview?{}:{
+    request:(method,data)=>api('/api/checklist',{method,...(data?{body:JSON.stringify(data)}:{})})
+  });
   importButton.hidden=state.demo&&!isPreview;
   $('#loading').hidden=true;$('#login').hidden=true;$('#workspace').hidden=false;$('#account').hidden=false;
   $('#username-label').textContent=s.username||'Адміністратор';$('#demo').hidden=!s.demo;$('#logout').hidden=s.demo;state.loaded=true;selectView("orders");startSync();load();
@@ -331,6 +336,7 @@ function renderAnalytics(all,fullReport){
 }
 async function load(){
   if(!state.loaded)return;
+  if(state.view==='checklist')checklistController?.refresh();
   syncing=true;
   clearTimeout(pending);pending=null;
   const seq=++state.sequence,p=query(),error=$('#page-error');
@@ -402,8 +408,7 @@ const diff=(total,cost,n)=>total==null||cost==null||!n?null:total-cost*n;
 const productById=id=>state.products.find(p=>p.id===id);
 const productDialog=$('#product-dialog'),productForm=$('#product-form'),pf=productForm.elements;
 const side=$('.sidebar');
-initChecklist($('#checklist'));
-$('.session').append($('#account'));
+let checklistController=null;
 function menu(open){
   side.classList.toggle('expanded',open);
   $('#menu-toggle').setAttribute('aria-expanded',String(open));
@@ -411,6 +416,7 @@ function menu(open){
 $('#menu-toggle').onclick=()=>menu(!side.classList.contains('expanded'));
 function selectView(view){
   state.view=view;
+  if(view==='checklist')checklistController?.refresh();
   const orders=view==='orders';
   for(const key of ['orders','catalog','analytics','checklist','settings'])$('#'+key).hidden=key!==view;
   $('#order-tools').hidden=!orders;

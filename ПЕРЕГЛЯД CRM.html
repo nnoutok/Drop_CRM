@@ -12,8 +12,6 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-app
 a{color:var(--blue)}button,input,select,textarea{font:inherit}button,a{touch-action:manipulation}button{cursor:pointer}
 button:disabled{opacity:.5;cursor:default}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #81a7ff;outline-offset:2px}
-.top{background:#fff;border-bottom:1px solid var(--line)}
-.top-inner{max-width:1280px;margin:auto;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .brand{display:flex;gap:11px;align-items:center;text-decoration:none;color:var(--ink);font-size:19px;font-weight:720}
 .logo{display:grid;place-items:center;width:38px;height:38px;background:var(--blue);border-radius:12px;color:white;font-size:24px}
 #account{display:flex;align-items:center;gap:12px;color:var(--muted)}
@@ -154,7 +152,6 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:14px}.two{display:grid;gri
   .amount small{font-size:12px}
   .actions{flex-wrap:wrap}
 }
-body:has(#workspace:not([hidden])) .top{display:none}
 .wrap{max-width:1560px;padding:20px clamp(14px,2vw,32px) 50px}
 #workspace{display:grid;grid-template-columns:clamp(260px,22vw,306px) minmax(0,1fr);gap:clamp(18px,2vw,32px);align-items:start}
 .sidebar{padding:0 13px;position:sticky;top:20px;box-shadow:0 3px 18px #24385804;border-color:#dce1e8;min-height:calc(100dvh - 40px);display:flex;flex-direction:column;border-radius:18px}
@@ -509,6 +506,9 @@ dialog label{grid-template-columns:minmax(0,1fr)}
 #check-form button{padding:10px 16px;white-space:nowrap;background:#2459ce;color:white}
 #check-form button:hover{background:#1949b6}
 #checklist #check-warning:not(:empty){margin-top:10px;font-size:14px;color:#934810}
+#check-sync{display:flex;gap:8px;flex-wrap:wrap}
+#check-sync button{background:#edf3ff;color:#2459ce;padding:8px 12px;margin-top:8px}
+#checklist.check-unavailable :is(ul,#check-form,.check-footer){display:none}
 #checklist .check-footer{border-top:1px solid #e4e9f1;padding-top:18px;margin-top:22px;justify-content:flex-start}
 #check-notice{font-size:13px}
 #checklist #check-save{color:#2459ce;border-color:#cbd9f6;background:#fff;padding:9px 13px;font-size:14px}
@@ -534,7 +534,6 @@ dialog label{grid-template-columns:minmax(0,1fr)}
 
 </head>
 <body>
-<header class="top"><div class="top-inner"><a class="brand" href="#"><span class="logo" aria-hidden="true">✓</span><span>CRM Лендінгів</span></a><span id="account" hidden><span id="username-label"></span> <button id="logout" class="ghost">Вийти</button></span></div></header>
 <main class="wrap">
 <div id="loading" class="card">Завантаження…</div>
 <section id="login" class="card login" hidden>
@@ -574,7 +573,7 @@ dialog label{grid-template-columns:minmax(0,1fr)}
         <span class="caption">Налаштування<small>Інтеграції й оновлення</small></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
       </button>
     </nav>
-    <div class="session"></div>
+    <div class="session"><span id="account" hidden><span id="username-label"></span> <button id="logout" class="ghost">Вийти</button></span></div>
   </aside>
   <div class="main-area">
   <div id="demo" class="demo" hidden>Демонстраційний режим · усі заявки вигадані, зміни тимчасові.</div>
@@ -701,6 +700,10 @@ dialog label{grid-template-columns:minmax(0,1fr)}
       <button type="submit">+ Додати пункт</button>
     </form>
     <p id="check-warning" role="alert"></p>
+    <div id="check-sync">
+      <button type="button" id="check-import" hidden>Перенести позначки з браузера</button>
+      <button type="button" id="check-retry" hidden>Повторити завантаження</button>
+    </div>
     <div class="check-footer">
       <button type="button" id="check-save">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
@@ -928,7 +931,7 @@ export function summarize(rows){
 }
 
 // Self-contained so a downloaded checklist also works without the CRM.
-export function initChecklist(root){
+export function initChecklist(root,{request=null}={}){
   const find=selector=>root.querySelector(selector);
   const list=find('ul'),meter=find('progress'),count=find('#check-count');
   const form=find('form'),field=form.elements.namedItem('item');
@@ -936,13 +939,26 @@ export function initChecklist(root){
   const undo=find('#check-removed'),rowTemplate=find('template');
   const key='crm-checklist-v1-'+root.dataset.checklistId;
   const blank=root.cloneNode(true);
-  let removed=null;
+  const importButton=find('#check-import'),retry=find('#check-retry');
+  let removed=null,version=0,ready=!request,busy=false,reading=false,generation=0,disposed=false;
+  let legacy=null,committed;
+  const clone=list=>list.map(item=>({...item}));
   let items=Array.from(list.children,li=>({text:li.textContent.trim(),checked:li.hasAttribute('data-checked')}));
   try{
     const saved=JSON.parse(localStorage.getItem(key));
-    if(Array.isArray(saved)&&saved.every(i=>i&&typeof i.text==='string'&&typeof i.checked==='boolean'))items=saved;
+    if(Array.isArray(saved)&&saved.every(i=>i&&typeof i.text==='string'&&i.text.trim()&&i.text.length<=300&&typeof i.checked==='boolean')){
+      if(!request)items=saved;
+      else if(!localStorage.getItem(key+'-imported'))legacy=saved;
+    }
   }catch{
-    warning.textContent='Не вдалося прочитати збережений список у цьому браузері.';
+    if(!request)warning.textContent='Не вдалося прочитати збережений список у цьому браузері.';
+  }
+  committed=clone(items);
+  function syncControls(){
+    root.classList.toggle('check-unavailable',!ready);
+    importButton.hidden=!request||!ready||!legacy;
+    retry.hidden=true;
+    if(request)notice.textContent='Пункти та позначки зберігаються в базі CRM.';
   }
 
   function refresh(){
@@ -955,8 +971,27 @@ export function initChecklist(root){
     find('#check-empty').hidden=!!items.length;
     undo.hidden=!removed;
   }
-  function save(){
+  async function save(){
     refresh();
+    if(request){
+      busy=true;generation++;root.inert=true;
+      notice.textContent='Зберігаємо…';
+      try{
+        const saved=await request('PUT',{items,version});
+        if(disposed)return false;
+        version=saved.version;items=clone(saved.items);committed=clone(items);
+        warning.textContent='';notice.textContent='Збережено в базі CRM.';
+        render();refresh();return true;
+      }catch(error){
+        if(disposed)return false;
+        items=clone(committed);removed=null;render();refresh();
+        warning.textContent=error.status===409?'Список змінився на іншому пристрої. Завантажте актуальний список і повторіть дію.':
+          'Не вдалося зберегти зміни. Оновіть список перед повторною спробою.';
+        ready=false;syncControls();retry.hidden=false;
+        notice.textContent='Зміни не підтверджено.';
+        return false;
+      }finally{busy=false;root.inert=false;}
+    }
     notice.textContent='Копія збереже поточні відмітки.';
     try{
       localStorage.setItem(key,JSON.stringify(items));
@@ -964,7 +999,43 @@ export function initChecklist(root){
     }catch{
       warning.textContent='Браузер не зберіг зміни. Завантажте копію перед закриттям сторінки.';
     }
+    return true;
   }
+  async function refreshFromServer(){
+    if(!request||disposed||busy||reading)return;
+    reading=true;
+    const current=++generation;
+    try{
+      const saved=await request('GET');
+      if(disposed||current!==generation)return;
+      if(!ready||saved.version!==version){
+        items=clone(saved.items);committed=clone(items);version=saved.version;removed=null;
+        render();refresh();
+      }
+      ready=true;warning.textContent='';syncControls();
+    }catch(error){
+      if(disposed||current!==generation)return;
+      warning.textContent=error.message||'Не вдалося завантажити чеклист.';
+      retry.hidden=false;
+    }finally{reading=false;}
+  }
+  retry.onclick=refreshFromServer;
+  importButton.onclick=async()=>{
+    if(!legacy||busy||!ready)return;
+    const merged=clone(items);
+    for(const item of legacy){
+      const existing=merged.find(i=>i.text===item.text);
+      if(existing)existing.checked ||= item.checked;
+      else merged.push({...item});
+    }
+    items=merged;
+    if(await save()){
+      legacy=null;
+      try{localStorage.setItem(key+'-imported','1');}catch{}
+      syncControls();
+      notice.textContent='Позначки з браузера перенесено.';
+    }
+  };
   function render(){
     list.replaceChildren(...items.map((item,index)=>{
       const row=rowTemplate.content.firstElementChild.cloneNode(true);
@@ -973,25 +1044,25 @@ export function initChecklist(root){
       box.checked=item.checked;
       box.onchange=()=>{item.checked=box.checked;save();};
       remove.setAttribute('aria-label','Видалити пункт «'+item.text+'»');
-      remove.onclick=()=>{
+      remove.onclick=async()=>{
         removed={index,item};
         items.splice(index,1);
-        render();save();
-        undo.querySelector('button').focus({preventScroll:true});
+        render();
+        if(await save())undo.querySelector('button').focus({preventScroll:true});
       };
       return row;
     }));
   }
-  undo.querySelector('button').onclick=()=>{
+  undo.querySelector('button').onclick=async()=>{
     if(!removed)return;
     const {index,item}=removed;
     items.splice(index,0,item);
     removed=null;
-    render();save();
-    list.children[index].querySelector('input').focus();
+    render();
+    if(await save())list.children[index].querySelector('input').focus();
   };
   field.oninput=()=>field.setCustomValidity('');
-  form.onsubmit=event=>{
+  form.onsubmit=async event=>{
     event.preventDefault();
     const text=field.value.trim();
     if(!text){
@@ -1001,7 +1072,8 @@ export function initChecklist(root){
     }
     items.push({text,checked:false});
     field.value='';
-    render();save();
+    render();
+    if(!await save())field.value=text;
     field.focus();
   };
 
@@ -1049,7 +1121,11 @@ export function initChecklist(root){
       notice.textContent='Не вдалося створити копію. Спробуйте ще раз.';
     }
   };
-  render();refresh();
+  render();refresh();syncControls();
+  return {
+    refresh:refreshFromServer,
+    dispose(){disposed=true;generation++;root.inert=false;}
+  };
 }
 
 // Offline preview only. No real contacts or network requests.
@@ -1353,6 +1429,7 @@ siteList.addEventListener('click',e=>{
   if(button)manageSite(button.dataset.action,siteItems[Number(button.dataset.site)]);
 });
 function showLogin(){
+  checklistController?.dispose();checklistController=null;
   resetSites();
   stopSync();syncing=false;clearTimeout(timer);
   lastQuery=null;state.loaded=false;state.sequence++;$('#workspace').hidden=true;$('#account').hidden=true;$('#login').hidden=false;$('#loading').hidden=true;
@@ -1372,6 +1449,10 @@ function showLogin(){
 function showWorkspace(s){
   state.demo=s.demo;
   isPreview=s.preview===true||location.protocol==='file:';
+  checklistController?.dispose();
+  checklistController=initChecklist($('#checklist'),isPreview?{}:{
+    request:(method,data)=>api('/api/checklist',{method,...(data?{body:JSON.stringify(data)}:{})})
+  });
   importButton.hidden=state.demo&&!isPreview;
   $('#loading').hidden=true;$('#login').hidden=true;$('#workspace').hidden=false;$('#account').hidden=false;
   $('#username-label').textContent=s.username||'Адміністратор';$('#demo').hidden=!s.demo;$('#logout').hidden=s.demo;state.loaded=true;selectView("orders");startSync();load();
@@ -1495,6 +1576,7 @@ function renderAnalytics(all,fullReport){
 }
 async function load(){
   if(!state.loaded)return;
+  if(state.view==='checklist')checklistController?.refresh();
   syncing=true;
   clearTimeout(pending);pending=null;
   const seq=++state.sequence,p=query(),error=$('#page-error');
@@ -1566,8 +1648,7 @@ const diff=(total,cost,n)=>total==null||cost==null||!n?null:total-cost*n;
 const productById=id=>state.products.find(p=>p.id===id);
 const productDialog=$('#product-dialog'),productForm=$('#product-form'),pf=productForm.elements;
 const side=$('.sidebar');
-initChecklist($('#checklist'));
-$('.session').append($('#account'));
+let checklistController=null;
 function menu(open){
   side.classList.toggle('expanded',open);
   $('#menu-toggle').setAttribute('aria-expanded',String(open));
@@ -1575,6 +1656,7 @@ function menu(open){
 $('#menu-toggle').onclick=()=>menu(!side.classList.contains('expanded'));
 function selectView(view){
   state.view=view;
+  if(view==='checklist')checklistController?.refresh();
   const orders=view==='orders';
   for(const key of ['orders','catalog','analytics','checklist','settings'])$('#'+key).hidden=key!==view;
   $('#order-tools').hidden=!orders;

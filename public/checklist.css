@@ -43,6 +43,9 @@
 #check-form button{padding:10px 16px;white-space:nowrap;background:#2459ce;color:white}
 #check-form button:hover{background:#1949b6}
 #checklist #check-warning:not(:empty){margin-top:10px;font-size:14px;color:#934810}
+#check-sync{display:flex;gap:8px;flex-wrap:wrap}
+#check-sync button{background:#edf3ff;color:#2459ce;padding:8px 12px;margin-top:8px}
+#checklist.check-unavailable :is(ul,#check-form,.check-footer){display:none}
 #checklist .check-footer{border-top:1px solid #e4e9f1;padding-top:18px;margin-top:22px;justify-content:flex-start}
 #check-notice{font-size:13px}
 #checklist #check-save{color:#2459ce;border-color:#cbd9f6;background:#fff;padding:9px 13px;font-size:14px}

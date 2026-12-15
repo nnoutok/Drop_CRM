@@ -1,5 +1,5 @@
 // Self-contained so a downloaded checklist also works without the CRM.
-export function initChecklist(root){
+export function initChecklist(root,{request=null}={}){
   const find=selector=>root.querySelector(selector);
   const list=find('ul'),meter=find('progress'),count=find('#check-count');
   const form=find('form'),field=form.elements.namedItem('item');
@@ -7,13 +7,26 @@ export function initChecklist(root){
   const undo=find('#check-removed'),rowTemplate=find('template');
   const key='crm-checklist-v1-'+root.dataset.checklistId;
   const blank=root.cloneNode(true);
-  let removed=null;
+  const importButton=find('#check-import'),retry=find('#check-retry');
+  let removed=null,version=0,ready=!request,busy=false,reading=false,generation=0,disposed=false;
+  let legacy=null,committed;
+  const clone=list=>list.map(item=>({...item}));
   let items=Array.from(list.children,li=>({text:li.textContent.trim(),checked:li.hasAttribute('data-checked')}));
   try{
     const saved=JSON.parse(localStorage.getItem(key));
-    if(Array.isArray(saved)&&saved.every(i=>i&&typeof i.text==='string'&&typeof i.checked==='boolean'))items=saved;
+    if(Array.isArray(saved)&&saved.every(i=>i&&typeof i.text==='string'&&i.text.trim()&&i.text.length<=300&&typeof i.checked==='boolean')){
+      if(!request)items=saved;
+      else if(!localStorage.getItem(key+'-imported'))legacy=saved;
+    }
   }catch{
-    warning.textContent='Не вдалося прочитати збережений список у цьому браузері.';
+    if(!request)warning.textContent='Не вдалося прочитати збережений список у цьому браузері.';
+  }
+  committed=clone(items);
+  function syncControls(){
+    root.classList.toggle('check-unavailable',!ready);
+    importButton.hidden=!request||!ready||!legacy;
+    retry.hidden=true;
+    if(request)notice.textContent='Пункти та позначки зберігаються в базі CRM.';
   }
 
   function refresh(){
@@ -26,8 +39,27 @@ export function initChecklist(root){
     find('#check-empty').hidden=!!items.length;
     undo.hidden=!removed;
   }
-  function save(){
+  async function save(){
     refresh();
+    if(request){
+      busy=true;generation++;root.inert=true;
+      notice.textContent='Зберігаємо…';
+      try{
+        const saved=await request('PUT',{items,version});
+        if(disposed)return false;
+        version=saved.version;items=clone(saved.items);committed=clone(items);
+        warning.textContent='';notice.textContent='Збережено в базі CRM.';
+        render();refresh();return true;
+      }catch(error){
+        if(disposed)return false;
+        items=clone(committed);removed=null;render();refresh();
+        warning.textContent=error.status===409?'Список змінився на іншому пристрої. Завантажте актуальний список і повторіть дію.':
+          'Не вдалося зберегти зміни. Оновіть список перед повторною спробою.';
+        ready=false;syncControls();retry.hidden=false;
+        notice.textContent='Зміни не підтверджено.';
+        return false;
+      }finally{busy=false;root.inert=false;}
+    }
     notice.textContent='Копія збереже поточні відмітки.';
     try{
       localStorage.setItem(key,JSON.stringify(items));
@@ -35,7 +67,43 @@ export function initChecklist(root){
     }catch{
       warning.textContent='Браузер не зберіг зміни. Завантажте копію перед закриттям сторінки.';
     }
+    return true;
   }
+  async function refreshFromServer(){
+    if(!request||disposed||busy||reading)return;
+    reading=true;
+    const current=++generation;
+    try{
+      const saved=await request('GET');
+      if(disposed||current!==generation)return;
+      if(!ready||saved.version!==version){
+        items=clone(saved.items);committed=clone(items);version=saved.version;removed=null;
+        render();refresh();
+      }
+      ready=true;warning.textContent='';syncControls();
+    }catch(error){
+      if(disposed||current!==generation)return;
+      warning.textContent=error.message||'Не вдалося завантажити чеклист.';
+      retry.hidden=false;
+    }finally{reading=false;}
+  }
+  retry.onclick=refreshFromServer;
+  importButton.onclick=async()=>{
+    if(!legacy||busy||!ready)return;
+    const merged=clone(items);
+    for(const item of legacy){
+      const existing=merged.find(i=>i.text===item.text);
+      if(existing)existing.checked ||= item.checked;
+      else merged.push({...item});
+    }
+    items=merged;
+    if(await save()){
+      legacy=null;
+      try{localStorage.setItem(key+'-imported','1');}catch{}
+      syncControls();
+      notice.textContent='Позначки з браузера перенесено.';
+    }
+  };
   function render(){
     list.replaceChildren(...items.map((item,index)=>{
       const row=rowTemplate.content.firstElementChild.cloneNode(true);
@@ -44,25 +112,25 @@ export function initChecklist(root){
       box.checked=item.checked;
       box.onchange=()=>{item.checked=box.checked;save();};
       remove.setAttribute('aria-label','Видалити пункт «'+item.text+'»');
-      remove.onclick=()=>{
+      remove.onclick=async()=>{
         removed={index,item};
         items.splice(index,1);
-        render();save();
-        undo.querySelector('button').focus({preventScroll:true});
+        render();
+        if(await save())undo.querySelector('button').focus({preventScroll:true});
       };
       return row;
     }));
   }
-  undo.querySelector('button').onclick=()=>{
+  undo.querySelector('button').onclick=async()=>{
     if(!removed)return;
     const {index,item}=removed;
     items.splice(index,0,item);
     removed=null;
-    render();save();
-    list.children[index].querySelector('input').focus();
+    render();
+    if(await save())list.children[index].querySelector('input').focus();
   };
   field.oninput=()=>field.setCustomValidity('');
-  form.onsubmit=event=>{
+  form.onsubmit=async event=>{
     event.preventDefault();
     const text=field.value.trim();
     if(!text){
@@ -72,7 +140,8 @@ export function initChecklist(root){
     }
     items.push({text,checked:false});
     field.value='';
-    render();save();
+    render();
+    if(!await save())field.value=text;
     field.focus();
   };
 
@@ -120,5 +189,9 @@ export function initChecklist(root){
       notice.textContent='Не вдалося створити копію. Спробуйте ще раз.';
     }
   };
-  render();refresh();
+  render();refresh();syncControls();
+  return {
+    refresh:refreshFromServer,
+    dispose(){disposed=true;generation++;root.inert=false;}
+  };
 }

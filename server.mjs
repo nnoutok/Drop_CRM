@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawn } from 'node:child_process';
 import { AppError, statuses, uuid, text, intake, edit, range, day, csvCell } from './lib/domain.mjs';
 import { sqliteStore, supabaseStore } from './lib/store.mjs';
+import {checklistUpdate} from './lib/checklist.mjs';
 
 import {itemInput,snapshot,changes,margin} from './lib/catalog.mjs';
 import {manageSite,publicSite,siteForKey,syncSiteProducts} from './lib/sites.mjs';
@@ -142,6 +143,12 @@ export async function createCrmServer({env=process.env,store:given, demo=false, 
         sessions.delete(cookie);setCookie('',0);
         for(const [stream,id] of streams)if(id===cookie)send(stream,': logout\n\n');
         return json(res,200,{ok:true});
+      }
+      if(route==='/api/checklist'&&method==='GET')return json(res,200,await store.checklist());
+      if(route==='/api/checklist'&&method==='PUT'){
+        const saved=await store.saveChecklist(checklistUpdate(await body(req)));
+        notify();
+        return json(res,200,saved);
       }
       if(route==='/api/events'&&method==='GET'){
         res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-store, no-transform','X-Accel-Buffering':'no'});

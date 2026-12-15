@@ -5,8 +5,6 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-app
 a{color:var(--blue)}button,input,select,textarea{font:inherit}button,a{touch-action:manipulation}button{cursor:pointer}
 button:disabled{opacity:.5;cursor:default}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #81a7ff;outline-offset:2px}
-.top{background:#fff;border-bottom:1px solid var(--line)}
-.top-inner{max-width:1280px;margin:auto;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .brand{display:flex;gap:11px;align-items:center;text-decoration:none;color:var(--ink);font-size:19px;font-weight:720}
 .logo{display:grid;place-items:center;width:38px;height:38px;background:var(--blue);border-radius:12px;color:white;font-size:24px}
 #account{display:flex;align-items:center;gap:12px;color:var(--muted)}
@@ -147,7 +145,6 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:14px}.two{display:grid;gri
   .amount small{font-size:12px}
   .actions{flex-wrap:wrap}
 }
-body:has(#workspace:not([hidden])) .top{display:none}
 .wrap{max-width:1560px;padding:20px clamp(14px,2vw,32px) 50px}
 #workspace{display:grid;grid-template-columns:clamp(260px,22vw,306px) minmax(0,1fr);gap:clamp(18px,2vw,32px);align-items:start}
 .sidebar{padding:0 13px;position:sticky;top:20px;box-shadow:0 3px 18px #24385804;border-color:#dce1e8;min-height:calc(100dvh - 40px);display:flex;flex-direction:column;border-radius:18px}
