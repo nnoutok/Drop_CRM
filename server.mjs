@@ -16,6 +16,8 @@ const base=path.dirname(fileURLToPath(import.meta.url));
 const files=new Map([
   ['/', ['public/index.html','text/html; charset=utf-8']],
   ['/app.css',['public/app.css','text/css; charset=utf-8']],
+  ['/checklist.css',['public/checklist.css','text/css; charset=utf-8']],
+  ['/checklist.js',['public/checklist.js','text/javascript; charset=utf-8']],
   ['/app.js',['public/app.js','text/javascript; charset=utf-8']],
   ['/analytics.js',['public/analytics.js','text/javascript; charset=utf-8']],
   ['/favicon.svg',['public/favicon.svg','image/svg+xml']]
