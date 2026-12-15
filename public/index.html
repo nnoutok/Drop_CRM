@@ -164,7 +164,15 @@
     <template>
       <li>
         <label><input type="checkbox"><span></span></label>
+          <div class="check-editor" hidden>
+            <input type="text" class="check-name" maxlength="300" aria-label="Нова назва пункту">
+            <button type="button" class="check-confirm">Зберегти</button>
+            <button type="button" class="check-cancel">Скасувати</button>
+          </div>
           <div class="check-actions">
+              <button type="button" class="check-edit" title="Перейменувати пункт">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1 12-12a2.8 2.8 0 0 0-4-4L4 15z"/></svg>
+              </button>
             <button type="button" class="check-move check-up" title="Перемістити вгору"><span aria-hidden="true">↑</span></button>
             <button type="button" class="check-move check-down" title="Перемістити вниз"><span aria-hidden="true">↓</span></button>
             <button type="button" class="check-delete" title="Видалити пункт">
@@ -183,13 +191,7 @@
     <div id="check-sync">
       <button type="button" id="check-retry" hidden>Повторити завантаження</button>
     </div>
-    <div class="check-footer">
-      <button type="button" id="check-save">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
-        Зберегти копію для пересилання
-      </button>
-      <p id="check-notice" role="status">Копія збереже поточні відмітки.</p>
-    </div>
+    <p id="check-notice" class="check-sr-only" role="status"></p>
   </section>
   <section id="settings" hidden aria-label="Налаштування">
     <section class="card insight" id="site-card" aria-labelledby="site-title">

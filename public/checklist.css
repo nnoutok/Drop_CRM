@@ -1,7 +1,3 @@
-/* These styles also travel with the standalone HTML copy. */
-.checklist-page{margin:0;background:#f2f4f8;color:#202938;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-.checklist-page main{width:min(760px,100% - 28px);margin:clamp(16px,5vh,60px) auto}
-.checklist-page h1{font-size:clamp(24px,5vw,34px);line-height:1.2;letter-spacing:-.03em;margin:0 0 18px}
 #checklist,#checklist *{box-sizing:border-box}
 #checklist [hidden]{display:none!important}
 #checklist{
@@ -9,7 +5,7 @@
   background:#fff;border:1px solid #dfe5ed;box-shadow:0 10px 35px #2030500a;
 }
 #checklist p{margin:0;color:#566276}
-#checklist .check-summary,#checklist .check-footer,#check-removed{
+#checklist .check-summary,#check-removed{
   display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;
 }
 #check-count{color:#2459ce;font-weight:650}
@@ -34,6 +30,14 @@
 }
 #checklist button:focus-visible,#checklist input:focus-visible{outline:3px solid #81a7ff;outline-offset:2px}
 #checklist .check-actions{display:flex;align-items:center;gap:2px;flex:none}
+#checklist .check-edit{width:38px;padding:0;background:transparent;color:#2459ce}
+#checklist .check-edit:not(:disabled):hover{background:#edf3ff}
+#checklist .check-editor{display:flex;align-items:center;flex-wrap:wrap;gap:6px;flex:1;min-width:0;padding:8px}
+#checklist .check-name{flex:1 1 180px;min-width:0;width:100%;padding:10px;border:1px solid #cfd8e5;border-radius:8px;font:inherit;color:#202938;background:#fff}
+#checklist .check-confirm,#checklist .check-cancel{padding:8px 12px;min-height:38px}
+#checklist .check-confirm{background:#2459ce;color:white}
+#checklist .check-cancel{background:#edf3ff;color:#2459ce}
+#checklist .check-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 #checklist .check-move{width:36px;min-height:42px;padding:0;background:transparent;color:#2459ce;font-size:20px}
 #checklist .check-move:not(:disabled):hover{background:#edf3ff}
 #checklist .check-move:disabled{color:#aeb8c7;cursor:default}
@@ -49,25 +53,18 @@
 #checklist #check-warning:not(:empty){margin-top:10px;font-size:14px;color:#934810}
 #check-sync{display:flex;gap:8px;flex-wrap:wrap}
 #check-sync button{background:#edf3ff;color:#2459ce;padding:8px 12px;margin-top:8px}
-#checklist.check-unavailable :is(ul,#check-form,.check-footer){display:none}
-#checklist .check-footer{border-top:1px solid #e4e9f1;padding-top:18px;margin-top:22px;justify-content:flex-start}
-#check-notice{font-size:13px}
-#checklist #check-save{color:#2459ce;border-color:#cbd9f6;background:#fff;padding:9px 13px;font-size:14px}
-#check-save svg{flex:none}
-#checklist #check-save:hover{background:#edf3ff}
+#checklist.check-unavailable :is(ul,#check-form){display:none}
 @media(max-width:540px){
   #checklist{padding:16px}
   #checklist label{font-size:14px;gap:10px;padding:12px 0 12px 10px}
   #check-form{flex-direction:column;gap:8px}
   #check-form input{font-size:16px}
-  #checklist #check-save{width:100%;padding-inline:7px}
-  #check-notice{width:100%;text-align:center}
 }
 @media print{
   body:has(#checklist:not([hidden])){background:white}
   #workspace:has(#checklist:not([hidden])){display:block}
   #workspace:has(#checklist:not([hidden])) :is(.sidebar,.heading-info,#demo,#page-error),
-  #checklist :is(button,form,.check-footer,#check-removed,#check-warning){display:none}
+  #checklist :is(button,form,#check-removed,#check-warning){display:none}
   #checklist{padding:0;border:0;box-shadow:none}
   #checklist li{break-inside:avoid}
 }
