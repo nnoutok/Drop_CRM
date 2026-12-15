@@ -13,8 +13,10 @@ export function createSiteLink(env, config, product) {
   const bytes = hkdfSync('sha256', config.token, 'landing-crm/site/v1', JSON.stringify([origin,hub]), 32);
   const key = 'site1_' + Buffer.from(bytes).toString('base64url');
   const fingerprint = createHash('sha256').update(key).digest('hex');
-  const name = String(product.name || '').trim().slice(0,120);
-  return {origin, hub, name, key, fingerprint, lastState:null, pending:null, checked:0};
+  const title = String(product.name || '').trim();
+  // Only publish the item's public name and base price, never the whole configuration.
+  const item = {name:title, sale_price:product.price ?? null};
+  return {origin, hub, name:title.slice(0,120), product:item, key, fingerprint, lastState:null, pending:null, checked:0};
 }
 
 async function readState(link, send) {
@@ -42,8 +44,8 @@ export function warmSite(link, send=fetch) {
 
 export async function describeSite(link, verify, send=fetch) {
   if (link.mode) return {mode:link.mode};
-  const {origin, hub, name, fingerprint} = link;
-  const result = {version:1, origin, hub, name, fingerprint};
+  const {origin, hub, name, product, fingerprint} = link;
+  const result = {version:1, origin, hub, name, product, fingerprint};
   if (verify) {
     if (Date.now()-link.checked < 1000) return {...result,state:'busy'};
     link.checked = Date.now();
