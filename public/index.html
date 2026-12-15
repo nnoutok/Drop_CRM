@@ -5,7 +5,9 @@
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <title>CRM Лендінгів</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/app.css"><script type="module" src="/app.js"></script>
+<link rel="stylesheet" href="/app.css">
+<link id="checklist-styles" rel="stylesheet" href="/checklist.css">
+<script type="module" src="/app.js"></script>
 </head>
 <body>
 <header class="top"><div class="top-inner"><a class="brand" href="/"><span class="logo" aria-hidden="true">✓</span><span>CRM Лендінгів</span></a><span id="account" hidden><span id="username-label"></span> <button id="logout" class="ghost">Вийти</button></span></div></header>
@@ -38,6 +40,10 @@
       <button type="button" id="analytics-tab" data-view="analytics"  aria-pressed="false">
         <span class="tile"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20v-3m5 3v-7m5 7v-4m5 4V9M3 12l6-6 5 5 7-8m-5 0h5v5"/></svg></span>
         <span class="caption">Аналітика<small>Продажі та прибуток</small></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
+      <button type="button" id="checklist-tab" data-view="checklist" aria-pressed="false">
+        <span class="tile"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 6 2 2 4-4M12 6h9M3 12l2 2 4-4m3 2h9M3 18l2 2 4-4m3 2h9"/></svg></span>
+        <span class="caption">Чеклист<small>Підготовка лендінгу</small></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
       </button>
       <button type="button" id="settings-tab" data-view="settings"  aria-pressed="false">
         <span class="tile"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9.5 3l1-1h3l1 1 .5 2 2 .9 2-.6 2 2-1 2.3.8 2.1L22 13l-1 3-2 .6-1.4 1.6-.1 2.1-3 1.3-1.7-1.4h-2L9 21.6 6 20.3l-.1-2.1-1.5-1.6L2.5 16 2 13l1.8-1.3.8-2.1-1-2.3 2-2 2 .6L9 5zM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0"/></svg></span>
@@ -142,6 +148,42 @@
     <article class="card insight"><h2>За лендінгами</h2><p id="sources-period">Заявки за весь час</p><div id="sources-summary"></div></article>
   </section>
     <article class="card insight"><h2>Продажі за товарами</h2><p>У прибутку враховано втрати за відмови на пошті.</p><div id="sales-report"></div></article>
+  </section>
+  <section id="checklist" class="card" hidden aria-label="Чеклист лендінгу" data-checklist-id="6fcc65d2d6ca47488c31c0eb6e282df0">
+    <div class="check-summary">
+      <p>Ключові перевірки перед публікацією</p>
+      <strong id="check-count" aria-live="polite"></strong>
+    </div>
+    <progress value="0" max="5" aria-label="Виконані перевірки"></progress>
+    <ul>
+      <li>Telegram-бот підключений, заявки приходять</li>
+      <li>Meta Pixel підключений, Lead працює</li>
+      <li>Швидкість завантаження перевірена</li>
+      <li>5 рекламних креативів готові</li>
+      <li>Сайт додано до Healthcheck</li>
+    </ul>
+    <template>
+      <li>
+        <label><input type="checkbox"><span></span></label>
+        <button type="button" class="check-delete" title="Видалити пункт">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/></svg>
+        </button>
+      </li>
+    </template>
+    <p id="check-empty" hidden>Додайте перший пункт.</p>
+    <div id="check-removed" hidden><span role="status">Пункт видалено.</span><button type="button">Скасувати видалення</button></div>
+    <form id="check-form">
+      <input type="text" name="item" aria-label="Новий пункт" placeholder="Новий пункт" maxlength="300" autocomplete="off" required>
+      <button type="submit">+ Додати пункт</button>
+    </form>
+    <p id="check-warning" role="alert"></p>
+    <div class="check-footer">
+      <button type="button" id="check-save">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+        Зберегти копію для пересилання
+      </button>
+      <p id="check-notice" role="status">Копія збереже поточні відмітки.</p>
+    </div>
   </section>
   <section id="settings" hidden aria-label="Налаштування">
     <section class="card insight" id="site-card" aria-labelledby="site-title">

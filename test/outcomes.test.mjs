@@ -1,0 +1,161 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {once} from 'node:events';
+import {createCrmServer} from '../server.mjs';
+import {addStats,outcomeFor,summarize} from '../public/analytics.js';
+import {supabaseStore} from '../lib/store.mjs';
+
+test('Відмова на пошті, виправлення, доставка та повторні перевірки однієї ТТН',async t=>{
+  const env={CRM_USERNAME:'test',CRM_PASSWORD:'local-example-only',CRM_DB_PATH:':memory:',CRM_INGEST_TOKEN:'x'.repeat(40)};
+  const shipment={Number:'20400000000000',StatusCode:'5',Status:'У дорозі'};
+  const server=await createCrmServer({env,trackingFetch:async()=>Response.json({success:true,data:[shipment]})});
+  server.listen(0,'127.0.0.1');await once(server,'listening');
+  t.after(()=>new Promise(done=>server.close(done)));
+  const origin='http://127.0.0.1:'+server.address().port;
+  let cookie='';
+  async function api(path,method='GET',body,expected=200){
+    const response=await fetch(origin+'/api/'+path,{method,headers:{Cookie:cookie,Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const result=await response.json();
+    assert.equal(response.status,expected,JSON.stringify(result));
+    if(path==='login')cookie=response.headers.get('set-cookie').split(';')[0];
+    return result;
+  }
+  await api('login','POST',{username:env.CRM_USERNAME,password:env.CRM_PASSWORD});
+  const order={name:'Умовний клієнт',phone:'0670000000',product:'Товар',quantity:2,unit_cost:600,total:2000};
+  const {lead}=await api('leads','POST',{...order,status:'completed',notes:'Деталі',ttn:'20400000000000'},201);
+  for(const status of ['new','processing','cancelled','completed'])await api('leads','POST',{...order,status},201);
+  const path='leads/'+lead.id;
+  const patch={version:lead.version,status:'post_refused',notes:lead.notes};
+  const {lead:refused}=await api(path,'PATCH',patch);
+  assert.equal(refused.status,'post_refused');
+  for(const key of ['ttn','delivery_status','unit_cost','sale_total','notes','quantity'])assert.equal(refused[key],lead[key]);
+  await api(path,'PATCH',patch,409);
+  const {rows,money,totals}=await api('stats?scope=all');
+  for(const status of ['new','processing','completed','cancelled','post_refused']){
+    assert.equal(rows.find(r=>r.status===status).total,1);
+    assert.equal((await api('leads?scope=all&status='+status)).total,1);
+  }
+  assert.equal(totals.pending,1);
+  assert.equal(money.sales,0);
+  assert.equal(money.inTransit,0);
+  assert.equal(money.profit,-250);
+  assert.equal(money.loss,250);
+  await api(path,'PATCH',{...patch,version:refused.version,status:'completed'});
+  const after=await api('stats?scope=all');
+  assert.equal(after.totals.post_refused,0);
+  assert.equal(after.money.inTransit,2000);
+  assert.equal(after.money.sales,0);
+  assert.equal(after.money.profit,0);
+  assert.equal(after.totals.pending,1);
+  assert.equal((await api('leads?scope=all&outcome=transit')).leads[0].id,lead.id);
+  await api('leads?scope=all&outcome=unknown','GET',undefined,400);
+  Object.assign(shipment,{StatusCode:'9',Status:'Відправлення отримано'});
+  await api(path+'/track','POST',{});
+  const delivered=await api('stats?scope=all');
+  assert.equal(delivered.money.inTransit,0);
+  assert.equal(delivered.money.sales,2000);
+  assert.equal(delivered.money.costs,1200);
+  assert.equal(delivered.money.profit,800);
+  assert.equal(delivered.totals.received,1);
+  assert.equal((await api('leads?scope=all&outcome=received')).total,1);
+  Object.assign(shipment,{StatusCode:'102',Status:'Відмова від отримання'});
+  for(let i=0;i<2;i++)await api(path+'/track','POST',{});
+  const returned=await api('stats?scope=all');
+  assert.equal(returned.money.profit,-250);
+  assert.equal(returned.money.sales,0);
+  assert.equal(returned.money.costs,0);
+  assert.equal((await api('leads?scope=all&outcome=post_refused')).leads[0].id,lead.id);
+  assert.equal((await api('leads?scope=all&outcome=received')).total,0);
+  assert.equal((await api('leads?scope=all')).total,5);
+});
+
+test('Отримання, очікування видачі, відмови та невідомі статуси не перетинаються',()=>{
+  const check=(delivery_status,overrides={})=>outcomeFor({ttn:'20400000000000',status:'completed',delivery_status,...overrides});
+  for(const label of ['Отримано','Вручено','Посилку отримано','Відправлення отримано. Грошовий переказ видано','Одержувач отримав відправлення']){
+    assert.equal(check(label),'received',label);
+  }
+  for(const label of ['Прямує до міста отримувача','В дорозі','Прибуло у відділення','Очікує на отримання','Отримано від відправника']){
+    assert.equal(check(label),'transit',label);
+  }
+  for(const label of ['Відмова одержувача','Одержувач відмовився','Повернення відправнику','Відправлення отримано (повернення)','Відміна на пошті','Скасовано у відділенні']){
+    assert.equal(check(label),'post_refused',label);
+  }
+  for(const label of ['Не отримано','ТТН видалено','ТТН скасовано','Номер не знайдено','Створено накладну','Отримано кошти',null]){
+    assert.equal(check(label),'pending',label);
+  }
+  assert.equal(check('Отримано',{ttn:null}),'pending');
+  assert.equal(check('Отримано',{status:'post_refused'}),'post_refused');
+  assert.equal(check(null,{status:'cancelled'}),'cancelled');
+});
+
+test('Продажі за товарами та періодом, вартість відмов за заявку, а не за одиницю',()=>{
+  const order={status:'completed',ttn:'20400000000000',product_id:'p',product:'Розкладачка',created_day:'2026-12-15',
+    quantity:1,sale_total:2499,unit_cost:1930,delivery_status:'Отримано'};
+  const data=[order,{...order,delivery_status:'У дорозі'},{...order,delivery_status:'Відмова від отримання',quantity:3},
+    {...order,status:'post_refused',delivery_status:'Відмова від отримання',unit_cost:null,sale_total:null},
+    {...order,status:'cancelled',ttn:null},{...order,ttn:null},{...order,created_day:'2026-12-14',quantity:2,sale_total:4998}];
+  const rows=[...addStats(new Map(),data).values()];
+  const {money,products,totals}=summarize(rows.filter(r=>r.day==='2026-12-15'));
+  assert.equal(money.sales,2499);
+  assert.equal(money.costs,1930);
+  assert.equal(money.inTransit,2499);
+  assert.equal(money.loss,500);
+  assert.equal(money.profit,69);
+  assert.equal(products.get('p').profit,69);
+  assert.equal(products.get('p').units,1);
+  assert.equal(totals.post_refused,2);
+  assert.equal(totals.pending,1);
+  assert.equal(totals.cancelled,1);
+  assert.equal(summarize(rows).money.profit,1207);
+  const incomplete=summarize([...addStats(new Map(),[{...order,unit_cost:null},{...order,status:'post_refused'}]).values()]);
+  assert.equal(incomplete.money.profit,-250);
+  assert.equal(incomplete.money.incomplete,1);
+});
+
+test('Чотири замовлення за день — отримане, два в дорозі та одне без ТТН',()=>{
+  const deliveries=[null,'Відправлення отримано','Відправлення прямує до м. Ужгород.','Відправлення прямує до м. Ужгород.'];
+  const data=deliveries.map((delivery_status,i)=>({
+    status:'completed',product_id:'p',product:'Розкладачка',created_day:'2026-12-15',quantity:1,
+    sale_total:2499,unit_cost:1930,ttn:i?'2040000000000'+i:null,delivery_status
+  }));
+  const report=()=>summarize([...addStats(new Map(),data).values()]);
+  const {money,totals,products}=report();
+  assert.equal(totals.received,1);
+  assert.equal(totals.transit,2);
+  assert.equal(totals.pending,1);
+  assert.equal(money.sales,2499);
+  assert.equal(money.profit,569);
+  assert.equal(money.inTransit,4998);
+  assert.equal(products.get('p').units,1);
+  data[0].ttn='20400000000004';
+  assert.deepEqual(report().money,money);
+  data[0].delivery_status='Відмова від отримання';
+  assert.equal(report().money.profit,319);
+  assert.equal(report().money.inTransit,4998);
+});
+
+test('Supabase розділяє статуси до підрахунку та фільтрує до пагінації',async()=>{
+  const data=['Отримано','У дорозі','Відмова від отримання','У дорозі'].map((delivery_status,i)=>({
+    id:String(i),created_day:'2026-12-15',ttn:'2040000000000'+i,status:'completed',product:'Стіл',
+    delivery_status,quantity:1,sale_total:1500,unit_cost:900}));
+  const store=supabaseStore({SUPABASE_URL:'https://test.example',SUPABASE_SECRET_KEY:'sb_secret_test'},async url=>{
+    const {pathname,searchParams:p}=new URL(url);
+    assert.equal(pathname,'/rest/v1/landing_crm_leads');
+    if(p.has('id')){
+      assert.equal(p.get('id'),'in.(3)');
+      return Response.json([data[3]]);
+    }
+    assert.deepEqual(p.getAll('created_day'),['gte.2026-12-15','lte.2026-12-15']);
+    assert.ok(p.get('select').includes('delivery_status'));
+    assert.ok(!p.get('select').includes('phone'));
+    const from=Number(p.get('offset'));
+    return Response.json(data.slice(from,from+2),{headers:{'content-range':from+'-'+(from+1)+'/4'}});
+  });
+  const dates={from:'2026-12-15',to:'2026-12-15'};
+  const {money}=summarize(await store.stats(dates));
+  assert.equal(money.profit,350);
+  assert.equal(money.inTransit,3000);
+  const page=await store.list({...dates,outcome:'transit',offset:1,limit:1});
+  assert.equal(page.total,2);
+  assert.equal(page.leads[0].id,'3');
+});

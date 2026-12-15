@@ -1,4 +1,5 @@
 import {leadPageSize,outcomeFor,refusalFee,summarize} from './analytics.js';
+import {initChecklist} from './checklist.js';
 (() => {
 'use strict';
 const $=s=>document.querySelector(s);
@@ -401,6 +402,7 @@ const diff=(total,cost,n)=>total==null||cost==null||!n?null:total-cost*n;
 const productById=id=>state.products.find(p=>p.id===id);
 const productDialog=$('#product-dialog'),productForm=$('#product-form'),pf=productForm.elements;
 const side=$('.sidebar');
+initChecklist($('#checklist'));
 $('.session').append($('#account'));
 function menu(open){
   side.classList.toggle('expanded',open);
@@ -410,12 +412,12 @@ $('#menu-toggle').onclick=()=>menu(!side.classList.contains('expanded'));
 function selectView(view){
   state.view=view;
   const orders=view==='orders';
-  for(const key of ['orders','catalog','analytics','settings'])$('#'+key).hidden=key!==view;
+  for(const key of ['orders','catalog','analytics','checklist','settings'])$('#'+key).hidden=key!==view;
   $('#order-tools').hidden=!orders;
   $('#list-count').hidden=!orders;
   showPeriod();
   $('.catalog-tools').hidden=view!=='catalog';
-  const titles={catalog:'Товари',analytics:'Аналітика',settings:'Налаштування'};
+  const titles={catalog:'Товари',analytics:'Аналітика',checklist:'Чеклист лендінгу',settings:'Налаштування'};
   $('#heading').textContent=orders?listTitles[state.queue]:titles[view];
   for(const button of document.querySelectorAll('[data-view]')){
     const active=button.dataset.view===(orders?(fromReport?'analytics':state.queue):view);
