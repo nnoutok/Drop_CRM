@@ -10,7 +10,7 @@ import { sqliteStore, supabaseStore } from './lib/store.mjs';
 import {itemInput,snapshot,changes,margin} from './lib/catalog.mjs';
 import {manageSite,publicSite,siteForKey,syncSiteProducts} from './lib/sites.mjs';
 import {createTracker} from './lib/tracking.mjs';
-import {outcomes,summarize} from './public/analytics.js';
+import {leadPageSize,outcomes,summarize} from './public/analytics.js';
 
 const base=path.dirname(fileURLToPath(import.meta.url));
 const files=new Map([
@@ -204,7 +204,7 @@ export async function createCrmServer({env=process.env,store:given, demo=false, 
         if(!Number.isSafeInteger(page)||page<1||page>10000)throw new AppError(400,'Некоректна сторінка.');
         const outcome=url.searchParams.get('outcome')||'';
         if(outcome&&!outcomes.includes(outcome))throw new AppError(400,'Перевірте результат доставки.');
-        return json(res,200,await store.list({...filters(url.searchParams),outcome,offset:(page-1)*25,limit:25}));
+        return json(res,200,await store.list({...filters(url.searchParams),outcome,offset:(page-1)*leadPageSize,limit:leadPageSize}));
       }
       if(route==='/api/stats'&&method==='GET'){
         const rows=await store.stats(range(url.searchParams));

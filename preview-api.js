@@ -89,7 +89,8 @@
       const filtered=leads.filter(l=>l.created_day>=p.get('from')&&l.created_day<=p.get('to')&&(!p.get('source')||l.source===p.get('source'))&&
         (!p.get('outcome')||outcomeFor(l)===p.get('outcome'))&&
         (!p.get('status')||l.status===p.get('status'))&&[l.name,l.phone,l.product,l.landing].join(' ').toLowerCase().includes(q));
-      const offset=(Number(p.get('page')||1)-1)*25;return response({leads:filtered.slice(offset,offset+25),total:filtered.length});
+      const offset=(Number(p.get('page')||1)-1)*leadPageSize;
+      return response({leads:filtered.slice(offset,offset+leadPageSize),total:filtered.length});
     }
     if(url.pathname==='/api/leads'&&method==='POST'){
       const product=catalog.find(c=>input.product_id?c.id===input.product_id:normalize(c.name)===normalize(input.product));
