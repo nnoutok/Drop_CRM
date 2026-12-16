@@ -7,7 +7,7 @@ export function initChecklist(root,{request=null}={}){
   const key='crm-checklist-v1-'+root.dataset.checklistId;
   const retry=find('#check-retry');
   let removed=null,editing=null,version=0,ready=!request,busy=false,reading=false,generation=0,disposed=false;
-  let committed;
+  let committed,saveError='';
   const clone=list=>list.map(item=>({...item}));
   let items=Array.from(list.children,li=>({text:li.textContent.trim(),checked:li.hasAttribute('data-checked')}));
   try{
@@ -43,14 +43,15 @@ export function initChecklist(root,{request=null}={}){
         const saved=await request('PUT',{items,version});
         if(disposed)return false;
         version=saved.version;items=clone(saved.items);committed=clone(items);
-        warning.textContent='';notice.textContent='Збережено в базі CRM.';
+        saveError='';warning.textContent='';retry.hidden=true;notice.textContent='Збережено в базі CRM.';
         render();refresh();return true;
       }catch(error){
         if(disposed)return false;
         items=clone(committed);removed=null;render();refresh();
-        warning.textContent=error.status===409?'Список змінився на іншому пристрої. Завантажте актуальний список і повторіть дію.':
-          error.status===503?error.message:'Не вдалося зберегти зміни. Оновіть список перед повторною спробою.';
-        ready=false;syncControls();retry.hidden=false;
+        saveError=error.status===409?'Список змінився на іншому пристрої. Оновіть список і повторіть дію.':
+          'Збереження не підтверджено. '+(error instanceof SyntaxError?'Сервер повернув неочікувану відповідь.':error.message);
+        warning.textContent=saveError;
+        retry.hidden=false;
         notice.textContent='Зміни не підтверджено.';
         return false;
       }finally{busy=false;root.inert=false;}
@@ -75,14 +76,16 @@ export function initChecklist(root,{request=null}={}){
         items=clone(saved.items);committed=clone(items);version=saved.version;removed=null;
         render();refresh();
       }
-      ready=true;warning.textContent='';syncControls();
+      ready=true;syncControls();
+      warning.textContent=saveError;
+      retry.hidden=!saveError;
     }catch(error){
       if(disposed||current!==generation)return;
       warning.textContent=error.message||'Не вдалося завантажити чеклист.';
       retry.hidden=false;
     }finally{reading=false;}
   }
-  retry.onclick=refreshFromServer;
+  retry.onclick=()=>{saveError='';refreshFromServer();};
   function focusEdit(index){
     list.children[index]?.querySelector('.check-edit')?.focus({preventScroll:true});
   }
@@ -113,6 +116,7 @@ export function initChecklist(root,{request=null}={}){
     notice.textContent='Пункт переміщено на позицію '+(destination+1)+'.';
   }
   function render(){
+    undo.querySelector('button').disabled=editing!==null;
     field.disabled=editing!==null;
     form.querySelector('button').disabled=editing!==null;
     list.replaceChildren(...items.map((item,index)=>{
@@ -175,6 +179,7 @@ export function initChecklist(root,{request=null}={}){
   field.oninput=()=>field.setCustomValidity('');
   form.onsubmit=async event=>{
     event.preventDefault();
+    if(!ready||busy||disposed||editing!==null)return;
     const text=field.value.trim();
     if(!text){
       field.setCustomValidity('Введіть назву пункту.');
