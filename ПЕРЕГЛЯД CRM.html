@@ -184,7 +184,20 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:14px}.two{display:grid;gri
 .change-warning{color:#814b0e;background:#fff4dd;border-radius:10px;padding:10px 12px;font-size:14px}
 #settings .card{margin-bottom:16px}
 #settings label{max-width:320px}
-#settings h2+label{margin-top:18px}
+#refresh-tools label{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:var(--muted)}
+#refresh-tools{display:grid;grid-template-columns:auto auto;gap:0 20px}
+#refresh-tools select{width:110px;flex:none;padding:8px 10px;color:var(--ink)}
+#refresh-tools [role=status]{text-align:right;font-size:12px;color:var(--muted);max-width:230px;overflow-wrap:anywhere}
+#tracking-status.error{color:#b32633}
+@media(max-width:840px),(min-width:961px) and (max-width:1170px){
+  .heading:has(#refresh-tools:not([hidden])){flex-direction:column;align-items:stretch;gap:10px}
+  #refresh-tools{width:100%}
+}
+@media(max-width:550px){
+  #refresh-tools{grid-template-columns:1fr}
+  #tracking-status{grid-row:2;margin-bottom:8px}
+  #refresh-tools [role=status]{max-width:none}
+}
 #settings code{overflow-wrap:anywhere}
 #settings p{font-size:15px;margin:10px 0}
 #lead-list .table-wrap table{min-width:0}
@@ -444,26 +457,49 @@ dialog label{grid-template-columns:minmax(0,1fr)}
 }
 
 /* Good tap targets even when a long product name wraps. */
-#site-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end;margin:18px 0}
+#site-form{display:grid;grid-template-columns:minmax(0,320px) auto;justify-content:start;gap:10px;align-items:end;margin:14px 0}
 #settings #site-form label{max-width:none;min-width:0}
-#site-form input{min-width:0;width:100%;height:46px}
-#site-add{min-height:46px}
-#site-list{border-top:1px solid var(--line)}
+#site-form input{height:42px}
+#site-add{min-height:42px;padding:8px 14px}
+#site-list{container-type:inline-size;display:grid;gap:10px;margin-top:20px}
 #site-list:empty,#site-msg:empty{display:none}
-.site-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:17px 0;flex-wrap:wrap}
-.site-row+.site-row{border-top:1px solid var(--line)}
-.site-row:last-child{padding-bottom:1px}
-.site-data{min-width:0;flex:1 1 290px;overflow-wrap:anywhere}
-.site-data strong,.site-data small{display:block}
-.site-data small{color:var(--muted);margin-top:3px;font-size:14px}
-.site-badge{font-size:12px;font-weight:650;display:inline-block;padding:3px 10px;border-radius:99px;margin:0 9px 4px 0;color:#16603c;background:#e6f6ee}
+.site-row{display:grid;grid-template-columns:minmax(0,1fr) 102px 145px 278px;align-items:center;gap:18px;padding:16px;border:1px solid var(--line);border-radius:14px;background:#fafbfd}
+.site-data{display:flex;align-items:center;gap:12px;overflow-wrap:anywhere}
+.site-data svg{flex:none;width:40px;height:40px;padding:9px;color:var(--blue);background:var(--soft);border-radius:11px}
+.site-data strong{display:block;line-height:1.38;font-weight:650}
+.site-data small,.site-summary{display:block;color:var(--muted);font-size:13px}
+.site-data small{margin-top:3px}
+.site-summary b{display:block;color:var(--ink);font-weight:600}
+.site-badge{justify-self:start;display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:650;padding:4px 10px;border-radius:99px;color:#16603c;background:#e2f6eb}
+.site-badge:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
 .site-badge.paused{color:#844609;background:#fff2da}
-.site-actions{display:flex;flex-wrap:wrap;gap:8px}
-.site-actions button{padding:9px 12px;font-size:14px;min-height:42px}
+.site-actions{display:flex;flex-wrap:wrap;justify-content:end;gap:8px}
+.site-actions button{padding:7px 11px;font-size:13px;min-height:36px;border-radius:9px}
+.site-actions [data-action="check"]{color:var(--blue);background:var(--soft);border-color:transparent}
+.site-actions [data-action="check"]:hover{background:#dfeaff}
+.site-actions [data-action="delete"]{flex:none;width:36px;padding:0;color:#b32633}
+.site-actions [data-action="delete"]:hover{background:#ffeded;border-color:#efbfc4}
+@container (max-width:850px){
+  .site-row{grid-template-columns:minmax(0,1fr) auto;gap:12px}
+  .site-badge{justify-self:end}
+  .site-summary b{display:inline;margin-right:10px}
+}
+@container (max-width:520px){
+  .site-row{padding:13px;grid-template-columns:auto minmax(0,1fr);gap:12px 8px}
+  .site-data,.site-actions{grid-column:1/-1}
+  .site-summary{text-align:right;font-size:12px}
+  .site-summary b{display:block;margin:0}
+  .site-actions button{flex:1 1 auto;min-height:42px;white-space:normal}
+  .site-actions [data-action="delete"]{width:42px}
+}
+@container (max-width:315px){
+  .site-actions{display:grid;grid-template-columns:1fr auto}
+  .site-actions [data-action="check"],.site-actions [data-action="reconnect"]{grid-column:1/-1}
+}
 #settings #site-msg:not(:empty){background:var(--soft);color:#214993;border-radius:10px;padding:11px 14px;overflow-wrap:anywhere}
 #settings #site-msg.error{background:#fff1f0;color:#a12e30}
 #settings #site-msg.done{background:#eaf8f1;color:#135f38}
-@media(max-width:595px){#site-form{grid-template-columns:minmax(0,1fr)}.site-actions{width:100%}.site-actions button{flex:1 1 auto}}
+@media(max-width:595px){#site-form{grid-template-columns:minmax(0,1fr)}}
 </style>
 <style id="checklist-styles">#checklist,#checklist *{box-sizing:border-box}
 #checklist [hidden]{display:none!important}
@@ -476,6 +512,11 @@ dialog label{grid-template-columns:minmax(0,1fr)}
   display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;
 }
 #check-count{color:#2459ce;font-weight:650}
+.check-progress-tools{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
+#checklist #check-clear{min-height:36px;padding:6px 11px;font-size:13px;color:#2459ce;background:#edf3ff}
+#checklist #check-clear:enabled:hover{background:#dfeaff}
+#checklist #check-clear:disabled{cursor:default;color:#667388;background:#f2f4f8;opacity:1}
+#checklist.check-unavailable .check-progress-tools{display:none}
 #checklist progress{display:block;margin:14px 0 20px;width:100%;height:9px;accent-color:#2459ce;border-radius:10px;overflow:hidden;border:none;background:#edf1f7}
 #checklist progress::-webkit-progress-bar{background:#edf1f7}
 #checklist progress::-webkit-progress-value{background:#2459ce;border-radius:10px}
@@ -593,6 +634,16 @@ dialog label{grid-template-columns:minmax(0,1fr)}
       </div>
     </div>
     <div class="heading-tools">
+      <div id="refresh-tools" hidden>
+        <label title="Автоматична перевірка активних ТТН для всієї CRM">Нова пошта<select id="tracking-interval" disabled>
+          <option value="" disabled>—</option>
+          <option value="5">5 хвилин</option><option value="10">10 хвилин</option><option value="15">15 хвилин</option>
+          <option value="30">30 хвилин</option><option value="60">1 година</option><option value="120">2 години</option>
+        </select></label>
+        <label>Резервна перевірка<select id="interval"><option value="15">15 секунд</option><option value="30">30 секунд</option><option value="60">1 хвилина</option></select></label>
+        <span id="tracking-status" role="status"></span>
+        <span id="prefs-status" role="status"></span>
+      </div>
       <button id="pick-dates" class="secondary" type="button" aria-controls="date-dialog" aria-haspopup="dialog" aria-label="Фільтри" title="Фільтри" hidden>
         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M3 4h18v2l-7 8v5l-4 2v-7L3 6z"/></svg>
       </button>
@@ -680,7 +731,10 @@ dialog label{grid-template-columns:minmax(0,1fr)}
   <section id="checklist" class="card" hidden aria-label="Чеклист лендінгу" data-checklist-id="6fcc65d2d6ca47488c31c0eb6e282df0">
     <div class="check-summary">
       <p>Ключові перевірки перед публікацією</p>
-      <strong id="check-count" aria-live="polite"></strong>
+      <div class="check-progress-tools">
+        <strong id="check-count" aria-live="polite"></strong>
+        <button type="button" id="check-clear" disabled>Зняти всі позначки</button>
+      </div>
     </div>
     <progress hidden value="0" max="1" aria-label="Виконані перевірки"></progress>
     <ul></ul>
@@ -725,10 +779,6 @@ dialog label{grid-template-columns:minmax(0,1fr)}
       </form>
       <p id="site-msg" role="status" aria-live="polite"></p>
       <div id="site-list"></div>
-    </section>
-    <section class="card insight"><h2>Оновлення заявок</h2>
-      <label>Резервна перевірка<select id="interval"><option value="15">15 секунд</option><option value="30">30 секунд</option><option value="60">1 хвилина</option></select></label>
-      <p id="prefs-status" role="status"></p>
     </section>
   </section>
   <div id="orders">
@@ -784,7 +834,7 @@ dialog label{grid-template-columns:minmax(0,1fr)}
     </div>
     <p id="quick-ttn-order"></p>
     <label>ТТН Нової пошти
-      <input name="ttn" inputmode="numeric" autocomplete="off" maxlength="30" placeholder="Вставте 14 цифр" required autofocus aria-describedby="quick-ttn-error">
+      <input name="ttn" inputmode="numeric" autocomplete="off" maxlength="30" placeholder="20 4516 1817 8349" required autofocus aria-describedby="quick-ttn-error">
     </label>
     <p id="quick-ttn-error" class="error" role="alert"></p>
     <div class="actions">
@@ -816,7 +866,7 @@ dialog label{grid-template-columns:minmax(0,1fr)}
     <section class="shipment">
       <label for="ttn">ТТН Нової пошти</label>
       <div class="tracking-field">
-        <input id="ttn" name="ttn" inputmode="numeric" maxlength="30" placeholder="Вставте номер накладної" autocomplete="off">
+        <input id="ttn" name="ttn" inputmode="numeric" maxlength="30" placeholder="20 4516 1817 8349" autocomplete="off">
         <button type="button" id="refresh-ttn" class="secondary" hidden>Перевірити</button>
       </div>
       <p id="shipping-status" role="status"></p>
@@ -946,6 +996,7 @@ export function summarize(rows){
 export function initChecklist(root,{request=null}={}){
   const find=selector=>root.querySelector(selector);
   const list=find('ul'),meter=find('progress'),count=find('#check-count');
+  const clearChecks=find('#check-clear');
   const form=find('#check-form'),field=form.elements.namedItem('item');
   const warning=find('#check-warning'),notice=find('#check-notice');
   const undo=find('#check-removed'),rowTemplate=find('template');
@@ -971,6 +1022,7 @@ export function initChecklist(root,{request=null}={}){
 
   function refresh(){
     const done=items.filter(i=>i.checked).length;
+    clearChecks.disabled=!done||editing!==null;
     count.textContent=items.length?'Виконано '+done+' із '+items.length:'';
     meter.max=items.length||1;
     meter.value=done;
@@ -1061,6 +1113,7 @@ export function initChecklist(root,{request=null}={}){
     notice.textContent='Пункт переміщено на позицію '+(destination+1)+'.';
   }
   function render(){
+    clearChecks.disabled=editing!==null||!items.some(item=>item.checked);
     undo.querySelector('button').disabled=editing!==null;
     field.disabled=editing!==null;
     form.querySelector('button').disabled=editing!==null;
@@ -1113,6 +1166,12 @@ export function initChecklist(root,{request=null}={}){
       return row;
     }));
   }
+  clearChecks.onclick=()=>{
+    if(!ready||busy||disposed||editing!==null)return;
+    for(const item of items)item.checked=false;
+    render();
+    save();
+  };
   undo.querySelector('button').onclick=async()=>{
     if(!removed)return;
     const {index,item}=removed;
@@ -1177,10 +1236,15 @@ export function initChecklist(root,{request=null}={}){
     site.product_id=product.id;
     return {created,name:product.name,product_id:product.id,missingCost:product.cost_price==null};
   }
+  let trackingMinutes=30;
   window.fetch=async(path,options={})=>{
     const url=new URL(String(path),'https://preview.invalid'),p=url.searchParams,method=options.method||'GET';
     if(p.get('scope')==='all'){p.set('from','0001-01-01');p.set('to','9999-12-31');}
     const input=options.body?JSON.parse(options.body):{};
+    if(url.pathname==='/api/tracking-interval'){
+      if(method==='PUT')trackingMinutes=input.minutes;
+      return response({minutes:trackingMinutes});
+    }
     if(url.pathname==='/api/sites'){
       if(method==='GET')return response({sites});
       const match=/^https:\/\/([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\.onrender\.com(?:\/(?:index\.html)?)?$/i.exec(input.url);
@@ -1189,9 +1253,13 @@ export function initChecklist(root,{request=null}={}){
       let site=sites.find(s=>s.origin===origin);
       if(input.action==='connect'){
         if(site)return response({message:'Сайт уже є у списку. Виберіть «Перевірити».'},409);
-        site={origin,name:input.name||match[1],source:'preview-'+sites.length,version:1,enabled:true,title:'Товар із '+match[1],price:1290};
+        site={origin,name:input.name||match[1],source:'preview-'+match[1],version:1,enabled:true,title:'Товар із '+match[1],price:1290};
         sites.push(site);
       }else if(!site||input.version!==site.version)return response({message:'Список змінився.'},409);
+      else if(input.action==='delete'){
+        sites.splice(sites.indexOf(site),1);
+        return response({site});
+      }
       else if(input.action!=='check'){site.enabled=input.action!=='pause';site.version++;}
       return response({site,catalog:importItem(site)});
     }
@@ -1291,7 +1359,7 @@ function showPeriod(){
   const orders=state.view==='orders',analytics=state.view==='analytics';
   const canFilter=analytics||(orders&&(state.queue==='completed'||fromReport));
   const dates=selectedDates(),filter=$('#pick-dates'),clear=$('#clear-period');
-  $('.heading-tools').hidden=!orders&&!analytics;
+  $('.heading-tools').hidden=!orders&&!analytics&&state.view!=='settings';
   filter.hidden=!canFilter;
   const outcome=canFilterOutcome()?orderOutcome:'';
   filter.classList.toggle('active',!!dates||!!outcome);
@@ -1396,12 +1464,17 @@ function drawSites(){
   }
   const html=siteItems.map((site,i)=>{
     const info=counts.get(site.source);
-    const summary=info?'Заявок — '+info.total+' · Остання '+stamp(info.day):'Заявок ще немає';
+    const summary=info?'<b>Заявок: '+info.total+'</b><span>Остання '+escape(stamp(info.day))+'</span>':'Заявок ще немає';
     const action=(key,name)=>'<button type="button" class="secondary" data-site="'+i+'" data-action="'+key+'">'+name+'</button>';
-    return '<div class="site-row"><div class="site-data"><strong><span class="site-badge'+(site.enabled?'':' paused')+'">'+
-      (site.enabled?'Увімкнено':'Пауза')+'</span>'+escape(site.name)+'</strong><small>'+escape(site.origin)+'</small><small>'+escape(summary)+'</small></div>'+
+    return '<div class="site-row"><div class="site-data">'+
+      '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>'+
+      '<div><strong>'+escape(site.name)+'</strong><small>'+escape(site.origin)+'</small></div></div>'+
+      '<span class="site-badge'+(site.enabled?'':' paused')+'">'+(site.enabled?'Увімкнено':'Пауза')+'</span>'+
+      '<div class="site-summary">'+summary+'</div>'+
       '<div class="site-actions">'+action('check','Перевірити')+
       (site.enabled?action('pause','Призупинити'):action('resume','Відновити'))+
+      '<button type="button" class="secondary" data-site="'+i+'" data-action="delete" title="Видалити підключення" aria-label="Видалити підключення '+escape(site.origin)+'">'+
+      '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/></svg></button>'+
       (siteRetry===site.origin?action('reconnect','Підключити повторно'):'')+'</div></div>';
   }).join('')||'<p>Підключених лендінгів ще немає.</p>';
   if(html!==siteMarkup){siteList.innerHTML=html;siteMarkup=html;}
@@ -1425,18 +1498,21 @@ async function refreshSites(){
 }
 async function manageSite(action,site){
   if(siteBusy||!state.loaded)return;
+  if(action==='delete'&&!window.confirm('Видалити підключення '+site.origin+' з CRM?\n\nНові заявки з цього сайту перестануть надходити в CRM. Сам сайт, попередні заявки, замовлення й товари залишаться.'))return;
   if(action==='reconnect'&&!window.confirm('Замінити ключ і ввімкнути передачу з '+site.origin+'? Переконайтеся, що це ваш сайт.'))return;
   const seq=++siteSequence;
   siteBusy=true;toggleSiteControls(true);
   const input=site?{url:site.origin,version:site.version}:{url:$('#site-url').value.trim()};
-  saySite(action==='pause'?'Призупиняємо передачу…':'Перевіряємо підключення…');
+  saySite(action==='delete'?'Видаляємо підключення…':action==='pause'?'Призупиняємо передачу…':'Перевіряємо підключення…');
   try{
     const {site:saved,catalog}=await post('/api/sites',{...input,action});
     if(seq!==siteSequence)return;
-    siteItems=[...siteItems.filter(x=>x.origin!==saved.origin),saved];
+    siteItems=siteItems.filter(x=>x.origin!==saved.origin);
+    if(action!=='delete')siteItems.push(saved);
     siteRetry='';siteLoadError=false;
     if(action==='connect')siteForm.reset();
     const messages={
+      delete:'Підключення видалено. Історію заявок збережено.',
       check:saved.enabled?'Зв’язок в обидва боки підтверджено. Тестову заявку не створено.':'Зв’язок підтверджено. Передача заявок у CRM на паузі.',
       connect:'Лендінг підключено. Натисніть «Перевірити», щоб перевірити зв’язок без заявки.',
       pause:'Передачу в CRM призупинено. Заявки й далі надходитимуть у Telegram.',
@@ -1699,6 +1775,8 @@ function selectView(view){
   const orders=view==='orders';
   for(const key of ['orders','catalog','analytics','checklist','settings'])$('#'+key).hidden=key!==view;
   $('#order-tools').hidden=!orders;
+  $('#refresh-tools').hidden=view!=='settings';
+  if(view==='settings')syncTrackingInterval();
   $('#list-count').hidden=!orders;
   showPeriod();
   $('.catalog-tools').hidden=view!=='catalog';
@@ -1799,6 +1877,30 @@ try{
   const value=localStorage.getItem('crm-refresh-seconds');
   if(['15','30','60'].includes(value))$('#interval').value=value;
 }catch{}
+const trackingInterval=$('#tracking-interval'),trackingStatus=$('#tracking-status');
+let trackingBusy=false,trackingMinutes='';
+async function syncTrackingInterval(save=false){
+  if(trackingBusy)return;
+  trackingBusy=true;
+  trackingInterval.disabled=true;
+  trackingStatus.className='';
+  trackingStatus.textContent=save?'Зберігаємо…':'';
+  try{
+    const options=save?{method:'PUT',body:JSON.stringify({minutes:Number(trackingInterval.value)})}:{};
+    const result=await api('/api/tracking-interval',options);
+    trackingMinutes=String(result.minutes);
+    if(save)trackingStatus.textContent=state.demo?'Демо · ТТН не перевіряються':'Збережено для всієї CRM';
+  }catch(error){
+    if(!save)trackingMinutes='';
+    trackingStatus.className='error';
+    trackingStatus.textContent=error.message;
+  }finally{
+    trackingInterval.value=trackingMinutes;
+    trackingInterval.disabled=!trackingMinutes;
+    trackingBusy=false;
+  }
+}
+trackingInterval.onchange=()=>syncTrackingInterval(true);
 $('#interval').onchange=()=>{
   startSync();
   try{localStorage.setItem('crm-refresh-seconds',$('#interval').value);$('#prefs-status').textContent='Збережено.';}
@@ -1857,6 +1959,25 @@ const amountCell=l=>{
     (gap==null?(l.unit_cost==null?'Без закупівлі':'Без суми'):(gap>0?'+':'')+cash(gap))+'</small></td>';
 };
 const validTTN=number=>/^\d{14}$/.test(number);
+const ttnDigits=value=>value.replace(/\D/g,'');
+const formatTTN=value=>ttnDigits(value).replace(/^(\d{2})(\d{0,4})(\d{0,4})(\d*)$/,'$1 $2 $3 $4').trim();
+for(const input of document.querySelectorAll('input[name="ttn"]')){
+  input.addEventListener('beforeinput',event=>{
+    const {selectionStart:start,selectionEnd:end,value}=input;
+    if(start!==end)return;
+    if(event.inputType==='insertText'&&ttnDigits(value).length>=14)event.preventDefault();
+    // Delete the adjacent digit together with the separator.
+    if(event.inputType==='deleteContentBackward'&&value[start-1]===' ')input.setSelectionRange(start-2,start);
+    if(event.inputType==='deleteContentForward'&&value[start]===' ')input.setSelectionRange(start,start+2);
+  });
+  input.addEventListener('input',()=>{
+    const value=input.value,formatted=formatTTN(value);
+    if(value===formatted)return;
+    const caret=formatTTN(value.slice(0,input.selectionStart)).length;
+    input.value=formatted;
+    input.setSelectionRange(caret,caret);
+  });
+}
 function deliveryCell(l){
   const start='<td class="delivery"><span class="delivery-label">Нова пошта</span>';
   if(!validTTN(l.ttn)){
@@ -2139,7 +2260,7 @@ function fillLead(lead){
   for(const k of ['name','phone'])f[k].required=!lead;
   f.quantity.disabled=!!lead;f.quantity.value=lead?.quantity??1;
   f.total.value=lead?.sale_total??'';f.unit_cost.value=lead?.unit_cost??'';
-  f.ttn.value=lead?.ttn||'';
+  f.ttn.value=formatTTN(lead?.ttn||'');
   fillProducts(lead?.product_id||'');calculateOrder();shipping();
 }
 function openLead(lead=null){
@@ -2239,7 +2360,7 @@ for(const id of ['close','cancel'])$('#'+id).addEventListener('click',()=>dialog
 form.addEventListener('submit',async e=>{
   e.preventDefault();const button=form.querySelector('button.primary');button.disabled=true;$('#form-error').textContent='';
   try{
-    const common={status:f.status.value,notes:f.notes.value,product_id:f.product_id.value||null,unit_cost:decimal(f.unit_cost),ttn:f.ttn.value};
+    const common={status:f.status.value,notes:f.notes.value,product_id:f.product_id.value||null,unit_cost:decimal(f.unit_cost),ttn:ttnDigits(f.ttn.value)};
     if(state.editing)await api('/api/leads/'+state.editing.id,{method:'PATCH',body:JSON.stringify({...common,version:state.editing.version,sale_total:decimal(f.total)})});
     else await post('/api/leads',{...common,name:f.name.value,phone:f.phone.value,product:f.product.value,quantity:Number(f.quantity.value),total:decimal(f.total)});
     const created=!state.editing;

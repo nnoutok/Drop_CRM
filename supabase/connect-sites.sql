@@ -10,7 +10,7 @@ create table if not exists public.landing_crm_sites (
 );
 alter table public.landing_crm_sites enable row level security;
 revoke all on public.landing_crm_sites from public, anon, authenticated, service_role;
-grant select, insert, update on public.landing_crm_sites to service_role;
+grant select, insert, update, delete on public.landing_crm_sites to service_role;
 -- Ціни, яких немає на лендінгу, залишаються невідомими до заповнення в CRM.
 alter table public.landing_crm_products
   alter column sale_price drop not null,

@@ -144,6 +144,13 @@ export async function createCrmServer({env=process.env,store:given, demo=false, 
         for(const [stream,id] of streams)if(id===cookie)send(stream,': logout\n\n');
         return json(res,200,{ok:true});
       }
+      if(route==='/api/tracking-interval'&&method==='GET')return json(res,200,{minutes:await store.trackingMinutes()});
+      if(route==='/api/tracking-interval'&&method==='PUT'){
+        const minutes=(await body(req))?.minutes;
+        if(![5,10,15,30,60,120].includes(minutes))throw new AppError(400,'Оберіть інтервал перевірки ТТН.');
+        await store.saveTrackingMinutes(minutes);
+        return json(res,200,{minutes});
+      }
       if(route==='/api/checklist'&&method==='GET')return json(res,200,await store.checklist());
       if(route==='/api/checklist'&&method==='PUT'){
         const saved=await store.saveChecklist(checklistUpdate(await body(req)));
@@ -263,7 +270,10 @@ export async function createCrmServer({env=process.env,store:given, demo=false, 
   server.requestTimeout=15000;server.headersTimeout=8000;server.keepAliveTimeout=5000;
   let poll;
   if(tracker.enabled)server.once('listening',()=>{
-    const refresh=()=>tracker.sweep().catch(()=>console.warn('Не вдалося оновити відправлення. Наступна перевірка за хвилину.'));
+    const refresh=async()=>{
+      try{await tracker.sweep(await store.trackingMinutes());}
+      catch{console.warn('Не вдалося оновити відправлення. Наступна перевірка за хвилину.');}
+    };
     poll=setInterval(refresh,60_000);poll.unref();refresh();
   });
   server.on('close',()=>{clearInterval(poll);store.close?.();});

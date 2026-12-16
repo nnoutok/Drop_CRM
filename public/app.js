@@ -34,7 +34,7 @@ function showPeriod(){
   const orders=state.view==='orders',analytics=state.view==='analytics';
   const canFilter=analytics||(orders&&(state.queue==='completed'||fromReport));
   const dates=selectedDates(),filter=$('#pick-dates'),clear=$('#clear-period');
-  $('.heading-tools').hidden=!orders&&!analytics;
+  $('.heading-tools').hidden=!orders&&!analytics&&state.view!=='settings';
   filter.hidden=!canFilter;
   const outcome=canFilterOutcome()?orderOutcome:'';
   filter.classList.toggle('active',!!dates||!!outcome);
@@ -139,12 +139,17 @@ function drawSites(){
   }
   const html=siteItems.map((site,i)=>{
     const info=counts.get(site.source);
-    const summary=info?'Заявок — '+info.total+' · Остання '+stamp(info.day):'Заявок ще немає';
+    const summary=info?'<b>Заявок: '+info.total+'</b><span>Остання '+escape(stamp(info.day))+'</span>':'Заявок ще немає';
     const action=(key,name)=>'<button type="button" class="secondary" data-site="'+i+'" data-action="'+key+'">'+name+'</button>';
-    return '<div class="site-row"><div class="site-data"><strong><span class="site-badge'+(site.enabled?'':' paused')+'">'+
-      (site.enabled?'Увімкнено':'Пауза')+'</span>'+escape(site.name)+'</strong><small>'+escape(site.origin)+'</small><small>'+escape(summary)+'</small></div>'+
+    return '<div class="site-row"><div class="site-data">'+
+      '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>'+
+      '<div><strong>'+escape(site.name)+'</strong><small>'+escape(site.origin)+'</small></div></div>'+
+      '<span class="site-badge'+(site.enabled?'':' paused')+'">'+(site.enabled?'Увімкнено':'Пауза')+'</span>'+
+      '<div class="site-summary">'+summary+'</div>'+
       '<div class="site-actions">'+action('check','Перевірити')+
       (site.enabled?action('pause','Призупинити'):action('resume','Відновити'))+
+      '<button type="button" class="secondary" data-site="'+i+'" data-action="delete" title="Видалити підключення" aria-label="Видалити підключення '+escape(site.origin)+'">'+
+      '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/></svg></button>'+
       (siteRetry===site.origin?action('reconnect','Підключити повторно'):'')+'</div></div>';
   }).join('')||'<p>Підключених лендінгів ще немає.</p>';
   if(html!==siteMarkup){siteList.innerHTML=html;siteMarkup=html;}
@@ -168,18 +173,21 @@ async function refreshSites(){
 }
 async function manageSite(action,site){
   if(siteBusy||!state.loaded)return;
+  if(action==='delete'&&!window.confirm('Видалити підключення '+site.origin+' з CRM?\n\nНові заявки з цього сайту перестануть надходити в CRM. Сам сайт, попередні заявки, замовлення й товари залишаться.'))return;
   if(action==='reconnect'&&!window.confirm('Замінити ключ і ввімкнути передачу з '+site.origin+'? Переконайтеся, що це ваш сайт.'))return;
   const seq=++siteSequence;
   siteBusy=true;toggleSiteControls(true);
   const input=site?{url:site.origin,version:site.version}:{url:$('#site-url').value.trim()};
-  saySite(action==='pause'?'Призупиняємо передачу…':'Перевіряємо підключення…');
+  saySite(action==='delete'?'Видаляємо підключення…':action==='pause'?'Призупиняємо передачу…':'Перевіряємо підключення…');
   try{
     const {site:saved,catalog}=await post('/api/sites',{...input,action});
     if(seq!==siteSequence)return;
-    siteItems=[...siteItems.filter(x=>x.origin!==saved.origin),saved];
+    siteItems=siteItems.filter(x=>x.origin!==saved.origin);
+    if(action!=='delete')siteItems.push(saved);
     siteRetry='';siteLoadError=false;
     if(action==='connect')siteForm.reset();
     const messages={
+      delete:'Підключення видалено. Історію заявок збережено.',
       check:saved.enabled?'Зв’язок в обидва боки підтверджено. Тестову заявку не створено.':'Зв’язок підтверджено. Передача заявок у CRM на паузі.',
       connect:'Лендінг підключено. Натисніть «Перевірити», щоб перевірити зв’язок без заявки.',
       pause:'Передачу в CRM призупинено. Заявки й далі надходитимуть у Telegram.',
@@ -442,6 +450,8 @@ function selectView(view){
   const orders=view==='orders';
   for(const key of ['orders','catalog','analytics','checklist','settings'])$('#'+key).hidden=key!==view;
   $('#order-tools').hidden=!orders;
+  $('#refresh-tools').hidden=view!=='settings';
+  if(view==='settings')syncTrackingInterval();
   $('#list-count').hidden=!orders;
   showPeriod();
   $('.catalog-tools').hidden=view!=='catalog';
@@ -542,6 +552,30 @@ try{
   const value=localStorage.getItem('crm-refresh-seconds');
   if(['15','30','60'].includes(value))$('#interval').value=value;
 }catch{}
+const trackingInterval=$('#tracking-interval'),trackingStatus=$('#tracking-status');
+let trackingBusy=false,trackingMinutes='';
+async function syncTrackingInterval(save=false){
+  if(trackingBusy)return;
+  trackingBusy=true;
+  trackingInterval.disabled=true;
+  trackingStatus.className='';
+  trackingStatus.textContent=save?'Зберігаємо…':'';
+  try{
+    const options=save?{method:'PUT',body:JSON.stringify({minutes:Number(trackingInterval.value)})}:{};
+    const result=await api('/api/tracking-interval',options);
+    trackingMinutes=String(result.minutes);
+    if(save)trackingStatus.textContent=state.demo?'Демо · ТТН не перевіряються':'Збережено для всієї CRM';
+  }catch(error){
+    if(!save)trackingMinutes='';
+    trackingStatus.className='error';
+    trackingStatus.textContent=error.message;
+  }finally{
+    trackingInterval.value=trackingMinutes;
+    trackingInterval.disabled=!trackingMinutes;
+    trackingBusy=false;
+  }
+}
+trackingInterval.onchange=()=>syncTrackingInterval(true);
 $('#interval').onchange=()=>{
   startSync();
   try{localStorage.setItem('crm-refresh-seconds',$('#interval').value);$('#prefs-status').textContent='Збережено.';}
@@ -600,6 +634,25 @@ const amountCell=l=>{
     (gap==null?(l.unit_cost==null?'Без закупівлі':'Без суми'):(gap>0?'+':'')+cash(gap))+'</small></td>';
 };
 const validTTN=number=>/^\d{14}$/.test(number);
+const ttnDigits=value=>value.replace(/\D/g,'');
+const formatTTN=value=>ttnDigits(value).replace(/^(\d{2})(\d{0,4})(\d{0,4})(\d*)$/,'$1 $2 $3 $4').trim();
+for(const input of document.querySelectorAll('input[name="ttn"]')){
+  input.addEventListener('beforeinput',event=>{
+    const {selectionStart:start,selectionEnd:end,value}=input;
+    if(start!==end)return;
+    if(event.inputType==='insertText'&&ttnDigits(value).length>=14)event.preventDefault();
+    // Delete the adjacent digit together with the separator.
+    if(event.inputType==='deleteContentBackward'&&value[start-1]===' ')input.setSelectionRange(start-2,start);
+    if(event.inputType==='deleteContentForward'&&value[start]===' ')input.setSelectionRange(start,start+2);
+  });
+  input.addEventListener('input',()=>{
+    const value=input.value,formatted=formatTTN(value);
+    if(value===formatted)return;
+    const caret=formatTTN(value.slice(0,input.selectionStart)).length;
+    input.value=formatted;
+    input.setSelectionRange(caret,caret);
+  });
+}
 function deliveryCell(l){
   const start='<td class="delivery"><span class="delivery-label">Нова пошта</span>';
   if(!validTTN(l.ttn)){
@@ -882,7 +935,7 @@ function fillLead(lead){
   for(const k of ['name','phone'])f[k].required=!lead;
   f.quantity.disabled=!!lead;f.quantity.value=lead?.quantity??1;
   f.total.value=lead?.sale_total??'';f.unit_cost.value=lead?.unit_cost??'';
-  f.ttn.value=lead?.ttn||'';
+  f.ttn.value=formatTTN(lead?.ttn||'');
   fillProducts(lead?.product_id||'');calculateOrder();shipping();
 }
 function openLead(lead=null){
@@ -982,7 +1035,7 @@ for(const id of ['close','cancel'])$('#'+id).addEventListener('click',()=>dialog
 form.addEventListener('submit',async e=>{
   e.preventDefault();const button=form.querySelector('button.primary');button.disabled=true;$('#form-error').textContent='';
   try{
-    const common={status:f.status.value,notes:f.notes.value,product_id:f.product_id.value||null,unit_cost:decimal(f.unit_cost),ttn:f.ttn.value};
+    const common={status:f.status.value,notes:f.notes.value,product_id:f.product_id.value||null,unit_cost:decimal(f.unit_cost),ttn:ttnDigits(f.ttn.value)};
     if(state.editing)await api('/api/leads/'+state.editing.id,{method:'PATCH',body:JSON.stringify({...common,version:state.editing.version,sale_total:decimal(f.total)})});
     else await post('/api/leads',{...common,name:f.name.value,phone:f.phone.value,product:f.product.value,quantity:Number(f.quantity.value),total:decimal(f.total)});
     const created=!state.editing;

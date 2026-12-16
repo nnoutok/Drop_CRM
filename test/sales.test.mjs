@@ -35,6 +35,33 @@ const contact={name:'Тест CRM',phone:'0670000000'};
 const product={name:'Товар 1',sale_price:1000,cost_price:600};
 const landing=()=>({...contact,source:'shop',landing:'Для дому',product:'товар   1',request_id:randomUUID()});
 
+test('Інтервал Нової пошти зберігається для CRM і перевіряється сервером',async t=>{
+  const call=await crm(t);
+  assert.equal((await call('tracking-interval')).minutes,30);
+  await call('tracking-interval','PUT',{minutes:5});
+  await call('tracking-interval','PUT',{minutes:0},400);
+  assert.equal((await call('tracking-interval')).minutes,5);
+});
+
+test('Зміна інтервалу діє на вже заплановані ТТН',async t=>{
+  const store=await sqliteStore(':memory:');t.after(()=>store.close());
+  const ttn='20400000000000';
+  const lead=await store.insert(await snapshot(store,intake(landing()),{ttn}));
+  let calls=0;
+  const tracker=createTracker(store,'',async()=>{
+    calls++;
+    return Response.json({success:true,data:[{Number:ttn,StatusCode:'9',Status:'Отримано'}]});
+  });
+  // Last attempt was ten minutes ago on the original 30-minute schedule.
+  await store.setTracking(lead.id,ttn,{next_check:new Date(Date.now()+20*60000).toISOString()});
+  await tracker.sweep(15);
+  assert.equal(calls,0);
+  await tracker.sweep(5);
+  assert.equal(calls,1);
+  await tracker.sweep(5);
+  assert.equal(calls,1);
+});
+
 test('10 товарів, ціна дропера, кількість, підстановка з каталогу і збереження історії',async t=>{
   const calls=[];
   const call=await crm(t,async(url,init)=>{

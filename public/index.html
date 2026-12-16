@@ -64,6 +64,16 @@
       </div>
     </div>
     <div class="heading-tools">
+      <div id="refresh-tools" hidden>
+        <label title="Автоматична перевірка активних ТТН для всієї CRM">Нова пошта<select id="tracking-interval" disabled>
+          <option value="" disabled>—</option>
+          <option value="5">5 хвилин</option><option value="10">10 хвилин</option><option value="15">15 хвилин</option>
+          <option value="30">30 хвилин</option><option value="60">1 година</option><option value="120">2 години</option>
+        </select></label>
+        <label>Резервна перевірка<select id="interval"><option value="15">15 секунд</option><option value="30">30 секунд</option><option value="60">1 хвилина</option></select></label>
+        <span id="tracking-status" role="status"></span>
+        <span id="prefs-status" role="status"></span>
+      </div>
       <button id="pick-dates" class="secondary" type="button" aria-controls="date-dialog" aria-haspopup="dialog" aria-label="Фільтри" title="Фільтри" hidden>
         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M3 4h18v2l-7 8v5l-4 2v-7L3 6z"/></svg>
       </button>
@@ -151,7 +161,10 @@
   <section id="checklist" class="card" hidden aria-label="Чеклист лендінгу" data-checklist-id="6fcc65d2d6ca47488c31c0eb6e282df0">
     <div class="check-summary">
       <p>Ключові перевірки перед публікацією</p>
-      <strong id="check-count" aria-live="polite"></strong>
+      <div class="check-progress-tools">
+        <strong id="check-count" aria-live="polite"></strong>
+        <button type="button" id="check-clear" disabled>Зняти всі позначки</button>
+      </div>
     </div>
     <progress hidden value="0" max="1" aria-label="Виконані перевірки"></progress>
     <ul></ul>
@@ -196,10 +209,6 @@
       </form>
       <p id="site-msg" role="status" aria-live="polite"></p>
       <div id="site-list"></div>
-    </section>
-    <section class="card insight"><h2>Оновлення заявок</h2>
-      <label>Резервна перевірка<select id="interval"><option value="15">15 секунд</option><option value="30">30 секунд</option><option value="60">1 хвилина</option></select></label>
-      <p id="prefs-status" role="status"></p>
     </section>
   </section>
   <div id="orders">
@@ -255,7 +264,7 @@
     </div>
     <p id="quick-ttn-order"></p>
     <label>ТТН Нової пошти
-      <input name="ttn" inputmode="numeric" autocomplete="off" maxlength="30" placeholder="Вставте 14 цифр" required autofocus aria-describedby="quick-ttn-error">
+      <input name="ttn" inputmode="numeric" autocomplete="off" maxlength="30" placeholder="20 4516 1817 8349" required autofocus aria-describedby="quick-ttn-error">
     </label>
     <p id="quick-ttn-error" class="error" role="alert"></p>
     <div class="actions">
@@ -287,7 +296,7 @@
     <section class="shipment">
       <label for="ttn">ТТН Нової пошти</label>
       <div class="tracking-field">
-        <input id="ttn" name="ttn" inputmode="numeric" maxlength="30" placeholder="Вставте номер накладної" autocomplete="off">
+        <input id="ttn" name="ttn" inputmode="numeric" maxlength="30" placeholder="20 4516 1817 8349" autocomplete="off">
         <button type="button" id="refresh-ttn" class="secondary" hidden>Перевірити</button>
       </div>
       <p id="shipping-status" role="status"></p>

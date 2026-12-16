@@ -1,6 +1,7 @@
 export function initChecklist(root,{request=null}={}){
   const find=selector=>root.querySelector(selector);
   const list=find('ul'),meter=find('progress'),count=find('#check-count');
+  const clearChecks=find('#check-clear');
   const form=find('#check-form'),field=form.elements.namedItem('item');
   const warning=find('#check-warning'),notice=find('#check-notice');
   const undo=find('#check-removed'),rowTemplate=find('template');
@@ -26,6 +27,7 @@ export function initChecklist(root,{request=null}={}){
 
   function refresh(){
     const done=items.filter(i=>i.checked).length;
+    clearChecks.disabled=!done||editing!==null;
     count.textContent=items.length?'Виконано '+done+' із '+items.length:'';
     meter.max=items.length||1;
     meter.value=done;
@@ -116,6 +118,7 @@ export function initChecklist(root,{request=null}={}){
     notice.textContent='Пункт переміщено на позицію '+(destination+1)+'.';
   }
   function render(){
+    clearChecks.disabled=editing!==null||!items.some(item=>item.checked);
     undo.querySelector('button').disabled=editing!==null;
     field.disabled=editing!==null;
     form.querySelector('button').disabled=editing!==null;
@@ -168,6 +171,12 @@ export function initChecklist(root,{request=null}={}){
       return row;
     }));
   }
+  clearChecks.onclick=()=>{
+    if(!ready||busy||disposed||editing!==null)return;
+    for(const item of items)item.checked=false;
+    render();
+    save();
+  };
   undo.querySelector('button').onclick=async()=>{
     if(!removed)return;
     const {index,item}=removed;

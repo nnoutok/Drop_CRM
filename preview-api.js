@@ -30,10 +30,15 @@
     site.product_id=product.id;
     return {created,name:product.name,product_id:product.id,missingCost:product.cost_price==null};
   }
+  let trackingMinutes=30;
   window.fetch=async(path,options={})=>{
     const url=new URL(String(path),'https://preview.invalid'),p=url.searchParams,method=options.method||'GET';
     if(p.get('scope')==='all'){p.set('from','0001-01-01');p.set('to','9999-12-31');}
     const input=options.body?JSON.parse(options.body):{};
+    if(url.pathname==='/api/tracking-interval'){
+      if(method==='PUT')trackingMinutes=input.minutes;
+      return response({minutes:trackingMinutes});
+    }
     if(url.pathname==='/api/sites'){
       if(method==='GET')return response({sites});
       const match=/^https:\/\/([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\.onrender\.com(?:\/(?:index\.html)?)?$/i.exec(input.url);
@@ -42,9 +47,13 @@
       let site=sites.find(s=>s.origin===origin);
       if(input.action==='connect'){
         if(site)return response({message:'Сайт уже є у списку. Виберіть «Перевірити».'},409);
-        site={origin,name:input.name||match[1],source:'preview-'+sites.length,version:1,enabled:true,title:'Товар із '+match[1],price:1290};
+        site={origin,name:input.name||match[1],source:'preview-'+match[1],version:1,enabled:true,title:'Товар із '+match[1],price:1290};
         sites.push(site);
       }else if(!site||input.version!==site.version)return response({message:'Список змінився.'},409);
+      else if(input.action==='delete'){
+        sites.splice(sites.indexOf(site),1);
+        return response({site});
+      }
       else if(input.action!=='check'){site.enabled=input.action!=='pause';site.version++;}
       return response({site,catalog:importItem(site)});
     }

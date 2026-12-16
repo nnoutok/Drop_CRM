@@ -94,7 +94,14 @@ test('Admin pairing, scoped intake, deduplication, pause, resume and key rotatio
   assert.equal((await action('reconnect',3)).status,200);
   assert.equal(await checkState(),'active');
   assert.equal((await req('intake',lead,old)).status,401);
+  assert.equal((await action('delete',3)).status,409);
+  assert.equal((await action('delete',4)).status,200);
+  assert.equal(await checkState(),'unlinked');
+  assert.equal((await req('intake',lead,cred())).status,401);
+  assert.deepEqual((await (await req('sites',null,auth)).json()).sites,[]);
   assert.equal((await rows()).length,1);
+  assert.equal((await action('connect')).status,200);
+  assert.equal(await checkState(),'active');
 });
 
 test('An unavailable CRM never receives customer data before consent',async()=>{
@@ -112,6 +119,11 @@ test('Supabase registry uses a version guard and does not send the secret via re
     const {pathname,searchParams:q}=new URL(url);
     assert.equal(pathname,'/rest/v1/landing_crm_sites');
     if(init.method==='POST')record=JSON.parse(init.body);
+    if(init.method==='DELETE'){
+      assert.equal(q.get('origin'),'eq.'+origin);
+      assert.equal(init.headers.Prefer,'return=representation');
+      return Response.json(q.get('version')==='eq.'+record.version?[{origin}]:[]);
+    }
     if(init.method==='PATCH'){
       assert.equal(q.get('origin'),'eq.'+origin);
       if(q.get('version')!=='eq.'+record.version)return Response.json([]);
@@ -124,6 +136,8 @@ test('Supabase registry uses a version guard and does not send the secret via re
   assert.equal((await store.siteByFingerprint(site.fingerprint)).origin,origin);
   assert.equal((await store.saveSite({...site,enabled:false})).version,2);
   await assert.rejects(()=>store.saveSite(site),{status:409});
+  await assert.rejects(()=>store.deleteSite(origin,1),{status:409});
+  await store.deleteSite(origin,2);
   const missing=supabaseStore(env,async()=>new Response(null,{status:404}));
   await assert.rejects(()=>missing.sites(),/connect-sites.sql/);
 });

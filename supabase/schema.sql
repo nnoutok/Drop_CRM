@@ -104,7 +104,7 @@ create table if not exists public.landing_crm_sites (
 );
 alter table public.landing_crm_sites enable row level security;
 revoke all on public.landing_crm_sites from public, anon, authenticated, service_role;
-grant select, insert, update on public.landing_crm_sites to service_role;
+grant select, insert, update, delete on public.landing_crm_sites to service_role;
 alter table public.landing_crm_products
   alter column sale_price drop not null,
   alter column cost_price drop not null;
@@ -121,5 +121,12 @@ revoke all on public.landing_crm_checklist from public,anon,authenticated,servic
 grant select,insert,update on public.landing_crm_checklist to service_role;
 insert into public.landing_crm_checklist(id,items,version) values (1,'[]'::jsonb,1)
 on conflict (id) do nothing;
+create table if not exists public.landing_crm_tracking_settings (
+  id integer primary key check (id=1),
+  minutes integer not null check (minutes in (5,10,15,30,60,120))
+);
+alter table public.landing_crm_tracking_settings enable row level security;
+revoke all on public.landing_crm_tracking_settings from public,anon,authenticated,service_role;
+grant select,insert,update on public.landing_crm_tracking_settings to service_role;
 notify pgrst, 'reload schema';
 commit;
