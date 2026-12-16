@@ -26,7 +26,7 @@ export function initChecklist(root,{request=null}={}){
 
   function refresh(){
     const done=items.filter(i=>i.checked).length;
-    count.textContent='Виконано '+done+' із '+items.length;
+    count.textContent=items.length?'Виконано '+done+' із '+items.length:'';
     meter.max=items.length||1;
     meter.value=done;
     meter.hidden=!items.length;
@@ -49,7 +49,7 @@ export function initChecklist(root,{request=null}={}){
         if(disposed)return false;
         items=clone(committed);removed=null;render();refresh();
         warning.textContent=error.status===409?'Список змінився на іншому пристрої. Завантажте актуальний список і повторіть дію.':
-          'Не вдалося зберегти зміни. Оновіть список перед повторною спробою.';
+          error.status===503?error.message:'Не вдалося зберегти зміни. Оновіть список перед повторною спробою.';
         ready=false;syncControls();retry.hidden=false;
         notice.textContent='Зміни не підтверджено.';
         return false;

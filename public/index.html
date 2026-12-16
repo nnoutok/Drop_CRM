@@ -153,14 +153,8 @@
       <p>Ключові перевірки перед публікацією</p>
       <strong id="check-count" aria-live="polite"></strong>
     </div>
-    <progress value="0" max="5" aria-label="Виконані перевірки"></progress>
-    <ul>
-      <li>Telegram-бот підключений, заявки приходять</li>
-      <li>Meta Pixel підключений, Lead працює</li>
-      <li>Швидкість завантаження перевірена</li>
-      <li>5 рекламних креативів готові</li>
-      <li>Сайт додано до Healthcheck</li>
-    </ul>
+    <progress hidden value="0" max="1" aria-label="Виконані перевірки"></progress>
+    <ul></ul>
     <template>
       <li>
         <label><input type="checkbox"><span></span></label>
@@ -181,7 +175,7 @@
           </div>
       </li>
     </template>
-    <p id="check-empty" hidden>Додайте перший пункт.</p>
+    <p id="check-empty" hidden>Пунктів ще немає.</p>
     <div id="check-removed" hidden><span role="status">Пункт видалено.</span><button type="button">Скасувати видалення</button></div>
     <form id="check-form">
       <input type="text" name="item" aria-label="Новий пункт" placeholder="Новий пункт" maxlength="300" autocomplete="off" required>

@@ -520,7 +520,7 @@ dialog label{grid-template-columns:minmax(0,1fr)}
 #checklist #check-warning:not(:empty){margin-top:10px;font-size:14px;color:#934810}
 #check-sync{display:flex;gap:8px;flex-wrap:wrap}
 #check-sync button{background:#edf3ff;color:#2459ce;padding:8px 12px;margin-top:8px}
-#checklist.check-unavailable :is(ul,#check-form){display:none}
+#checklist.check-unavailable :is(ul,#check-form,#check-empty,#check-count,progress,#check-removed){display:none}
 @media(max-width:540px){
   #checklist{padding:16px}
   #checklist label{font-size:14px;gap:10px;padding:12px 0 12px 10px}
@@ -682,14 +682,8 @@ dialog label{grid-template-columns:minmax(0,1fr)}
       <p>Ключові перевірки перед публікацією</p>
       <strong id="check-count" aria-live="polite"></strong>
     </div>
-    <progress value="0" max="5" aria-label="Виконані перевірки"></progress>
-    <ul>
-      <li>Telegram-бот підключений, заявки приходять</li>
-      <li>Meta Pixel підключений, Lead працює</li>
-      <li>Швидкість завантаження перевірена</li>
-      <li>5 рекламних креативів готові</li>
-      <li>Сайт додано до Healthcheck</li>
-    </ul>
+    <progress hidden value="0" max="1" aria-label="Виконані перевірки"></progress>
+    <ul></ul>
     <template>
       <li>
         <label><input type="checkbox"><span></span></label>
@@ -710,7 +704,7 @@ dialog label{grid-template-columns:minmax(0,1fr)}
           </div>
       </li>
     </template>
-    <p id="check-empty" hidden>Додайте перший пункт.</p>
+    <p id="check-empty" hidden>Пунктів ще немає.</p>
     <div id="check-removed" hidden><span role="status">Пункт видалено.</span><button type="button">Скасувати видалення</button></div>
     <form id="check-form">
       <input type="text" name="item" aria-label="Новий пункт" placeholder="Новий пункт" maxlength="300" autocomplete="off" required>
@@ -977,7 +971,7 @@ export function initChecklist(root,{request=null}={}){
 
   function refresh(){
     const done=items.filter(i=>i.checked).length;
-    count.textContent='Виконано '+done+' із '+items.length;
+    count.textContent=items.length?'Виконано '+done+' із '+items.length:'';
     meter.max=items.length||1;
     meter.value=done;
     meter.hidden=!items.length;
@@ -1000,7 +994,7 @@ export function initChecklist(root,{request=null}={}){
         if(disposed)return false;
         items=clone(committed);removed=null;render();refresh();
         warning.textContent=error.status===409?'Список змінився на іншому пристрої. Завантажте актуальний список і повторіть дію.':
-          'Не вдалося зберегти зміни. Оновіть список перед повторною спробою.';
+          error.status===503?error.message:'Не вдалося зберегти зміни. Оновіть список перед повторною спробою.';
         ready=false;syncControls();retry.hidden=false;
         notice.textContent='Зміни не підтверджено.';
         return false;

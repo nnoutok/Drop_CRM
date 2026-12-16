@@ -53,7 +53,7 @@
 #checklist #check-warning:not(:empty){margin-top:10px;font-size:14px;color:#934810}
 #check-sync{display:flex;gap:8px;flex-wrap:wrap}
 #check-sync button{background:#edf3ff;color:#2459ce;padding:8px 12px;margin-top:8px}
-#checklist.check-unavailable :is(ul,#check-form){display:none}
+#checklist.check-unavailable :is(ul,#check-form,#check-empty,#check-count,progress,#check-removed){display:none}
 @media(max-width:540px){
   #checklist{padding:16px}
   #checklist label{font-size:14px;gap:10px;padding:12px 0 12px 10px}
