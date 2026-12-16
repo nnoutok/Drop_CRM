@@ -2,6 +2,9 @@
 export const leadPageSize=20;
 export const refusalFee=250;
 export const outcomes=['new','processing','pending','transit','received','cancelled','post_refused'];
+export const deliveryDetails=['on_way','at_branch','declined','unclaimed','other_return','review'];
+const unclaimed=/не забра(?:в|ла|ли|но)|незатребуван|неявк[аи] (?:одержувача|отримувача)|(?:закінчи(?:вся|лись)|минув|сплив|завершився|закінчення|спливу) (?:термін[у]?|строк[у]?) зберігання|(?:термін|строк) зберігання (?:закінчився|сплив|минув|вичерпано)/;
+const waiting=/очікує (?:на )?(?:отримання|одержувача|видачі)|(?:прибул[ао]?|надійшл[ао]?) (?:до |у |в |на )?(?:відділен|поштомат)|^(?:у|в) (?:відділенні|поштоматі)|готов[аое]? до видачі/;
 
 const returned=/відмов|отказ|(?:повернен(?:ня|о)|повернут[ое]|повертається)(?:$|[.,!)]| (?:до )?(?:відправ|посил|вантаж))|отримано відправником|возврат отправителю/;
 const postalCancellation=/(?:скасування|скасовано|відміна|відмінено) (?:на пошті|[ув] відділенні)|(?:одержувач|отримувач) скасува(?:в|ла) отримання/;
@@ -10,17 +13,46 @@ const recipient=/^(?:одержувач|отримувач|клієнт) (?:от
 const unconfirmed=/видален|скасован|не знайден|не отриман|не одержан|ще не нада|не переда|створен/;
 const moving=/дорозі|шляху|прямує|транзит|відправлено|відправлене|прибул|виїхал|вибул|прийнято|надійшло|отримано від відправника|[ву] відділенні|поштомат|очікує (?:на )?(?:отримання|одержувача|видачі)|передано кур|передано для достав|на доставці|в пути|прибыл/;
 
-export function outcomeFor({status,ttn,delivery_status}){
-  // A manager's explicit refusal takes precedence over an earlier tracking update.
-  if(status==='post_refused'||status==='cancelled')return status;
-  const label=ttn?String(delivery_status||'').trim().toLocaleLowerCase('uk').replace(/\s+/g,' '):'';
-  if(label){
-    if(returned.test(label)||postalCancellation.test(label))return 'post_refused';
-    // Arrival at a branch, creation of a waybill and a transfer of funds are not receipts.
-    if(receipt.test(label)||recipient.test(label))return 'received';
-    if(!unconfirmed.test(label)&&moving.test(label))return 'transit';
+export const deliveryGroups={on_way:'transit',at_branch:'transit',declined:'post_refused',unclaimed:'post_refused',other_return:'post_refused',review:'pending'};
+export function deliveryDetail({status,ttn,delivery_status,delivery_code}){
+  if(status==='post_refused')return 'declined';
+  if(status==='cancelled')return status;
+  const fallback=status==='completed'?'pending':status;
+  if(!ttn)return fallback;
+  const code=String(delivery_code??'').trim();
+  const label=String(delivery_status||'').trim().toLowerCase().replace(/\s+/g,' ');
+  const expired=unclaimed.test(label)&&!/безкоштовн|безоплатн|безплатн|платного|залишил|закінчиться/.test(label);
+  const refusal=/відмов|отказ/.test(label)||postalCancellation.test(label);
+  const back=returned.test(label)||refusal||expired||/повернення[:)]|повернення на вимогу/.test(label);
+  const delivered=(receipt.test(label)||recipient.test(label))&&!/відправник(?:ом|у)|не отримано|не одержано/.test(label);
+  const branch=waiting.test(label)||/прибув(?:ла|ло)? (?:на|до|у|в) (?:відділен|поштомат)/.test(label);
+  const travelling=branch||moving.test(label);
+  const reason=expired?'unclaimed':code==='102'||/відправником створено замовлення на повернення/.test(label)?'other_return':
+    refusal||code==='103'?'declined':'other_return';
+  if(['1','2','3'].includes(code))return delivered||back?'review':fallback;
+  if(['9','10','11','106'].includes(code)){
+    if(back||(!delivered&&(travelling||unconfirmed.test(label)||/отримано відправником|припинено зберігання/.test(label))))return 'review';
+    return code==='106'&&!delivered?'review':'received';
   }
-  return status==='completed'?'pending':status;
+  if(['102','103','108'].includes(code))return !back&&(delivered||travelling)?'review':reason;
+  if(code==='105')return back?reason:'review';
+  if(['4','41','5','6','7','8','12','14','101','104'].includes(code)){
+    if(delivered||back)return 'review';
+    return code==='7'||code==='8'?'at_branch':'on_way';
+  }
+  // Older records have only the carrier's text. Never infer a sale from an unknown code.
+  if(code)return 'review';
+  if(back)return reason;
+  if(delivered)return 'received';
+  if(!unconfirmed.test(label)&&travelling)return branch?'at_branch':'on_way';
+  return fallback;
+}
+export function outcomeFor(lead){
+  const detail=deliveryDetail(lead);
+  return deliveryGroups[detail]||detail;
+}
+export function matchesOutcome(lead,filter){
+  return deliveryDetails.includes(filter)?deliveryDetail(lead)===filter:outcomeFor(lead)===filter;
 }
 
 // Preserve the original order values and workflow status. Split shipments before
@@ -28,11 +60,12 @@ export function outcomeFor({status,ttn,delivery_status}){
 export function addStats(groups,leads){
   for(const lead of leads){
     const {created_day:day,source,landing,status,product_id,product,quantity,sale_total,unit_cost}=lead;
-    const outcome=outcomeFor(lead);
-    const key=JSON.stringify([day,source,landing,status,outcome,product_id,product]);
+    const detail=deliveryDetail(lead);
+    const outcome=deliveryGroups[detail]||detail;
+    const key=JSON.stringify([day,source,landing,status,outcome,detail,product_id,product]);
     let row=groups.get(key);
     if(!row){
-      row={day,source,landing,status,outcome,product_id,product,total:0,units:0,sales:null,costs:null,profit:null,incomplete:0,missingSale:0};
+      row={day,source,landing,status,outcome,detail,product_id,product,total:0,units:0,sales:null,costs:null,profit:null,incomplete:0,missingSale:0};
       groups.set(key,row);
     }
     row.total++;

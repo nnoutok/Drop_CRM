@@ -54,6 +54,7 @@ alter table public.landing_crm_leads
   add column if not exists unit_cost integer check(unit_cost between 0 and 100000000),
   add column if not exists ttn text check(ttn ~ '^[0-9]{14}$'),
   add column if not exists delivery_status text,
+  add column if not exists delivery_code text,
   add column if not exists checked_at timestamptz,
   add column if not exists tracking_error text,
   add column if not exists next_check timestamptz;

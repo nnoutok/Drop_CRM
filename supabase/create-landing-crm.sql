@@ -32,6 +32,7 @@ create table public.landing_crm_leads (
   unit_cost integer check(unit_cost between 0 and 100000000),
   ttn text check(ttn ~ '^[0-9]{14}$'),
   delivery_status text,
+  delivery_code text,
   checked_at timestamptz,
   tracking_error text,
   next_check timestamptz,

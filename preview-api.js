@@ -1,17 +1,44 @@
 // Offline preview only. No real contacts or network requests.
 (() => {
-  const names=['Олена Коваль','Андрій Бондар','Марія Шевчук','Ігор Мельник','Софія Литвин','Олексій Сокіл'];
+  const firstNames='Олена Андрій Марія Ігор Софія Олексій Оксана Дмитро Ірина Роман Наталія Максим Анна Юрій Віра Артем Дарина Богдан Лілія Павло'.split(' ');
+  const surnames='Коваль Бондар Шевчук Мельник Литвин Сокіл Кравчук Савченко Ткачук Мороз Петренко Бойко Романюк Гнатюк Поліщук'.split(' ');
   const products=[['Розкладачка','Розкладачка Primaveo',2499],['Ноутбуки','Ноутбук 15″',18990],['Дім плюс+','Садовий стілець',1299]];
   const catalog=products.map(([,name,sale_price],i)=>({id:'p-'+i,name,sale_price,cost_price:[1600,15200,940][i],version:1}));
   const dayOf=date=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Kyiv'}).format(date);
   const normalize=name=>name.normalize('NFKC').replace(/\s+/g,' ').trim().toLocaleLowerCase('uk');
-  const statuses=['new','processing','completed','cancelled','completed','new','post_refused','completed','cancelled','processing'];
-  const demoDeliveries={4:'У дорозі',7:'Прибуло у відділення',12:'Відправлення отримано',14:'Відмова від отримання',22:'Прямує до міста отримувача',24:'Відправлення отримано'};
-  const leads=Array.from({length:26},(_,i)=>{
-    const [landing,product,total]=products[i%3],date=new Date(Date.now()-Math.floor(i/2)*86400000-i%2*3600000);
-    const delivery=demoDeliveries[i]?{ttn:String(20000000000000+i),delivery_status:demoDeliveries[i],checked_at:date.toISOString()}:{};
-    return {...delivery,id:'demo-'+i,source:'demo-'+i%3,landing,product,total,name:names[i%6],phone:'+3806700000'+String(i).padStart(2,'0'),
-      product_id:catalog[i%3].id,unit_cost:catalog[i%3].cost_price,sale_total:total,quantity:1,status:i<3?'new':statuses[i%statuses.length],notes:'',utm:{},version:1,created_at:date.toISOString(),created_day:dayOf(date)};
+  // Stable sample, newest first. Anchor calendar days to Kyiv even on a device abroad.
+  const daily=[18,14,16,9,11,8,13,10,7,11,14,8,9,12,6,9,11,7,12,10,8,6,9,11,7,8,10,6,9,11];
+  const now=Date.now(),todayUTC=Date.parse(dayOf(new Date(now)));
+  const kyivHour=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Kyiv',hour:'2-digit',hourCycle:'h23'});
+  const leads=[];
+  daily.forEach((count,age)=>{
+    const noon=todayUTC-age*86400000+12*3600000;
+    const midnight=noon-Number(kyivHour.format(noon))*3600000;
+    for(let j=0;j<count;j++){
+      const i=leads.length,person=i*137%300;
+      const name=firstNames[person%20]+' '+surnames[Math.floor(person/20)];
+      const start=midnight+(age?8:0)*3600000,end=age?midnight+22*3600000:now;
+      const date=new Date(end-Math.floor((end-start)*j/count));
+      const index=i%11===3?1:i%2?2:0;
+      const [landing,product,price]=products[index],quantity=index===2&&i%5===0?2:1,total=price*quantity;
+      const roll=(i*37+age*13)%100;
+      let status='completed',label='';
+      if(i<9)status='new';
+      else if(i<14||age===1&&j<3)status='processing';
+      else if(roll<16)status='cancelled';
+      else if(!age||age===1&&j<6)label='';
+      else if(age<=2)label='У дорозі';
+      else if(age<=5&&j%2===0)label='Прибуло у відділення';
+      else if(roll<25)label='Відмова від отримання';
+      else if(age>=8&&roll<31)label='Повернення відправнику. Закінчився термін зберігання';
+      else if(age>=8&&roll<33)label='Повернення відправнику';
+      else if(age>=8&&roll===33)label='Припинено зберігання';
+      else label='Відправлення отримано';
+      const code=label==='У дорозі'?'5':label.startsWith('Прибуло')?'7':label.startsWith('Відправлення отримано')?'9':label.startsWith('Відмова')?'103':label.includes('зберігання')?'105':'102';
+      const delivery=label?{ttn:String(20451618170000+i),delivery_status:label,delivery_code:code,checked_at:new Date(Math.min(now,date.getTime()+Math.min(age,8)*86400000)).toISOString()}:{};
+      leads.push({...delivery,id:'demo-'+i,source:'demo-'+index,landing,product,total,name,phone:'+380670000'+String(i).padStart(3,'0'),
+        product_id:catalog[index].id,unit_cost:catalog[index].cost_price,sale_total:total,quantity,status,notes:'',utm:{},version:1,created_at:date.toISOString(),created_day:dayOf(date)});
+    }
   });
   const response=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
   const sites=[
@@ -96,7 +123,7 @@
     if(url.pathname==='/api/leads'&&method==='GET'){
       const q=(p.get('q')||'').toLowerCase();
       const filtered=leads.filter(l=>l.created_day>=p.get('from')&&l.created_day<=p.get('to')&&(!p.get('source')||l.source===p.get('source'))&&
-        (!p.get('outcome')||outcomeFor(l)===p.get('outcome'))&&
+        (!p.get('outcome')||matchesOutcome(l,p.get('outcome')))&&
         (!p.get('status')||l.status===p.get('status'))&&[l.name,l.phone,l.product,l.landing].join(' ').toLowerCase().includes(q));
       const offset=(Number(p.get('page')||1)-1)*leadPageSize;
       return response({leads:filtered.slice(offset,offset+leadPageSize),total:filtered.length});
@@ -110,7 +137,7 @@
     if(url.pathname.startsWith('/api/leads/')&&method==='PATCH'){
       const l=leads.find(x=>x.id===url.pathname.split('/').at(-1));
       if(!l||l.version!==input.version)return response({message:'Оновіть заявку.'},409);
-      if('ttn' in input && input.ttn!==l.ttn)Object.assign(l,{delivery_status:null,checked_at:null,tracking_error:null});
+      if('ttn' in input && input.ttn!==l.ttn)Object.assign(l,{delivery_status:null,delivery_code:null,checked_at:null,tracking_error:null});
       Object.assign(l,input,{version:l.version+1});return response({lead:l});
     }
     return response({message:'Недоступно в демо.'},400);

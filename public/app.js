@@ -1,4 +1,4 @@
-import {leadPageSize,outcomeFor,refusalFee,summarize} from './analytics.js';
+import {leadPageSize,outcomeFor,deliveryDetail,deliveryGroups,refusalFee,summarize} from './analytics.js';
 import {initChecklist} from './checklist.js';
 (() => {
 'use strict';
@@ -14,13 +14,14 @@ const dateDialog=$('#date-dialog'),dateForm=$('#date-form');
 const presets=document.querySelectorAll('#date-form [data-period]');
 const stamp=s=>s.split('-').reverse().join('.');
 let period={key:'all'},fromReport=false,statsRows=[],orderOutcome='',draftOutcome='',draftPreset=null;
-const outcomeLabels={received:'Отримано',post_refused:'Відмова',transit:'В процесі'};
+let analyticsOutcome='';
+const outcomeLabels={received:'Успішні',declined:'Відмова на пошті',on_way:'У процесі',at_branch:'Чекають видачі',unclaimed:'Не забрали',other_return:'Інші повернення',review:'Потребують перевірки'};
 const canFilterOutcome=()=>state.view==='orders'&&state.queue==='completed'&&!fromReport;
-function selectedDates(){
-  if(period.key==='all')return null;
-  if(period.key==='custom')return {from:period.from,to:period.to};
+function selectedDates(selection=period){
+  if(selection.key==='all')return null;
+  if(selection.key==='custom')return {from:selection.from,to:selection.to};
   // Shift calendar dates, not local timestamps, across daylight saving changes.
-  const to=today(),days=period.key==='today'?1:Number(period.key);
+  const to=today(),days=selection.key==='today'?1:Number(selection.key);
   const from=new Date(Date.parse(to)-(days-1)*86400000).toISOString().slice(0,10);
   return {from,to};
 }
@@ -36,7 +37,7 @@ function showPeriod(){
   const dates=selectedDates(),filter=$('#pick-dates'),clear=$('#clear-period');
   $('.heading-tools').hidden=!orders&&!analytics&&state.view!=='settings';
   filter.hidden=!canFilter;
-  const outcome=canFilterOutcome()?orderOutcome:'';
+  const outcome=analytics?analyticsOutcome:canFilterOutcome()?orderOutcome:'';
   filter.classList.toggle('active',!!dates||!!outcome);
   clear.hidden=(!dates&&!outcome)||!canFilter;
   if(clear.hidden)return;
@@ -50,6 +51,7 @@ function showPeriod(){
 function applyFilters(key,from,to,outcome=''){
   if(dateDialog.open)dateDialog.close();
   period={key,from,to};
+  if(state.view==='analytics')analyticsOutcome=outcome;
   if(canFilterOutcome())orderOutcome=outcome;
   showPeriod();
   renderAnalytics(statsRows);
@@ -57,7 +59,20 @@ function applyFilters(key,from,to,outcome=''){
 }
 function markDraft(){
   for(const button of presets)button.setAttribute('aria-pressed',String(button.dataset.period===draftPreset));
-  for(const button of document.querySelectorAll('[data-outcome]'))button.setAttribute('aria-pressed',String(button.dataset.outcome===draftOutcome));
+  const start=$('#date-from').value,end=$('#date-to').value;
+  const range=draftPreset?selectedDates({key:draftPreset}):start||end?{from:start||end,to:end||start}:null;
+  const counts={'':0};
+  for(const row of statsRows){
+    if(range&&(row.day<range.from||row.day>range.to))continue;
+    if(state.view==='analytics'||row.status==='completed')counts['']+=row.total;
+    const key=row.detail||row.outcome;
+    counts[key]=(counts[key]||0)+row.total;
+  }
+  for(const button of document.querySelectorAll('[data-outcome]')){
+    const key=button.dataset.outcome;
+    button.setAttribute('aria-pressed',String(key===draftOutcome));
+    button.querySelector('b').textContent=counts[key]||0;
+  }
 }
 for(const button of presets)button.onclick=()=>{
   draftPreset=button.dataset.period;
@@ -69,11 +84,11 @@ for(const button of document.querySelectorAll('[data-outcome]'))button.onclick=(
 };
 $('#pick-dates').onclick=()=>{
   draftPreset=['today','7','30','90'].includes(period.key)?period.key:null;
-  draftOutcome=canFilterOutcome()?orderOutcome:'';
-  $('#outcome-filter').hidden=!canFilterOutcome();
-  markDraft();
+  draftOutcome=state.view==='analytics'?analyticsOutcome:canFilterOutcome()?orderOutcome:'';
+  $('#outcome-filter').hidden=state.view!=='analytics'&&!canFilterOutcome();
   $('#date-from').value=period.from||'';
   $('#date-to').value=period.from===period.to?'':period.to;
+  markDraft();
   $('#date-error').textContent='';
   dateDialog.showModal();
 };
@@ -149,7 +164,7 @@ function drawSites(){
       '<div class="site-actions">'+action('check','Перевірити')+
       (site.enabled?action('pause','Призупинити'):action('resume','Відновити'))+
       '<button type="button" class="secondary" data-site="'+i+'" data-action="delete" title="Видалити підключення" aria-label="Видалити підключення '+escape(site.origin)+'">'+
-      '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/></svg></button>'+
+      trashIcon+'</button>'+
       (siteRetry===site.origin?action('reconnect','Підключити повторно'):'')+'</div></div>';
   }).join('')||'<p>Підключених лендінгів ще немає.</p>';
   if(html!==siteMarkup){siteList.innerHTML=html;siteMarkup=html;}
@@ -228,7 +243,7 @@ function showLogin(){
   if(deleteDialog.open)deleteDialog.close();
   if(dateDialog.open)dateDialog.close();
   if(quickTtn.open)quickTtn.close();
-  period={key:'all'};fromReport=false;statsRows=[];orderOutcome='';
+  period={key:'all'};fromReport=false;statsRows=[];orderOutcome='';analyticsOutcome='';
   $('#catalog-message').textContent='';
   ++importSequence;productLinks=[];importButton.disabled=false;importStatus.textContent='';
   form.reset();productForm.reset();$('#search').value='';$('#find-product').value='';state.queue='new';state.page=1;
@@ -247,7 +262,7 @@ function showWorkspace(s){
   $('#loading').hidden=true;$('#login').hidden=true;$('#workspace').hidden=false;$('#account').hidden=false;
   $('#username-label').textContent=s.username||'Адміністратор';$('#demo').hidden=!s.demo;$('#logout').hidden=s.demo;state.loaded=true;selectView("orders");startSync();load();
 }
-const listTitles = { new:'Нові заявки', completed:'Замовлення', processing:'Заявки в роботі', cancelled:'Не замовили', post_refused:'Відмови на пошті',
+const listTitles = { new:'Нові заявки', completed:'Замовлення', processing:'Заявки в роботі', cancelled:'Не замовили', post_refused:'Відмови й повернення',
   received:'Завершені замовлення',transit:'Замовлення в процесі',pending:'Без підтвердження відправлення','':'Усі заявки' };
 const moving = new Set();
 let messageTimer, lastQuery;
@@ -277,7 +292,7 @@ const editIcon='<svg aria-hidden="true" focusable="false" width="19" height="19"
   '<path d="M14.8 5.2 18.6 9M3 21l4.8-1 12.6-12.6a2.7 2.7 0 0 0-3.8-3.8L4 16.2 3 21Z"/></svg>';
 function renderRows(leads){
   state.leads=leads;
-  const completed=['completed','received','transit','pending','post_refused'].includes(state.queue);
+  const completed=['completed','received','transit','pending','post_refused'].includes(state.queue)||Object.hasOwn(outcomeLabels,state.queue);
   const showLanding=!completed&&state.queue!=='new';
   $('#product-column').textContent=showLanding?'Товар / лендінг':'Товар';
   $('#delivery-column').hidden=!completed;
@@ -317,11 +332,12 @@ function renderOutcomes(totals){
     offset+=width;
   });
   const refused=totals.cancelled+totals.post_refused;
-  $('#refusal-total').textContent=answered?'Відмов разом — '+numbers.format(refused)+' із '+numbers.format(answered)+' ('+rateLabel(refused)+')':'Ще немає опрацьованих заявок';
+  $('#refusal-total').textContent=answered?'Відмов і повернень — '+numbers.format(refused)+' із '+numbers.format(answered)+' ('+rateLabel(refused)+')':'Ще немає опрацьованих заявок';
 }
 function renderStats(all){
   // Menu badges and catalog show lifetime totals. Reuse the daily aggregates for the selected dates.
   statsRows=all;
+  if(dateDialog.open)markDraft();
   if(state.view==='settings')refreshSites();
   const counts={new:0,completed:0};
   for(const row of all)if(Object.hasOwn(counts,row.status))counts[row.status]+=Number(row.total);
@@ -334,9 +350,9 @@ function renderStats(all){
 }
 function renderAnalytics(all,fullReport){
   const range=selectedDates();
-  const rows=range?all.filter(r=>r.day>=range.from&&r.day<=range.to):all;
-  const {totals,money,products}=range||!fullReport?summarize(rows):fullReport;
-  financialStats(money,products);
+  const rows=all.filter(r=>(!range||r.day>=range.from&&r.day<=range.to)&&(!analyticsOutcome||(r.detail||r.outcome)===analyticsOutcome));
+  const {totals,money,products}=range||analyticsOutcome||!fullReport?summarize(rows):fullReport;
+  financialStats(money,products,rows.reduce((n,row)=>n+(row.detail==='review'?row.total:0),0));
   $('#m-total').textContent=Object.values(totals).reduce((a,b)=>a+b,0);
   $('#m-processing').textContent=totals.processing;
   renderOutcomes(totals);
@@ -456,7 +472,7 @@ function selectView(view){
   showPeriod();
   $('.catalog-tools').hidden=view!=='catalog';
   const titles={catalog:'Товари',analytics:'Аналітика',checklist:'Чеклист лендінгу',settings:'Налаштування'};
-  $('#heading').textContent=orders?listTitles[state.queue]:titles[view];
+  $('#heading').textContent=orders?(listTitles[state.queue]||outcomeLabels[state.queue]):titles[view];
   for(const button of document.querySelectorAll('[data-view]')){
     const active=button.dataset.view===(orders?(fromReport?'analytics':state.queue):view);
     button.setAttribute('aria-pressed',String(active));
@@ -466,7 +482,9 @@ function selectView(view){
 for(const link of document.querySelectorAll('[data-report]'))link.onclick=()=>{
   $('#search').value='';$('#move-message').textContent='';
   fromReport=true;
-  selectView('orders');selectQueue(link.dataset.report);window.scrollTo(0,0);
+  const report=link.dataset.report;
+  const detail=deliveryGroups[analyticsOutcome]===report?analyticsOutcome:report;
+  selectView('orders');selectQueue(detail);window.scrollTo(0,0);
 };
 for(const button of document.querySelectorAll('[data-view]'))button.onclick=()=>{
   menu(false);
@@ -620,13 +638,14 @@ function syncDialogs(latest,catalogChanged){
   }
   // Delivery changes have their own timeline. Keep edits and the original version for optimistic locking.
   if(latest.ttn===current.ttn&&!$('#refresh-ttn').disabled){
-    for(const key of ['delivery_status','tracking_error','checked_at'])current[key]=latest[key];
+    for(const key of ['delivery_status','delivery_code','tracking_error','checked_at'])current[key]=latest[key];
     shipping();
   }
 }
 const amountCell=l=>{
   const outcome=outcomeFor(l);
-  if(outcome==='post_refused')return '<td class="amount">'+cash(l.sale_total)+'<small class="negative">Відмова · −'+cash(refusalFee)+'</small></td>';
+  if(outcome==='post_refused')return '<td class="amount">'+cash(l.sale_total)+'<small class="negative">'+outcomeLabels[deliveryDetail(l)]+' · −'+cash(refusalFee)+'</small></td>';
+  if(deliveryDetail(l)==='review')return '<td class="amount">'+cash(l.sale_total)+'<small>Потрібна перевірка</small></td>';
   if(outcome==='transit'||outcome==='pending')return '<td class="amount">'+cash(l.sale_total)+'<small>'+(outcome==='transit'?'У процесі':'Без підтвердження')+'</small></td>';
   if(l.status==='cancelled')return '<td class="amount">'+cash(l.sale_total)+'<small class="negative">Без продажу</small></td>';
   const gap=diff(l.sale_total,l.unit_cost,l.quantity);
@@ -669,7 +688,8 @@ function deliveryCell(l){
     const outcome=outcomeFor(l);
     if(outcome==='post_refused'||/скасован|видален/iu.test(status))style='refused';
     else if(outcome==='received')style='delivered';
-    else if(/прибул|у відділенні|очікує на отримання/iu.test(status))style='arrival';
+    else if(deliveryDetail(l)==='review')style='warning';
+    else if(deliveryDetail(l)==='at_branch')style='arrival';
     else if(outcome==='transit')style='transit';
   }
   const note=status&&error?'<small class="stale">Не вдалося оновити</small>':'';
@@ -704,7 +724,7 @@ async function syncProducts(automatic){
     const issues=results.filter(r=>r.error).map(r=>r.origin+' — '+r.error);
     const messages=[];
     if(!active)messages.push('Підключіть лендінг у «Налаштуваннях», щоб товари додавалися автоматично.');
-    if(added)messages.push('Нових товарів — '+added+'. Щоб вказати ціну закупівлі, натисніть «Змінити».');
+    if(added)messages.push('Додано товарів — '+added+'.');
     if(updated)messages.push('Заповнено відсутні ціни продажу ('+updated+').');
     if(active&&!automatic&&!added&&!updated&&!issues.length)messages.push('Усі товари з активних сайтів уже є в каталозі.');
     if(issues.length)importStatus.className='warning';
@@ -719,23 +739,29 @@ async function syncProducts(automatic){
     if(seq===importSequence)importButton.disabled=false;
   }
 }
+const packageIcon='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.7"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/></svg>';
+const trashIcon='<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/></svg>';
 function renderCatalog(){
   const q=$('#find-product').value.toLocaleLowerCase('uk').trim();
   $('#product-count').textContent=state.products.length;
   const products=state.products.filter(p=>p.name.toLocaleLowerCase('uk').includes(q));
   $('#no-products').hidden=products.length>0;
+  $('.catalog-table').hidden=!products.length;
   $('#no-products').textContent=state.products.length?'Товарів за запитом немає.':'Додайте свій перший товар.';
   $('#products').innerHTML=products.map(p=>{
     const g=state.grouped.get(p.id);
     const delta=diff(p.sale_price,p.cost_price,1);
     const sites=productLinks.filter(link=>link.product_id===p.id)
       .map(link=>'<small class="product-site">'+escape(link.origin.replace('https://',''))+'</small>').join('');
-    return '<article class="product-line"><strong>'+escape(p.name)+sites+'</strong>'+
-      stat('Продаж',cash(p.sale_price))+stat('У дропера',p.cost_price==null?'Не вказано':cash(p.cost_price),p.cost_price==null?'price-needed':'')+
-      stat('Різниця',cash(delta),tone(delta))+stat('Продано',(g?.units||0)+' шт.')+
-      stat('Прибуток',cash(profitAmount(g)),tone(profitAmount(g)))+
-      '<div class="item-actions"><button class="secondary" type="button" data-edit="'+escape(p.id)+'">Змінити</button>'+
-      '<button class="secondary remove-item" type="button" data-delete="'+escape(p.id)+'" aria-label="Видалити '+escape(p.name)+'">Видалити</button></div></article>';
+    const profit=profitAmount(g),id=escape(p.id),name=escape(p.name);
+    const cost=p.cost_price==null?'<button type="button" class="price-needed" data-edit="'+id+'" aria-label="Вказати закупівлю — '+name+'">Вказати</button>':cash(p.cost_price);
+    return '<tr><td><div class="catalog-name">'+packageIcon+'<div><strong>'+name+'</strong>'+sites+'</div></div></td>'+
+      '<td data-label="Продаж">'+cash(p.sale_price)+'</td><td data-label="Закупівля">'+cost+'</td>'+
+      '<td data-label="Різниця" class="'+tone(delta)+'">'+cash(delta)+'</td>'+
+      '<td data-label="Продано">'+(g?.units||0)+' шт.</td>'+
+      '<td data-label="Прибуток"><span class="catalog-profit '+(profit?tone(profit):'')+'">'+cash(profit)+'</span></td>'+
+      '<td><div class="item-actions"><button class="secondary" type="button" data-edit="'+id+'" title="Змінити" aria-label="Змінити '+name+'">'+editIcon+'</button>'+
+      '<button class="secondary remove-item" type="button" data-delete="'+id+'" title="Видалити" aria-label="Видалити '+name+'">'+trashIcon+'</button></div></td></tr>';
   }).join('');
 }
 function profitAmount(a){
@@ -745,7 +771,7 @@ function profitAmount(a){
 const receivedSales=a=>a.received&&!a.hasSales?null:a.sales;
 const receivedCosts=a=>a.received&&!a.hasCosts?null:a.costs;
 const inTransit=a=>a.transit&&!a.hasTransitAmount?null:a.inTransit;
-function financialStats(money,groups){
+function financialStats(money,groups,reviewCount){
   $('#revenue').textContent=cash(receivedSales(money));
   $('#expenses').textContent=cash(receivedCosts(money));
   $('#in-transit').textContent=cash(inTransit(money));
@@ -756,6 +782,7 @@ function financialStats(money,groups){
   $('#profit').textContent=cash(profit);
   $('#profit').className=tone(profit);
   const warnings=[];
+  if(reviewCount)warnings.push('Потребують перевірки — '+reviewCount+' ТТН. Продажі й втрати за ними не зараховано.');
   if(money.incomplete)warnings.push('Отримано без повних цін — '+money.incomplete+'. Прибуток враховує лише відомі різниці та всі відмови на пошті.');
   if(money.missingTransit)warnings.push('У процесі без суми продажу — '+money.missingTransit+'.');
   $('#missing-cost').hidden=!warnings.length;
@@ -763,7 +790,7 @@ function financialStats(money,groups){
   $('#sales-report').innerHTML=[...groups.values()].sort((a,b)=>b.units-a.units||b.inTransit-a.inTransit).map(g=>
     '<div class="product-line"><strong>'+escape(productById(g.id)?.name||g.name)+'</strong>'+stat('Продано',g.units+' шт.')+
     stat('Продажі',cash(receivedSales(g)))+stat('У процесі',cash(inTransit(g)))+
-    stat('Закупівля',cash(receivedCosts(g)))+stat('Відмови',g.loss?'−'+cash(g.loss):cash(0),g.loss?'negative':'')+
+    stat('Закупівля',cash(receivedCosts(g)))+stat('Втрати на пошті',g.loss?'−'+cash(g.loss):cash(0),g.loss?'negative':'')+
     stat('Прибуток',cash(profitAmount(g)),tone(profitAmount(g)))+'</div>').join('')||'<p>Ще немає відправлень або відмов на пошті.</p>';
 }
 $('#find-product').oninput=renderCatalog;
@@ -887,7 +914,8 @@ function shipping(){
   const out=$('#shipping-status');
   const parts=[];
   out.classList.toggle('warn',!!(saved&&l.tracking_error));
-  if(saved&&l.delivery_status)parts.push('Доставка · '+l.delivery_status);
+  if(saved&&l.delivery_status)parts.push('Доставка · '+l.delivery_status+(l.delivery_code?' (код НП '+l.delivery_code+')':''));
+  if(saved&&deliveryDetail(l)==='review')parts.push('Уточніть статус ТТН. Продаж і втрати не зараховано.');
   if(saved&&l.checked_at)parts.push('Перевірено '+new Date(l.checked_at).toLocaleString('uk-UA',{timeZone:'Europe/Kyiv'}));
   if(saved&&l.tracking_error)parts.push(l.tracking_error);
   if(ttn&&!valid)parts.push('Потрібно 14 цифр.');
@@ -916,7 +944,7 @@ $('#refresh-ttn').onclick=async e=>{
   try{
     const {lead}=await post('/api/leads/'+current.id+'/track',{});
     if(current===state.editing){
-      for(const key of ['delivery_status','tracking_error','checked_at'])current[key]=lead[key];
+      for(const key of ['delivery_status','delivery_code','tracking_error','checked_at'])current[key]=lead[key];
       shipping();requestSync();
     }
   }catch(err){if(current===state.editing)$('#shipping-status').textContent=err.message;}

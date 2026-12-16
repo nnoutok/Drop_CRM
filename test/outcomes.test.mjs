@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {createCrmServer} from '../server.mjs';
-import {addStats,outcomeFor,summarize} from '../public/analytics.js';
+import {addStats,deliveryDetail,outcomeFor,summarize} from '../public/analytics.js';
 import {supabaseStore} from '../lib/store.mjs';
 
 test('Відмова на пошті, виправлення, доставка та повторні перевірки однієї ТТН',async t=>{
@@ -65,8 +65,40 @@ test('Відмова на пошті, виправлення, доставка �
   assert.equal(returned.money.sales,0);
   assert.equal(returned.money.costs,0);
   assert.equal((await api('leads?scope=all&outcome=post_refused')).leads[0].id,lead.id);
+  assert.equal((await api('leads?scope=all&outcome=other_return')).total,1);
+  Object.assign(shipment,{StatusCode:105,Status:'Припинено зберігання'});
+  await api(path+'/track','POST',{});
+  assert.equal((await api('leads?scope=all&outcome=review')).leads[0].delivery_code,'105');
+  assert.equal((await api('stats?scope=all')).money.loss,0);
+  Object.assign(shipment,{StatusCode:'103',Status:'Відмова одержувача'});
+  await api(path+'/track','POST',{});
+  assert.equal((await api('leads?scope=all&outcome=declined')).total,1);
+  assert.equal((await api('stats?scope=all')).money.loss,250);
   assert.equal((await api('leads?scope=all&outcome=received')).total,0);
   assert.equal((await api('leads?scope=all')).total,5);
+});
+
+test('Коди НП, уточнення причин та суперечливі відповіді',()=>{
+  const sample={status:'completed',ttn:'20400000000000',quantity:1,sale_total:1000,unit_cost:600};
+  for(const [delivery_code,delivery_status,expected] of [
+    [1,'Створено накладну','pending'],[2,'Видалено','pending'],[3,'Не знайдено','pending'],
+    [4,'У місті','on_way'],[6,'Очікуйте повідомлення про прибуття','on_way'],
+    [7,'Прибув на відділення','at_branch'],[8,'У поштоматі','at_branch'],
+    [9,'Вручено','received'],[10,'Відправлення отримано. Очікуйте переказ','received'],
+    [11,'Грошовий переказ видано','received'],[106,'Одержано і створено ЕН зворотної доставки','received'],
+    [102,'Відмова від отримання (Відправником створено замовлення на повернення)','other_return'],
+    [103,'Відмова одержувача','declined'],[108,'Повернення відправнику','other_return'],
+    [105,'Припинено зберігання','review'],[105,'Закінчився термін безкоштовного зберігання','review'],
+    [105,'Повернення відправнику. Закінчився термін зберігання','unclaimed'],
+    [9,'Відмова одержувача','review'],[5,'Відправлення отримано','review'],
+    [103,'Отримано','review'],[999,'Отримано','review'],[null,'Отримано','received']
+  ]){
+    const lead={...sample,delivery_code,delivery_status};
+    assert.equal(deliveryDetail(lead),expected,delivery_status);
+    const {money}=summarize([...addStats(new Map(),[lead]).values()]);
+    assert.equal(money.sales,expected==='received'?1000:0);
+    assert.equal(money.loss,['declined','other_return','unclaimed'].includes(expected)?250:0);
+  }
 });
 
 test('Отримання, очікування видачі, відмови та невідомі статуси не перетинаються',()=>{

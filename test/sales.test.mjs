@@ -127,6 +127,7 @@ test('ТТН перевіряється після запису та вручн�
   assert.ok(failed.tracking_error);assert.equal(failed.delivery_status,'Вручено');
   const removed=(await call(path,'PATCH',{status:'processing',notes:'',ttn:'',version:1})).lead;
   assert.equal(removed.delivery_status,null);assert.equal(removed.checked_at,null);assert.equal(removed.tracking_error,null);
+  assert.equal(removed.delivery_code,null);
   assert.equal(seen.length,3);
 });
 

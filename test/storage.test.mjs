@@ -31,6 +31,7 @@ test('Supabase зберігає статус для потрібної накл�
   await tracker.sweep();
   const saved=await supabaseStore(env,fakeRest).get(lead.id);
   assert.equal(saved.delivery_status,'Прямує до міста отримувача');
+  assert.equal(saved.delivery_code,'5');
   assert.equal(saved.status,'new');assert.equal(saved.version,2);
   assert.ok(Date.parse(saved.checked_at)<=Date.now());
   assert.ok(Date.parse(saved.next_check)>Date.now());
@@ -38,7 +39,7 @@ test('Supabase зберігає статус для потрібної накл�
   assert.equal(requests.length,3);
   assert.equal(requests[0].u.searchParams.get('ttn'),'not.is.null');
   assert.match(requests[0].u.searchParams.get('or'),/next_check\.is\.null,next_check\.lte\./);
-  assert.deepEqual(Object.keys(JSON.parse(requests[1].options.body)).sort(),['checked_at','delivery_status','next_check','tracking_error']);
+  assert.deepEqual(Object.keys(JSON.parse(requests[1].options.body)).sort(),['checked_at','delivery_code','delivery_status','next_check','tracking_error']);
   assert.equal(requests[2].u.searchParams.get('id'),'eq.'+lead.id);
   for(const {u,options} of requests){
     assert.equal(u.origin+u.pathname,'https://crm.example/rest/v1/landing_crm_leads');
