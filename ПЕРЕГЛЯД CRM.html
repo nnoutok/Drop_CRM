@@ -1092,6 +1092,12 @@ export function summarize(rows){
   return {totals,money,products};
 }
 
+function checklistTitle(value){
+  // Старі пункти можуть містити номер, введений вручну.
+  const title=value.trim().replace(/^\d+\.\s+/,'');
+  return title.charAt(0).toLocaleUpperCase('uk-UA')+title.slice(1);
+}
+
 export function initChecklist(root,{request=null}={}){
   const find=selector=>root.querySelector(selector);
   const list=find('ul'),meter=find('progress'),count=find('#check-count');
@@ -1190,7 +1196,7 @@ export function initChecklist(root,{request=null}={}){
     editing=null;render();focusEdit(index);
   }
   async function renameItem(index,input){
-    const text=input.value.trim();
+    const text=checklistTitle(input.value);
     if(!text){input.setCustomValidity('Введіть назву пункту.');input.reportValidity();return;}
     if(text===items[index].text){cancelEdit();return;}
     items[index].text=text;
@@ -1221,7 +1227,8 @@ export function initChecklist(root,{request=null}={}){
       const box=row.querySelector('input'),remove=row.querySelector('.check-delete');
       const up=row.querySelector('.check-up'),down=row.querySelector('.check-down');
       const edit=row.querySelector('.check-edit'),editor=row.querySelector('.check-editor'),name=row.querySelector('.check-name');
-      row.querySelector('span').textContent=item.text;
+      const title=checklistTitle(item.text);
+      row.querySelector('label span').textContent=(index+1)+'. '+title;
       box.checked=item.checked;
       box.onchange=()=>{item.checked=box.checked;save();};
       const isEditing=editing===index;
@@ -1233,7 +1240,7 @@ export function initChecklist(root,{request=null}={}){
         for(const button of row.querySelectorAll('.check-actions button'))button.disabled=true;
       }
       if(isEditing){
-        name.value=item.text;
+        name.value=title;
         name.oninput=()=>name.setCustomValidity('');
         name.onkeydown=event=>{
           if(event.key==='Enter'){event.preventDefault();renameItem(index,name);}
@@ -1283,7 +1290,7 @@ export function initChecklist(root,{request=null}={}){
   form.onsubmit=async event=>{
     event.preventDefault();
     if(!ready||busy||disposed||editing!==null)return;
-    const text=field.value.trim();
+    const text=checklistTitle(field.value);
     if(!text){
       field.setCustomValidity('Введіть назву пункту.');
       field.reportValidity();
