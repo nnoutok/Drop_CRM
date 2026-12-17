@@ -115,6 +115,17 @@
       return response({product});
     }
     if(typeof input.ttn==='string')input.ttn=input.ttn.replace(/[\s-]/g,'')||null;
+    if(url.pathname==='/api/ads/period'&&method==='PUT'){
+      const changed=splitAdSpend(input.from,input.to,input.total).map(({day,cents})=>{
+        const row=ads.find(r=>r.day===day);
+        return {day,items:{...row?.items,[input.id]:cents},version:(row?.version??0)+1};
+      });
+      for(const row of changed){
+        const index=ads.findIndex(r=>r.day===row.day);
+        if(index<0)ads.push(row);else ads[index]=row;
+      }
+      return response({ads:changed});
+    }
     if(url.pathname==='/api/ads'&&method==='PUT'){
       const saved={...input,version:input.version+1};
       const i=ads.findIndex(row=>row.day===input.day);

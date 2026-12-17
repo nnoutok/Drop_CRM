@@ -7,6 +7,7 @@ import { spawn } from 'node:child_process';
 import { AppError, statuses, uuid, text, intake, edit, range, day, csvCell } from './lib/domain.mjs';
 import { sqliteStore, supabaseStore } from './lib/store.mjs';
 import {checklistUpdate} from './lib/checklist.mjs';
+import {splitAdSpend} from './public/ads.js';
 
 import {itemInput,snapshot,changes,margin} from './lib/catalog.mjs';
 import {manageSite,publicSite,siteForKey,syncSiteProducts} from './lib/sites.mjs';
@@ -151,6 +152,26 @@ export async function createCrmServer({env=process.env,store:given, demo=false, 
         if(![5,10,15,30,60,120].includes(minutes))throw new AppError(400,'Оберіть інтервал перевірки ТТН.');
         await store.saveTrackingMinutes(minutes);
         return json(res,200,{minutes});
+      }
+      if(route==='/api/ads/period'&&method==='PUT'){
+        const {from,to,id,total,versions}=await body(req)??{};
+        if(typeof from!=='string'||typeof to!=='string'||!from||!to||from<'0001-01-01'||to>day()||
+          !uuid(id)||!Number.isSafeInteger(total)||total<1||total>99999999999||!Array.isArray(versions))
+          throw new AppError(400,'Перевірте період, товар і суму витрат.');
+        const dates=range(new URLSearchParams({from,to}));
+        const parts=splitAdSpend(from,to,total);
+        if(versions.length!==parts.length||versions.some(v=>!Number.isSafeInteger(v)||v<0))
+          throw new AppError(400,'Перевірте дані за вибрані дати.');
+        if(!await store.product({id}))throw new AppError(400,'Оновіть список товарів.');
+        const previous=new Map((await store.ads(dates)).map(row=>[row.day,row]));
+        const changes=parts.map(({day,cents},i)=>{
+          const old=previous.get(day);
+          if((old?.version??0)!==versions[i])throw new AppError(409,'Витрати змінилися. Перевірте розподіл ще раз.');
+          return {day,items:{...old?.items,[id]:cents},version:versions[i]};
+        });
+        const ads=await store.saveAdsPeriod(changes);
+        notify();
+        return json(res,200,{ads});
       }
       if(route==='/api/ads'&&method==='PUT'){
         const {day:date,items,version}=await body(req)??{};

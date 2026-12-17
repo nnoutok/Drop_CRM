@@ -6,7 +6,8 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {unlink} from 'node:fs/promises';
 import {createCrmServer} from '../server.mjs';
-import {supabaseStore} from '../lib/store.mjs';
+import {sqliteStore,supabaseStore} from '../lib/store.mjs';
+import {splitAdSpend} from '../public/ads.js';
 import {summarize,addStats} from '../public/analytics.js';
 
 test('Daily spend survives SQLite restart, respects dates, rejects stale and invalid edits',async t=>{
@@ -50,6 +51,32 @@ test('Daily spend survives SQLite restart, respects dates, rejects stale and inv
   assert.equal(one.money.ads,10.99);
   await call('ads','PUT',{...one.ads[0],items:{}});
   assert.equal((await call('stats?scope=all')).money.ads,123.45);
+  const second=(await call('products','POST',{name:'Other',sale_price:20,cost_price:5},201)).product;
+  const period={from:'2025-02-03',to:'2025-02-07',id,total:500000,versions:[0,0,0,0,0]};
+  await call('ads/period','PUT',{...period,total:-1},400);
+  await call('ads/period','PUT',{...period,to:'2025-02-01'},400);
+  const {ads}=await call('ads/period','PUT',period);
+  assert.deepEqual(ads.map(a=>a.items[id]),Array(5).fill(100000));
+  await call('ads/period','PUT',period,409);
+  const week=await call('stats?from=2025-02-03&to=2025-02-07');
+  assert.equal(week.money.profit,-5000);
+  const extra={...period,id:second.id,versions:Array(5).fill(1),total:10001};
+  const edited=await call('ads/period','PUT',extra);
+  assert.equal(edited.ads[0].items[id],100000);
+  assert.deepEqual(edited.ads.map(a=>a.items[second.id]),[2001,2000,2000,2000,2000]);
+  await call('ads/period','PUT',{...period,versions:Array(5).fill(2)});
+  assert.equal((await call('stats?from=2025-02-03&to=2025-02-07')).money.ads,5100.01);
+});
+
+test('Spending across month boundaries rolls back on a late conflict',async t=>{
+  const db=await sqliteStore(':memory:');
+  t.after(()=>db.close());
+  const parts=splitAdSpend('2025-03-30','2025-04-01',100);
+  assert.deepEqual(parts.map(p=>p.cents),[34,33,33]);
+  const changes=parts.map(p=>({day:p.day,items:{test:p.cents},version:0}));
+  await db.saveAds(changes[2]);
+  await assert.rejects(db.saveAdsPeriod(changes),{status:409});
+  assert.equal((await db.ads({from:'2025-03-30',to:'2025-04-01'})).length,1);
 });
 
 test('Only delivered margins count toward profit, expense is deducted once',()=>{

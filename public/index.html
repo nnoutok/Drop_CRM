@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
-<title>CRM Лендінгів</title>
+<title>Дім плюс⁺</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/app.css">
 <link id="checklist-styles" rel="stylesheet" href="/checklist.css">
@@ -13,14 +13,14 @@
 <main class="wrap">
 <div id="loading" class="card">Завантаження…</div>
 <section id="login" class="card login" hidden>
-  <h1>Вхід до CRM</h1><p>Увійдіть, щоб переглянути заявки.</p>
+  <h1>Вхід до «Дім плюс⁺»</h1><p>Увійдіть, щоб переглянути заявки.</p>
   <form id="login-form"><label>Логін<input name="username" autocomplete="username" required maxlength="80"></label>
   <label>Пароль<input name="password" type="password" autocomplete="current-password" required maxlength="256"></label>
   <button class="primary">Увійти</button><p class="error" id="login-error" role="alert"></p></form>
 </section>
 <div id="workspace" hidden>
   <aside class="sidebar card">
-    <div class="side-head"><span class="side-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>CRM Лендінгів</span>
+    <div class="side-head"><span class="side-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Дім плюс<sup>+</sup></span></span>
       <button id="menu-toggle" type="button" aria-expanded="false" aria-controls="side-nav">Меню <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
     </div>
     <nav id="side-nav" aria-label="Розділи CRM">
@@ -118,7 +118,12 @@
       <button id="ad-next" aria-label="Наступний день"></button>
     </div>
     <div class="ad-presets"><button id="ad-today">Сьогодні</button><button id="ad-yesterday">Вчора</button></div>
-    <span id="ad-note" role="status"></span>
+    <button id="ad-period" class="secondary" aria-haspopup="dialog">За період</button>
+    <div class="ad-actions">
+      <span id="ad-note" role="status"></span>
+      <button type="button" id="ad-reset" class="secondary" hidden>Завантажити збережені</button>
+      <button type="submit" form="ad-form" class="primary" id="ad-save" hidden disabled>Зберегти витрати</button>
+    </div>
   </div>
   <div class="ad-summary">
     <div class="card">
@@ -137,10 +142,6 @@
   <form id="ad-form" class="card">
     <div class="ad-row ad-head"><span>Товар</span><span>Витрати на рекламу</span><span>Заявок</span><span>Ціна заявки</span></div>
     <div id="ad-items"></div>
-    <div class="ad-footer"><span><kbd>Enter</kbd> Наступний товар</span>
-      <button type="button" id="ad-reset" class="secondary" hidden>Завантажити збережені</button>
-      <button class="primary" id="ad-save" disabled>Зберегти витрати</button>
-    </div>
   </form>
 </section>
 <section id="analytics" hidden aria-label="Аналітика">
@@ -258,6 +259,31 @@
 </div>
 </div>
 </main>
+<dialog id="ad-range" aria-labelledby="ad-range-title">
+  <form id="ad-range-form">
+    <h2 id="ad-range-title">Реклама за період</h2>
+    <label>Товар<select id="ad-product" required></select></label>
+    <div class="ad-shortcuts">
+      <button type="button" class="secondary" id="ad-weekdays">Останні Пн–Пт</button>
+      <button type="button" class="secondary" id="ad-week">Останні 7 днів</button>
+    </div>
+    <div class="two">
+      <label>Від<input type="date" id="ad-from" min="0001-01-01" required></label>
+      <label>До включно<input type="date" id="ad-to" min="0001-01-01" required></label>
+    </div>
+    <label>Загальна сума за період, грн
+      <input id="ad-amount" inputmode="decimal" pattern="[0-9]{1,9}([.,][0-9]{1,2})?" placeholder="5 000,00" required autocomplete="off">
+    </label>
+    <p>Сума ділиться порівну між усіма календарними днями періоду, навіть якщо заявок не було.</p>
+    <div id="ad-split" hidden></div>
+    <label id="ad-confirm" hidden><input id="ad-replace" type="checkbox"><span></span></label>
+    <p id="ad-range-error" role="alert" hidden></p>
+    <div class="actions">
+      <button type="button" class="secondary" id="ad-cancel">Скасувати</button>
+      <button class="primary" id="ad-apply" disabled>Розподілити</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="date-dialog" aria-labelledby="date-title" aria-describedby="date-hint">
   <form id="date-form">
     <div class="dialog-head">
