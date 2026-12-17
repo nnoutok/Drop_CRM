@@ -620,6 +620,7 @@ function syncDialogs(latest,catalogChanged){
       else{
         state.productEditing=fresh;
         pf.name.value=fresh.name;pf.sale_price.value=fresh.sale_price??'';pf.cost_price.value=fresh.cost_price??'';
+        pf.return_fee.value=fresh.return_fee??'';
         calculateProduct();
       }
     }
@@ -650,7 +651,10 @@ function syncDialogs(latest,catalogChanged){
 }
 const amountCell=l=>{
   const outcome=outcomeFor(l);
-  if(outcome==='post_refused')return '<td class="amount">'+cash(l.sale_total)+'<small class="negative">'+outcomeLabels[deliveryDetail(l)]+' · −'+cash(refusalFee)+'</small></td>';
+  if(outcome==='post_refused'){
+    const fee=l.return_fee??refusalFee;
+    return '<td class="amount">'+cash(l.sale_total)+'<small class="negative">'+outcomeLabels[deliveryDetail(l)]+' · '+(fee?'−':'')+cash(fee)+'</small></td>';
+  }
   if(deliveryDetail(l)==='review')return '<td class="amount">'+cash(l.sale_total)+'<small>Потрібна перевірка</small></td>';
   if(outcome==='transit'||outcome==='pending')return '<td class="amount">'+cash(l.sale_total)+'<small>'+(outcome==='transit'?'У процесі':'Без підтвердження')+'</small></td>';
   if(l.status==='cancelled')return '<td class="amount">'+cash(l.sale_total)+'<small class="negative">Без продажу</small></td>';
@@ -763,6 +767,7 @@ function renderCatalog(){
     const cost=p.cost_price==null?'<button type="button" class="price-needed" data-edit="'+id+'" aria-label="Вказати закупівлю — '+name+'">Вказати</button>':cash(p.cost_price);
     return '<tr><td><div class="catalog-name">'+packageIcon+'<div><strong>'+name+'</strong>'+sites+'</div></div></td>'+
       '<td data-label="Продаж">'+cash(p.sale_price)+'</td><td data-label="Закупівля">'+cost+'</td>'+
+      '<td data-label="Повернення"><button type="button" class="return-fee" data-edit="'+id+'" aria-label="Змінити вартість повернення — '+name+'">'+cash(p.return_fee??refusalFee)+'</button></td>'+
       '<td data-label="Різниця" class="'+tone(delta)+'">'+cash(delta)+'</td>'+
       '<td data-label="Продано">'+(g?.units||0)+' шт.</td>'+
       '<td data-label="Прибуток"><span class="catalog-profit '+(profit?tone(profit):'')+'">'+cash(profit)+'</span></td>'+
@@ -816,6 +821,7 @@ function editProduct(p=null){
   $('#product-error').textContent='';
   if(p){
     pf.name.value=p.name;pf.sale_price.value=p.sale_price??'';pf.cost_price.value=p.cost_price??'';
+    pf.return_fee.value=p.return_fee??'';
   }else if(dialog.open){
     pf.name.value=state.editing?.product||f.product.value;
     if(f.total.value!==''&&Number(f.quantity.value)>0)pf.sale_price.value=Math.round(Number(f.total.value)/Number(f.quantity.value));
@@ -830,7 +836,11 @@ $('#products').onclick=e=>{
   if(!button)return;
   const item=productById(button.dataset.edit||button.dataset.delete);
   if(!item)return;
-  if(button.dataset.edit){editProduct(item);return;}
+  if(button.dataset.edit){
+    editProduct(item);
+    if(button.classList.contains('return-fee')){pf.return_fee.focus();pf.return_fee.select();}
+    return;
+  }
   deleting=item;
   $('#delete-name').textContent=item.name;
   $('#delete-error').textContent='';
@@ -869,7 +879,7 @@ productForm.oninput=calculateProduct;
 productForm.onsubmit=async e=>{
   e.preventDefault();
   const old=state.productEditing,save=productForm.querySelector('.primary');
-  const v={name:pf.name.value.trim(),sale_price:decimal(pf.sale_price),cost_price:decimal(pf.cost_price),version:old?.version};
+  const v={name:pf.name.value.trim(),sale_price:decimal(pf.sale_price),cost_price:decimal(pf.cost_price),return_fee:decimal(pf.return_fee)??refusalFee,version:old?.version};
   save.disabled=true;$('#product-error').textContent='';
   try{
     const {product}=await api('/api/products'+(old?'/'+old.id:''),{method:old?'PATCH':'POST',body:JSON.stringify(v)});
@@ -1089,7 +1099,8 @@ form.addEventListener('submit',async e=>{
   e.preventDefault();const button=form.querySelector('button.primary');button.disabled=true;$('#form-error').textContent='';
   try{
     const common={status:f.status.value,notes:f.notes.value,product_id:f.product_id.value||null,unit_cost:decimal(f.unit_cost),ttn:ttnDigits(f.ttn.value)};
-    if(state.editing)await api('/api/leads/'+state.editing.id,{method:'PATCH',body:JSON.stringify({...common,version:state.editing.version,sale_total:decimal(f.total)})});
+    let savedLead;
+    if(state.editing)({lead:savedLead}=await api('/api/leads/'+state.editing.id,{method:'PATCH',body:JSON.stringify({...common,version:state.editing.version,sale_total:decimal(f.total)})}));
     else await post('/api/leads',{...common,name:f.name.value,phone:f.phone.value,product:f.product.value,quantity:Number(f.quantity.value),total:decimal(f.total)});
     const created=!state.editing;
     const changed=!created && state.editing.status!==common.status;
@@ -1101,7 +1112,7 @@ form.addEventListener('submit',async e=>{
       selectQueue(common.status);
     }else{
       if(changed) showMoveMessage(common.status==='post_refused'
-        ?'Відмову на пошті враховано. Із прибутку віднято '+cash(refusalFee)+'.'
+        ?'Відмову на пошті враховано. Вартість повернення — '+cash(savedLead.return_fee??refusalFee)+'.'
         :'Збережено статус «'+labels[common.status]+'».',common.status);
       lastQuery=null;load();
     }

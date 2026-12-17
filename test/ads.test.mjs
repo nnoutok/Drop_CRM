@@ -36,6 +36,7 @@ test('Daily spend survives SQLite restart, respects dates, rejects stale and inv
   const {product}=await call('products','POST',{name:'Product',sale_price:100,cost_price:10},201);
   const id=product.id;
   const entry={day:'2025-02-01',version:0,items:{[id]:12345}};
+  await call('ads/history','GET',undefined,400);
   for(const bad of [{day:'2025-02-30'},{day:'9999-01-01'},{items:{[id]:-10}},{items:{[id]:1.5}},{items:{[randomUUID()]:100}}])
     await call('ads','PUT',{...entry,...bad},400);
   const first=await call('ads','PUT',entry);
@@ -44,6 +45,10 @@ test('Daily spend survives SQLite restart, respects dates, rejects stale and inv
   await call('ads','PUT',first,409);
   await call('ads','PUT',{...entry,day:'2025-02-02'});
   await close();await start();await login();
+  const history=(await call('ads/history?product='+id)).entries;
+  assert.deepEqual(history.map(e=>[e.day,e.before_cents,e.after_cents]),[
+    ['2025-02-02',0,12345],['2025-02-01',0,12345],['2025-02-01',12345,1099]
+  ]);
   const report=await call('stats?scope=all');
   assert.equal(report.money.profit,-134.44);
   assert.equal(report.ads.length,2);
@@ -66,6 +71,8 @@ test('Daily spend survives SQLite restart, respects dates, rejects stale and inv
   assert.deepEqual(edited.ads.map(a=>a.items[second.id]),[2001,2000,2000,2000,2000]);
   await call('ads/period','PUT',{...period,versions:Array(5).fill(2)});
   assert.equal((await call('stats?from=2025-02-03&to=2025-02-07')).money.ads,5100.01);
+  assert.equal((await call('ads/history?product='+second.id)).entries.length,5);
+  assert.equal((await call('ads/history?product='+id)).entries.length,9);
 });
 
 test('Spending across month boundaries rolls back on a late conflict',async t=>{
@@ -77,6 +84,7 @@ test('Spending across month boundaries rolls back on a late conflict',async t=>{
   await db.saveAds(changes[2]);
   await assert.rejects(db.saveAdsPeriod(changes),{status:409});
   assert.equal((await db.ads({from:'2025-03-30',to:'2025-04-01'})).length,1);
+  assert.equal((await db.adHistory('test')).length,1);
 });
 
 test('Only delivered margins count toward profit, expense is deducted once',()=>{

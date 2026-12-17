@@ -139,6 +139,35 @@ create table if not exists public.landing_crm_ads (
 alter table public.landing_crm_ads enable row level security;
 revoke all on public.landing_crm_ads from public,anon,authenticated,service_role;
 grant select,insert,update on public.landing_crm_ads to service_role;
+create table if not exists public.landing_crm_ad_history (
+  product_id text not null, day date not null, version integer not null,
+  before_cents bigint not null, after_cents bigint not null,
+  recorded_at timestamptz not null default now(),
+  primary key(product_id,day,version)
+);
+alter table public.landing_crm_ad_history enable row level security;
+revoke all on public.landing_crm_ad_history from public,anon,authenticated,service_role;
+grant select,insert on public.landing_crm_ad_history to service_role;
+
+create or replace function public.landing_crm_record_ads()
+returns trigger language plpgsql security invoker set search_path = pg_catalog as $$
+declare
+  previous jsonb := '{}'::jsonb;
+begin
+  if tg_op='UPDATE' then previous:=old.items; end if;
+  insert into public.landing_crm_ad_history(product_id,day,version,before_cents,after_cents)
+    select coalesce(a.key,b.key),new.day,new.version,coalesce(a.value::bigint,0),coalesce(b.value::bigint,0)
+    from jsonb_each_text(previous) a full join jsonb_each_text(new.items) b using(key)
+    where coalesce(a.value::bigint,0)<>coalesce(b.value::bigint,0);
+  return new;
+end;
+$$;
+revoke all on function public.landing_crm_record_ads() from public,anon,authenticated;
+grant execute on function public.landing_crm_record_ads() to service_role;
+drop trigger if exists landing_crm_ad_changes on public.landing_crm_ads;
+create trigger landing_crm_ad_changes after insert or update of items on public.landing_crm_ads
+  for each row execute function public.landing_crm_record_ads();
+
 create or replace function public.landing_crm_save_ads_period(p_rows jsonb)
 returns integer language plpgsql security invoker set search_path = pg_catalog as $$
 declare
@@ -162,4 +191,9 @@ revoke all on function public.landing_crm_save_ads_period(jsonb) from public,ano
 grant execute on function public.landing_crm_save_ads_period(jsonb) to service_role;
 notify pgrst, 'reload schema';
 
+alter table public.landing_crm_products
+  add column if not exists return_fee integer not null default 250 check (return_fee between 0 and 100000000);
+alter table public.landing_crm_leads
+  add column if not exists return_fee integer not null default 250 check (return_fee between 0 and 100000000);
+notify pgrst, 'reload schema';
 commit;

@@ -64,10 +64,11 @@ export function addStats(groups,leads){
     const {created_day:day,source,landing,status,product_id,product,quantity,sale_total,unit_cost}=lead;
     const detail=deliveryDetail(lead);
     const outcome=deliveryGroups[detail]||detail;
-    const key=JSON.stringify([day,source,landing,status,outcome,detail,product_id,product]);
+    const return_fee=lead.return_fee??refusalFee;
+    const key=JSON.stringify([day,source,landing,status,outcome,detail,product_id,product,return_fee]);
     let row=groups.get(key);
     if(!row){
-      row={day,source,landing,status,outcome,detail,product_id,product,total:0,units:0,sales:null,costs:null,profit:null,incomplete:0,missingSale:0};
+      row={day,source,landing,status,outcome,detail,product_id,product,return_fee,total:0,units:0,sales:null,costs:null,profit:null,incomplete:0,missingSale:0};
       groups.set(key,row);
     }
     row.total++;
@@ -89,8 +90,9 @@ function amounts(){
 function addAmounts(a,row){
   if(row.outcome==='post_refused'){
     a.refusals+=row.total;
-    a.loss+=row.total*refusalFee;
-    a.profit-=row.total*refusalFee;
+    const loss=row.total*(row.return_fee??refusalFee);
+    a.loss+=loss;
+    a.profit-=loss;
   }else if(row.outcome==='transit'){
     a.transit+=row.total;
     a.inTransit+=row.sales??0;

@@ -153,6 +153,11 @@ export async function createCrmServer({env=process.env,store:given, demo=false, 
         await store.saveTrackingMinutes(minutes);
         return json(res,200,{minutes});
       }
+      if(route==='/api/ads/history'&&method==='GET'){
+        const id=url.searchParams.get('product');
+        if(!uuid(id))throw new AppError(400,'Оберіть товар.');
+        return json(res,200,{entries:await store.adHistory(id)});
+      }
       if(route==='/api/ads/period'&&method==='PUT'){
         const {from,to,id,total,versions}=await body(req)??{};
         if(typeof from!=='string'||typeof to!=='string'||!from||!to||from<'0001-01-01'||to>day()||

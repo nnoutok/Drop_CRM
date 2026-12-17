@@ -58,6 +58,15 @@
     return {created,name:product.name,product_id:product.id,missingCost:product.cost_price==null};
   }
   let trackingMinutes=30;
+  const adLog=[];
+  function recordAd(row){
+    const i=ads.findIndex(r=>r.day===row.day),old=ads[i]?.items||{};
+    for(const id of new Set([...Object.keys(old),...Object.keys(row.items)])){
+      const before_cents=old[id]??0,after_cents=row.items[id]??0;
+      if(before_cents!==after_cents)adLog.push({id,day:row.day,before_cents,after_cents,recorded_at:new Date().toISOString()});
+    }
+    if(i<0)ads.push(row);else ads[i]=row;
+  }
   const ads=[{day:dayOf(new Date(now-86400000)),version:1,items:{'p-0':45000,'p-1':22000,'p-2':31000}}];
   window.fetch=async(path,options={})=>{
     const url=new URL(String(path),'https://preview.invalid'),p=url.searchParams,method=options.method||'GET';
@@ -115,21 +124,18 @@
       return response({product});
     }
     if(typeof input.ttn==='string')input.ttn=input.ttn.replace(/[\s-]/g,'')||null;
+    if(url.pathname==='/api/ads/history')return response({entries:adLog.filter(r=>r.id===p.get('product'))});
     if(url.pathname==='/api/ads/period'&&method==='PUT'){
       const changed=splitAdSpend(input.from,input.to,input.total).map(({day,cents})=>{
         const row=ads.find(r=>r.day===day);
         return {day,items:{...row?.items,[input.id]:cents},version:(row?.version??0)+1};
       });
-      for(const row of changed){
-        const index=ads.findIndex(r=>r.day===row.day);
-        if(index<0)ads.push(row);else ads[index]=row;
-      }
+      changed.forEach(recordAd);
       return response({ads:changed});
     }
     if(url.pathname==='/api/ads'&&method==='PUT'){
       const saved={...input,version:input.version+1};
-      const i=ads.findIndex(row=>row.day===input.day);
-      if(i<0)ads.push(saved);else ads[i]=saved;
+      recordAd(saved);
       return response(saved);
     }
     if(url.pathname==='/api/stats'){
@@ -148,7 +154,7 @@
     }
     if(url.pathname==='/api/leads'&&method==='POST'){
       const product=catalog.find(c=>input.product_id?c.id===input.product_id:normalize(c.name)===normalize(input.product));
-      const date=new Date().toISOString(),l={...input,product:product?.name||input.product,product_id:product?.id||null,
+      const date=new Date().toISOString(),l={...input,product:product?.name||input.product,product_id:product?.id||null,return_fee:product?.return_fee??refusalFee,
         sale_total:input.total??(product?product.sale_price*input.quantity:null),unit_cost:input.unit_cost??product?.cost_price??null,id:'demo-'+Date.now(),source:'manual',landing:'Вручну',created_at:date,created_day:dayOf(new Date(date)),version:1,utm:{}};
       leads.unshift(l);return response({lead:l},201);
     }
@@ -156,6 +162,7 @@
       const l=leads.find(x=>x.id===url.pathname.split('/').at(-1));
       if(!l||l.version!==input.version)return response({message:'Оновіть заявку.'},409);
       if('ttn' in input && input.ttn!==l.ttn)Object.assign(l,{delivery_status:null,delivery_code:null,checked_at:null,tracking_error:null});
+      if('product_id' in input&&input.product_id!==l.product_id)l.return_fee=catalog.find(p=>p.id===input.product_id)?.return_fee??refusalFee;
       Object.assign(l,input,{version:l.version+1});return response({lead:l});
     }
     return response({message:'Недоступно в демо.'},400);

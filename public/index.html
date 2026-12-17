@@ -104,7 +104,7 @@
       <p id="import-message" role="status" aria-live="polite"></p>
       <p id="catalog-message" role="status"></p>
       <table class="catalog-table" aria-label="Ціни та продажі товарів">
-        <thead><tr><th>Товар</th><th>Продаж</th><th>Закупівля</th><th>Різниця</th><th>Продано</th><th>Прибуток</th><th>Дії</th></tr></thead>
+        <thead><tr><th>Товар</th><th>Продаж</th><th>Закупівля</th><th>Повернення</th><th>Різниця</th><th>Продано</th><th>Прибуток</th><th>Дії</th></tr></thead>
         <tbody id="products"></tbody>
       </table>
       <p class="empty" id="no-products">Додайте свій перший товар.</p>
@@ -136,11 +136,11 @@
     </div>
     <div class="card">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>
-      <span>Ціна заявки</span><strong id="ad-average">—</strong>
+      <span title="Усі витрати за день поділено на загальну кількість заявок">Середня ціна заявки</span><strong id="ad-average">—</strong>
     </div>
   </div>
   <form id="ad-form" class="card">
-    <div class="ad-row ad-head"><span>Товар</span><span>Витрати на рекламу</span><span>Заявок</span><span>Ціна заявки</span></div>
+    <div class="ad-row ad-head"><span>Товар</span><span id="ad-input-title">Додати витрати</span><span>Заявок</span><span>Ціна заявки</span></div>
     <div id="ad-items"></div>
   </form>
 </section>
@@ -154,7 +154,7 @@
       <button type="button" class="card" id="summary-ads"><span>Реклама</span><strong id="ads-cost">—</strong><small id="summary-cpl"></small></button>
       <button type="button" class="card" data-report="received"><span>Чистий прибуток</span><strong id="profit">—</strong><small id="summary-received"></small></button>
     </div>
-    <p class="scope">Чистий прибуток — маржа отриманих замовлень за вирахуванням реклами та втрат на пошті. За кожну відмову або повернення віднімаємо 250 грн.</p>
+    <p class="scope">Чистий прибуток — маржа отриманих замовлень за вирахуванням реклами та втрат на пошті. Вартість повернення враховуємо один раз за посилку за тарифом у заявці.</p>
     <p id="missing-cost" hidden></p>
     <article id="summary-details" hidden class="card outcomes" aria-labelledby="outcome-title">
       <div class="outcome-head">
@@ -259,6 +259,16 @@
 </div>
 </div>
 </main>
+<dialog id="ad-history" aria-labelledby="ad-history-title">
+  <div class="dialog-head">
+    <h2 id="ad-history-title">Історія витрат</h2>
+    <form method="dialog"><button class="secondary" aria-label="Закрити історію">×</button></form>
+  </div>
+  <p id="ad-history-name"></p>
+  <div id="ad-history-total"></div>
+  <p id="ad-history-status" role="status"></p>
+  <div id="ad-history-days"></div>
+</dialog>
 <dialog id="ad-range" aria-labelledby="ad-range-title">
   <form id="ad-range-form">
     <h2 id="ad-range-title">Реклама за період</h2>
@@ -391,8 +401,10 @@
       <label>Продаж, грн за шт.<input name="sale_price" type="number" min="0" max="100000000" step="1" required placeholder="1 000"></label>
       <label>У дропера, грн за шт.<input name="cost_price" type="number" min="0" max="100000000" step="1" required placeholder="600"></label>
     </div>
+    <label>Вартість повернення, грн за посилку<input name="return_fee" type="number" min="0" max="100000000" step="1" placeholder="250" aria-describedby="fee-help"></label>
+    <p class="scope" id="fee-help">Порожнє поле — 250 грн. Для безкоштовного повернення введіть 0.</p>
     <output class="calc" id="unit-profit" aria-live="polite"></output>
-    <p class="scope" id="historical" hidden>Зміни цін діятимуть тільки для нових заявок.</p>
+    <p class="scope" id="historical" hidden>Нові ціни й тариф повернення діятимуть для нових заявок. Старі суми збережуться.</p>
     <p id="product-changed" class="change-warning" role="status" hidden>Товар уже змінили. Ваші правки залишилися у формі. Скопіюйте їх і відкрийте товар знову.</p>
     <p id="product-error" class="error" role="alert"></p>
     <div class="actions"><button type="button" class="secondary" id="cancel-product">Скасувати</button><button class="primary">Зберегти товар</button></div>
