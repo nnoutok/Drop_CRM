@@ -153,7 +153,7 @@
           <button type="button" class="report-link" data-report="pending">Без підтвердження <strong id="qty-pending">—</strong></button>
         </div>
       </div>
-      <p class="scope" id="outcome-info">«У процесі» охоплює посилки в дорозі та у відділенні до видачі. Нові заявки, заявки в роботі та замовлення без підтвердженого відправлення до відсотків не входять.</p>
+      <p class="scope" id="outcome-info">«У процесі» враховує замовлення від створення накладної до видачі посилки. Нові заявки, заявки в роботі та замовлення з групи «Без підтвердження» до відсотків не входять.</p>
     </article>
   <section class="insights">
     <article class="card insight"><h2>Динаміка заявок</h2><p>За датою надходження</p><div id="chart" class="chart"></div></article>
@@ -271,9 +271,13 @@
       <button type="button" class="ghost" id="quick-ttn-close" aria-label="Закрити">✕</button>
     </div>
     <p id="quick-ttn-order"></p>
-    <label>ТТН Нової пошти
-      <input name="ttn" inputmode="numeric" autocomplete="off" maxlength="30" placeholder="20 4516 1817 8349" required autofocus aria-describedby="quick-ttn-error">
-    </label>
+    <div>
+      <div class="ttn-heading">
+        <label for="quick-ttn-number">ТТН Нової пошти</label>
+        <button type="button" id="paste-ttn" class="secondary">Вставити</button>
+      </div>
+      <input id="quick-ttn-number" name="ttn" inputmode="numeric" autocomplete="off" maxlength="30" placeholder="20 4516 1817 8349" required autofocus aria-describedby="quick-ttn-error">
+    </div>
     <p id="quick-ttn-error" class="error" role="alert"></p>
     <div class="actions">
       <button type="button" class="secondary" id="quick-ttn-cancel">Скасувати</button>

@@ -29,7 +29,9 @@ function query(){
   if(state.view!=='orders')return new URLSearchParams({scope:'all',status:'new',page:'1'});
   const dates=state.queue==='completed'||fromReport?selectedDates():null;
   const selection=canFilterOutcome()&&orderOutcome?{outcome:orderOutcome}:{[fromReport?'outcome':'status']:state.queue};
-  return new URLSearchParams({...(dates||{scope:'all'}),...selection,q:$('#search').value.trim(),page:String(state.page)});
+  const query=$('#search').value.trim();
+  const q=/^\+380[\d\s]+$/.test(query)?query.replace(/\s/g,''):query;
+  return new URLSearchParams({...(dates||{scope:'all'}),...selection,q,page:String(state.page)});
 }
 function showPeriod(){
   const orders=state.view==='orders',analytics=state.view==='analytics';
@@ -290,6 +292,9 @@ function quickAction(lead){
 }
 const editIcon='<svg aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'+
   '<path d="M14.8 5.2 18.6 9M3 21l4.8-1 12.6-12.6a2.7 2.7 0 0 0-3.8-3.8L4 16.2 3 21Z"/></svg>';
+function formatPhone(phone){
+  return String(phone??'').replace(/^(\+380)(\d{2})(\d{3})(\d{2})(\d{2})$/,'$1 $2 $3 $4 $5');
+}
 function renderRows(leads){
   state.leads=leads;
   const completed=['completed','received','transit','pending','post_refused'].includes(state.queue)||Object.hasOwn(outcomeLabels,state.queue);
@@ -300,7 +305,7 @@ function renderRows(leads){
   $('#rows').innerHTML=leads.map(l=>{
     const date=new Date(l.created_at).toLocaleString('uk-UA',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
     const details=showLanding?'<small>'+escape(l.landing)+' · '+l.quantity+' шт.</small>':'';
-    return '<tr><td><strong>'+escape(l.name)+'</strong><small><a href="tel:'+escape(l.phone)+'">'+escape(l.phone)+'</a></small></td>'+
+    return '<tr><td><strong>'+escape(l.name)+'</strong><small><a href="tel:'+escape(l.phone)+'">'+escape(formatPhone(l.phone))+'</a></small></td>'+
       '<td><strong>'+escape(productById(l.product_id)?.name||l.product)+'</strong>'+details+(completed?'':deliveryLine(l))+'</td>'+
       amountCell(l)+'<td>'+escape(date)+'</td>'+
       '<td><div class="row-actions"><button type="button" class="secondary edit-lead" data-id="'+escape(l.id)+'" title="Редагувати" '+
@@ -956,7 +961,7 @@ function fillLead(lead){
   state.editing=lead;form.reset();$('#form-error').textContent='';$('#new-fields').disabled=Boolean(lead);
   $('#new-fields').hidden=Boolean(lead);$('#lead-info').hidden=!lead;$('#dialog-title').textContent=lead?'Картка заявки':'Нова заявка';
   if(lead){
-    $('#lead-info').textContent=lead.name+' · '+lead.phone+'\n'+lead.product+'\n'+lead.landing+' · '+lead.quantity+' шт.'+(lead.sale_total==null?'':' · '+Number(lead.sale_total).toLocaleString('uk-UA')+' грн')+
+    $('#lead-info').textContent=lead.name+' · '+formatPhone(lead.phone)+'\n'+lead.product+'\n'+lead.landing+' · '+lead.quantity+' шт.'+(lead.sale_total==null?'':' · '+Number(lead.sale_total).toLocaleString('uk-UA')+' грн')+
       (Object.keys(lead.utm||{}).length?'\nUTM: '+Object.entries(lead.utm).map(([k,v])=>k+'='+v).join(' · '):'')+(lead.details?'\n'+lead.details:'');
     f.status.value=lead.status;f.notes.value=lead.notes;
   }
@@ -990,6 +995,26 @@ quickTtn.onclose=()=>{
   ttnError.textContent='';
 };
 ttnInput.oninput=()=>{ttnError.textContent='';};
+$('#paste-ttn').onclick=async()=>{
+  const lead=ttnLead,previous=ttnInput.value;
+  let number;
+  try{
+    number=(await navigator.clipboard.readText()).replace(/[\s-]/g,'');
+  }catch{
+    number=null;
+  }
+  if(!quickTtn.open||lead!==ttnLead||ttnInput.readOnly||previous!==ttnInput.value)return;
+  ttnInput.focus();
+  if(number===null){
+    ttnInput.select();
+    ttnError.textContent='Немає доступу до буфера обміну. Натисніть Ctrl+V або виберіть «Вставити» в меню поля.';
+  }else if(!validTTN(number)){
+    ttnError.textContent='Скопіюйте номер ТТН із 14 цифр і спробуйте ще раз.';
+  }else{
+    ttnInput.value=formatTTN(number);
+    ttnError.textContent='';
+  }
+};
 ttnForm.onsubmit=async e=>{
   e.preventDefault();
   const lead=ttnLead,ttn=ttnInput.value.replace(/[\s-]/g,'');

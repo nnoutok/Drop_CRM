@@ -213,7 +213,13 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:14px}.two{display:grid;gri
 #settings p{font-size:15px;margin:10px 0}
 #lead-list .table-wrap table{min-width:0}
 #lead-list .table-wrap td{font-size:14px}
-#rows a[href^="tel:"]{display:inline-block;white-space:nowrap}
+#rows a[href^="tel:"]{display:inline-block;white-space:nowrap;transform-origin:left center}
+@media (hover:hover){
+  #rows a[href^="tel:"]:hover{
+    position:relative;z-index:2;transform:scale(1.65);
+    background:white;border-radius:3px;box-shadow:0 0 0 2px white,0 2px 7px #172b4d30;
+  }
+}
 #sales-report .product-line{grid-template-columns:minmax(0,1.8fr) repeat(6,minmax(0,1fr))}
 @media(max-width:1250px){
   #sales-report .product-line{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -373,6 +379,9 @@ dialog label{grid-template-columns:minmax(0,1fr)}
 #quick-ttn{width:min(400px,calc(100% - 24px));padding-bottom:0}
 #quick-ttn-form{display:grid;gap:14px}
 #quick-ttn-order{font-size:14px;overflow-wrap:anywhere}
+.ttn-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}
+#paste-ttn{color:var(--blue);background:var(--soft);border-color:#cfddff;font-size:14px;min-height:36px;padding:6px 12px}
+#paste-ttn:hover{background:#e0ebff}
 #quick-ttn input{font-size:18px;font-variant-numeric:tabular-nums}
 @media(max-width:600px){
   #quick-ttn{padding:16px 14px 0}

@@ -7,7 +7,7 @@ import {supabaseStore} from '../lib/store.mjs';
 
 test('Відмова на пошті, виправлення, доставка та повторні перевірки однієї ТТН',async t=>{
   const env={CRM_USERNAME:'test',CRM_PASSWORD:'local-example-only',CRM_DB_PATH:':memory:',CRM_INGEST_TOKEN:'x'.repeat(40)};
-  const shipment={Number:'20400000000000',StatusCode:'5',Status:'У дорозі'};
+  const shipment={Number:'20400000000000',StatusCode:'1',Status:'Відправник самостійно створив цю накладну, але ще не надав до відправки'};
   const server=await createCrmServer({env,trackingFetch:async()=>Response.json({success:true,data:[shipment]})});
   server.listen(0,'127.0.0.1');await once(server,'listening');
   t.after(()=>new Promise(done=>server.close(done)));
@@ -81,7 +81,7 @@ test('Відмова на пошті, виправлення, доставка �
 test('Коди НП, уточнення причин та суперечливі відповіді',()=>{
   const sample={status:'completed',ttn:'20400000000000',quantity:1,sale_total:1000,unit_cost:600};
   for(const [delivery_code,delivery_status,expected] of [
-    [1,'Створено накладну','pending'],[2,'Видалено','pending'],[3,'Не знайдено','pending'],
+    [1,'Створено накладну','on_way'],[2,'Видалено','pending'],[3,'Не знайдено','pending'],
     [4,'У місті','on_way'],[6,'Очікуйте повідомлення про прибуття','on_way'],
     [7,'Прибув на відділення','at_branch'],[8,'У поштоматі','at_branch'],
     [9,'Вручено','received'],[10,'Відправлення отримано. Очікуйте переказ','received'],
@@ -112,7 +112,9 @@ test('Отримання, очікування видачі, відмови та
   for(const label of ['Відмова одержувача','Одержувач відмовився','Повернення відправнику','Відправлення отримано (повернення)','Відміна на пошті','Скасовано у відділенні']){
     assert.equal(check(label),'post_refused',label);
   }
-  for(const label of ['Не отримано','ТТН видалено','ТТН скасовано','Номер не знайдено','Створено накладну','Отримано кошти',null]){
+  assert.equal(check('Відправник самостійно створив цю накладну, але ще не надав до відправки'),'transit');
+  assert.equal(check('Створено накладну'),'transit');
+  for(const label of ['Не отримано','ТТН видалено','ТТН скасовано','Номер не знайдено','Отримано кошти',null]){
     assert.equal(check(label),'pending',label);
   }
   assert.equal(check('Отримано',{ttn:null}),'pending');

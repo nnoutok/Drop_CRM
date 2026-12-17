@@ -220,7 +220,13 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:14px}.two{display:grid;gri
 #settings p{font-size:15px;margin:10px 0}
 #lead-list .table-wrap table{min-width:0}
 #lead-list .table-wrap td{font-size:14px}
-#rows a[href^="tel:"]{display:inline-block;white-space:nowrap}
+#rows a[href^="tel:"]{display:inline-block;white-space:nowrap;transform-origin:left center}
+@media (hover:hover){
+  #rows a[href^="tel:"]:hover{
+    position:relative;z-index:2;transform:scale(1.65);
+    background:white;border-radius:3px;box-shadow:0 0 0 2px white,0 2px 7px #172b4d30;
+  }
+}
 #sales-report .product-line{grid-template-columns:minmax(0,1.8fr) repeat(6,minmax(0,1fr))}
 @media(max-width:1250px){
   #sales-report .product-line{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -380,6 +386,9 @@ dialog label{grid-template-columns:minmax(0,1fr)}
 #quick-ttn{width:min(400px,calc(100% - 24px));padding-bottom:0}
 #quick-ttn-form{display:grid;gap:14px}
 #quick-ttn-order{font-size:14px;overflow-wrap:anywhere}
+.ttn-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}
+#paste-ttn{color:var(--blue);background:var(--soft);border-color:#cfddff;font-size:14px;min-height:36px;padding:6px 12px}
+#paste-ttn:hover{background:#e0ebff}
 #quick-ttn input{font-size:18px;font-variant-numeric:tabular-nums}
 @media(max-width:600px){
   #quick-ttn{padding:16px 14px 0}
@@ -766,7 +775,7 @@ dialog label{grid-template-columns:minmax(0,1fr)}
           <button type="button" class="report-link" data-report="pending">Без підтвердження <strong id="qty-pending">—</strong></button>
         </div>
       </div>
-      <p class="scope" id="outcome-info">«У процесі» охоплює посилки в дорозі та у відділенні до видачі. Нові заявки, заявки в роботі та замовлення без підтвердженого відправлення до відсотків не входять.</p>
+      <p class="scope" id="outcome-info">«У процесі» враховує замовлення від створення накладної до видачі посилки. Нові заявки, заявки в роботі та замовлення з групи «Без підтвердження» до відсотків не входять.</p>
     </article>
   <section class="insights">
     <article class="card insight"><h2>Динаміка заявок</h2><p>За датою надходження</p><div id="chart" class="chart"></div></article>
@@ -884,9 +893,13 @@ dialog label{grid-template-columns:minmax(0,1fr)}
       <button type="button" class="ghost" id="quick-ttn-close" aria-label="Закрити">✕</button>
     </div>
     <p id="quick-ttn-order"></p>
-    <label>ТТН Нової пошти
-      <input name="ttn" inputmode="numeric" autocomplete="off" maxlength="30" placeholder="20 4516 1817 8349" required autofocus aria-describedby="quick-ttn-error">
-    </label>
+    <div>
+      <div class="ttn-heading">
+        <label for="quick-ttn-number">ТТН Нової пошти</label>
+        <button type="button" id="paste-ttn" class="secondary">Вставити</button>
+      </div>
+      <input id="quick-ttn-number" name="ttn" inputmode="numeric" autocomplete="off" maxlength="30" placeholder="20 4516 1817 8349" required autofocus aria-describedby="quick-ttn-error">
+    </div>
     <p id="quick-ttn-error" class="error" role="alert"></p>
     <div class="actions">
       <button type="button" class="secondary" id="quick-ttn-cancel">Скасувати</button>
@@ -988,7 +1001,8 @@ export function deliveryDetail({status,ttn,delivery_status,delivery_code}){
   const travelling=branch||moving.test(label);
   const reason=expired?'unclaimed':code==='102'||/відправником створено замовлення на повернення/.test(label)?'other_return':
     refusal||code==='103'?'declined':'other_return';
-  if(['1','2','3'].includes(code))return delivered||back?'review':fallback;
+  if(code==='1')return delivered||back||/видален|скасован|не знайден/.test(label)?'review':'on_way';
+  if(['2','3'].includes(code))return delivered||back?'review':fallback;
   if(['9','10','11','106'].includes(code)){
     if(back||(!delivered&&(travelling||unconfirmed.test(label)||/отримано відправником|припинено зберігання/.test(label))))return 'review';
     return code==='106'&&!delivered?'review':'received';
@@ -1003,6 +1017,7 @@ export function deliveryDetail({status,ttn,delivery_status,delivery_code}){
   if(code)return 'review';
   if(back)return reason;
   if(delivered)return 'received';
+  if(/^(?:відправник (?:самостійно )?створив (?:цю )?накладну|створено накладну|накладну створено)(?:[.!]?|, але ще не надав до відправки[.!]?)$/.test(label))return 'on_way';
   if(!unconfirmed.test(label)&&travelling)return branch?'at_branch':'on_way';
   return fallback;
 }
@@ -1465,7 +1480,9 @@ function query(){
   if(state.view!=='orders')return new URLSearchParams({scope:'all',status:'new',page:'1'});
   const dates=state.queue==='completed'||fromReport?selectedDates():null;
   const selection=canFilterOutcome()&&orderOutcome?{outcome:orderOutcome}:{[fromReport?'outcome':'status']:state.queue};
-  return new URLSearchParams({...(dates||{scope:'all'}),...selection,q:$('#search').value.trim(),page:String(state.page)});
+  const query=$('#search').value.trim();
+  const q=/^\+380[\d\s]+$/.test(query)?query.replace(/\s/g,''):query;
+  return new URLSearchParams({...(dates||{scope:'all'}),...selection,q,page:String(state.page)});
 }
 function showPeriod(){
   const orders=state.view==='orders',analytics=state.view==='analytics';
@@ -1726,6 +1743,9 @@ function quickAction(lead){
 }
 const editIcon='<svg aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'+
   '<path d="M14.8 5.2 18.6 9M3 21l4.8-1 12.6-12.6a2.7 2.7 0 0 0-3.8-3.8L4 16.2 3 21Z"/></svg>';
+function formatPhone(phone){
+  return String(phone??'').replace(/^(\+380)(\d{2})(\d{3})(\d{2})(\d{2})$/,'$1 $2 $3 $4 $5');
+}
 function renderRows(leads){
   state.leads=leads;
   const completed=['completed','received','transit','pending','post_refused'].includes(state.queue)||Object.hasOwn(outcomeLabels,state.queue);
@@ -1736,7 +1756,7 @@ function renderRows(leads){
   $('#rows').innerHTML=leads.map(l=>{
     const date=new Date(l.created_at).toLocaleString('uk-UA',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
     const details=showLanding?'<small>'+escape(l.landing)+' · '+l.quantity+' шт.</small>':'';
-    return '<tr><td><strong>'+escape(l.name)+'</strong><small><a href="tel:'+escape(l.phone)+'">'+escape(l.phone)+'</a></small></td>'+
+    return '<tr><td><strong>'+escape(l.name)+'</strong><small><a href="tel:'+escape(l.phone)+'">'+escape(formatPhone(l.phone))+'</a></small></td>'+
       '<td><strong>'+escape(productById(l.product_id)?.name||l.product)+'</strong>'+details+(completed?'':deliveryLine(l))+'</td>'+
       amountCell(l)+'<td>'+escape(date)+'</td>'+
       '<td><div class="row-actions"><button type="button" class="secondary edit-lead" data-id="'+escape(l.id)+'" title="Редагувати" '+
@@ -2392,7 +2412,7 @@ function fillLead(lead){
   state.editing=lead;form.reset();$('#form-error').textContent='';$('#new-fields').disabled=Boolean(lead);
   $('#new-fields').hidden=Boolean(lead);$('#lead-info').hidden=!lead;$('#dialog-title').textContent=lead?'Картка заявки':'Нова заявка';
   if(lead){
-    $('#lead-info').textContent=lead.name+' · '+lead.phone+'\n'+lead.product+'\n'+lead.landing+' · '+lead.quantity+' шт.'+(lead.sale_total==null?'':' · '+Number(lead.sale_total).toLocaleString('uk-UA')+' грн')+
+    $('#lead-info').textContent=lead.name+' · '+formatPhone(lead.phone)+'\n'+lead.product+'\n'+lead.landing+' · '+lead.quantity+' шт.'+(lead.sale_total==null?'':' · '+Number(lead.sale_total).toLocaleString('uk-UA')+' грн')+
       (Object.keys(lead.utm||{}).length?'\nUTM: '+Object.entries(lead.utm).map(([k,v])=>k+'='+v).join(' · '):'')+(lead.details?'\n'+lead.details:'');
     f.status.value=lead.status;f.notes.value=lead.notes;
   }
@@ -2426,6 +2446,26 @@ quickTtn.onclose=()=>{
   ttnError.textContent='';
 };
 ttnInput.oninput=()=>{ttnError.textContent='';};
+$('#paste-ttn').onclick=async()=>{
+  const lead=ttnLead,previous=ttnInput.value;
+  let number;
+  try{
+    number=(await navigator.clipboard.readText()).replace(/[\s-]/g,'');
+  }catch{
+    number=null;
+  }
+  if(!quickTtn.open||lead!==ttnLead||ttnInput.readOnly||previous!==ttnInput.value)return;
+  ttnInput.focus();
+  if(number===null){
+    ttnInput.select();
+    ttnError.textContent='Немає доступу до буфера обміну. Натисніть Ctrl+V або виберіть «Вставити» в меню поля.';
+  }else if(!validTTN(number)){
+    ttnError.textContent='Скопіюйте номер ТТН із 14 цифр і спробуйте ще раз.';
+  }else{
+    ttnInput.value=formatTTN(number);
+    ttnError.textContent='';
+  }
+};
 ttnForm.onsubmit=async e=>{
   e.preventDefault();
   const lead=ttnLead,ttn=ttnInput.value.replace(/[\s-]/g,'');

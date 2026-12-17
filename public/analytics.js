@@ -29,7 +29,8 @@ export function deliveryDetail({status,ttn,delivery_status,delivery_code}){
   const travelling=branch||moving.test(label);
   const reason=expired?'unclaimed':code==='102'||/відправником створено замовлення на повернення/.test(label)?'other_return':
     refusal||code==='103'?'declined':'other_return';
-  if(['1','2','3'].includes(code))return delivered||back?'review':fallback;
+  if(code==='1')return delivered||back||/видален|скасован|не знайден/.test(label)?'review':'on_way';
+  if(['2','3'].includes(code))return delivered||back?'review':fallback;
   if(['9','10','11','106'].includes(code)){
     if(back||(!delivered&&(travelling||unconfirmed.test(label)||/отримано відправником|припинено зберігання/.test(label))))return 'review';
     return code==='106'&&!delivered?'review':'received';
@@ -44,6 +45,7 @@ export function deliveryDetail({status,ttn,delivery_status,delivery_code}){
   if(code)return 'review';
   if(back)return reason;
   if(delivered)return 'received';
+  if(/^(?:відправник (?:самостійно )?створив (?:цю )?накладну|створено накладну|накладну створено)(?:[.!]?|, але ще не надав до відправки[.!]?)$/.test(label))return 'on_way';
   if(!unconfirmed.test(label)&&travelling)return branch?'at_branch':'on_way';
   return fallback;
 }
