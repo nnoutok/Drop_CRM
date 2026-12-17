@@ -110,7 +110,7 @@
       <p class="empty" id="no-products">Додайте свій перший товар.</p>
     </section>
   </section>
-<section id="ads" class="card" hidden>
+<section id="ads" hidden>
   <div class="ad-tools">
     <div class="ad-nav">
       <button id="ad-prev" aria-label="Попередній день"></button>
@@ -118,13 +118,26 @@
       <button id="ad-next" aria-label="Наступний день"></button>
     </div>
     <div class="ad-presets"><button id="ad-today">Сьогодні</button><button id="ad-yesterday">Вчора</button></div>
-    <div class="ad-sum">Витрати за день <strong id="ad-spent">—</strong></div>
+    <span id="ad-note" role="status"></span>
   </div>
-  <form id="ad-form">
+  <div class="ad-summary">
+    <div class="card">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 8V6a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V6M21 12h-5a2 2 0 0 0 0 4h5"/></svg>
+      <span>Витрати за день</span><strong id="ad-spent">—</strong>
+    </div>
+    <div class="card">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1" fill="white"/><path d="M9 11h6m-6 5h4"/></svg>
+      <span>Заявки</span><strong id="ad-leads">—</strong>
+    </div>
+    <div class="card">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>
+      <span>Ціна заявки</span><strong id="ad-average">—</strong>
+    </div>
+  </div>
+  <form id="ad-form" class="card">
     <div class="ad-row ad-head"><span>Товар</span><span>Витрати на рекламу</span><span>Заявок</span><span>Ціна заявки</span></div>
     <div id="ad-items"></div>
-    <div class="ad-row ad-total"><span>Разом за день</span><span></span><span></span><span></span></div>
-    <div class="ad-footer"><span id="ad-note" role="status"></span>
+    <div class="ad-footer"><span><kbd>Enter</kbd> Наступний товар</span>
       <button type="button" id="ad-reset" class="secondary" hidden>Завантажити збережені</button>
       <button class="primary" id="ad-save" disabled>Зберегти витрати</button>
     </div>

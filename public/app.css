@@ -596,10 +596,11 @@ dialog label{grid-template-columns:minmax(0,1fr)}
 
 .financials button.card{text-align:left;min-width:0;transition:box-shadow .15s}
 .financials button.card:hover{box-shadow:0 0 0 2px #8caff2}
-#ads{overflow:hidden;font-variant-numeric:tabular-nums;container-type:inline-size}
-.ad-tools,.ad-nav,.ad-presets,.ad-footer,.ad-sum{display:flex;align-items:center}
-.ad-tools,.ad-footer{gap:14px;flex-wrap:wrap;padding:20px 24px}
-.ad-tools{border-bottom:1px solid var(--line)}
+#ads{font-variant-numeric:tabular-nums;container-type:inline-size}
+#ad-form{overflow:hidden}
+.ad-tools,.ad-nav,.ad-presets,.ad-footer{display:flex;align-items:center}
+.ad-tools,.ad-footer{gap:12px;flex-wrap:wrap}
+.ad-tools{margin-bottom:18px}
 .ad-nav,.ad-presets{border-radius:12px;border:1px solid #d6deec;overflow:hidden}
 .ad-tools button,.ad-nav input{background:white;border:0;border-radius:0;height:42px;width:auto;padding:0 14px;color:var(--ink);font-size:14px;font-weight:600}
 .ad-nav input{border-inline:1px solid var(--line);min-width:0;color-scheme:light}
@@ -607,35 +608,55 @@ dialog label{grid-template-columns:minmax(0,1fr)}
 .ad-nav button{width:40px;display:grid;place-items:center}
 .ad-nav button::before{content:"";width:7px;height:7px;border:solid #344e7e;border-width:0 2px 2px 0;transform:rotate(135deg)}
 #ad-next::before{transform:rotate(-45deg)}
-.ad-presets{background:#f1f4f9;padding:3px;gap:2px;border-color:transparent}
+.ad-presets{background:white;padding:3px;gap:2px}
 .ad-presets button{height:36px;border-radius:9px;color:var(--muted);background:transparent}
-.ad-presets button[aria-pressed=true]{color:var(--blue);background:white;box-shadow:0 1px 4px #284f8f22}
 .ad-tools button:enabled:hover{background:var(--soft);color:var(--blue)}
-.ad-sum{margin-left:auto;gap:12px;font-size:14px;color:var(--muted)}
-.ad-sum strong{font-size:22px;color:var(--blue)}
+.ad-tools .ad-presets button[aria-pressed=true]{color:white;background:var(--blue)}
+.ad-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:18px}
+.ad-summary .card{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:2px 16px;padding:20px 22px;color:var(--muted);font-size:14px;font-weight:550}
+.ad-summary svg{grid-row:span 2;box-sizing:border-box;width:48px;height:48px;padding:11px;border-radius:15px;background:#eaf1ff;stroke:#2459ce;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ad-summary .card:nth-child(2) svg{background:#e1f7ef;stroke:#11805b}
+.ad-summary .card:last-child svg{background:#f1ecff;stroke:#7754c9}
+.ad-summary strong{font-size:clamp(22px,2.5cqw,30px);line-height:1.22;letter-spacing:-.025em;color:var(--ink);overflow-wrap:anywhere}
+#ad-spent{color:var(--blue)}
 .ad-row{display:grid;grid-template-columns:minmax(0,1fr) 180px 15% 19%;gap:16px;align-items:center;text-align:right;padding:15px 24px;border-bottom:1px solid var(--line)}
 .ad-row>:first-child{text-align:left;overflow-wrap:anywhere}
 .ad-row>:nth-child(2),.ad-row>:nth-child(3){text-align:center}
 .ad-head{background:#f8fafd;font-size:13px;font-weight:600;color:var(--muted);padding-block:13px}
 #ad-items .ad-row:focus-within{background:#f8fbff}
 .ad-row strong{font-weight:600}
-.ad-money{display:flex;align-items:stretch;border:1px solid #cbd6e7;border-radius:11px;overflow:hidden;background:white}
-.ad-money input{border:none;outline:none;box-shadow:none;min-width:0;width:100%;text-align:right;font-size:16px;font-weight:650;padding:9px 13px;color:var(--ink)}
+.ad-money{display:flex;align-items:center;gap:0;border:1px solid #cbd6e7;border-radius:11px;overflow:hidden;background:#f8fafd}
+.ad-money input{border:none;outline:none;box-shadow:none;min-width:0;width:100%;text-align:left;font-size:16px;font-weight:650;padding:9px 13px;color:var(--ink);background:transparent}
 .ad-money input::placeholder{color:#8594ac;font-weight:450}
-.ad-money span{display:grid;place-items:center;min-width:40px;border-left:1px solid #dfe6f1;background:#f5f8fc;color:#4a6083;font-weight:650}
+.ad-money span{padding-right:14px;color:#4a6083;font-weight:650}
 .ad-money:focus-within{border-color:var(--blue);box-shadow:0 0 0 3px #2459ce1a}
 .ad-money:has(:invalid){border-color:#cf444b}
-.ad-count{font-weight:600;color:#42587c}
+.ad-count{font-weight:650;color:#254d97;justify-self:center;min-width:36px;background:#eef4ff;padding:3px 10px;border-radius:9px}
 .ad-price{font-weight:600}
-.ad-total{background:var(--soft);font-weight:700;color:#1845a3;border:0;padding-block:18px}
-.ad-footer{font-size:14px;color:var(--muted)}
-#ad-note{margin-right:auto}
+.ad-footer{font-size:14px;color:var(--muted);padding:16px 24px;justify-content:flex-end}
+.ad-footer>span{margin-right:auto}
+.ad-footer kbd{display:inline-block;background:#f8fafd;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 7px;margin-right:5px;font:600 12px/1.6 system-ui}
+#ad-note{margin-left:auto;font-size:14px;font-weight:550;color:var(--muted)}
+#ad-note:empty{display:none}
+#ad-note[data-state=saved]{color:#126c4a}
+#ad-note[data-state=saved]::before{content:"✓";margin-right:6px;font-weight:800}
+#ad-note[data-state=draft]{color:#935406}
+#ad-note[data-state=error]{color:#ad2936}
 @container (max-width:760px){
-  .ad-sum{width:100%;justify-content:space-between}
+  .ad-summary{gap:9px}
+  .ad-summary .card{padding:14px;grid-template-columns:1fr;font-size:13px}
+  .ad-summary svg{display:none}
   .ad-row{grid-template-columns:minmax(0,1fr) 154px 12% 20%;gap:10px;padding:14px}
-  .ad-tools,.ad-footer{padding:14px}
+  .ad-footer{padding:14px}
+  #ad-note{margin-left:0}
 }
 @container (max-width:560px){
+  .ad-tools{gap:9px;margin-bottom:12px}
+  .ad-summary{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:12px}
+  .ad-summary .card:first-child{grid-column:1/-1;display:flex;justify-content:space-between;gap:8px}
+  .ad-summary .card:first-child span{flex:none}
+  .ad-summary .card{border-radius:14px}
+  .ad-count{justify-self:stretch;background:none;padding:0}
   .ad-nav,.ad-presets{width:100%}
   .ad-nav input,.ad-presets button{flex:1}
   .ad-head{display:none}
@@ -644,7 +665,7 @@ dialog label{grid-template-columns:minmax(0,1fr)}
   .ad-row>:nth-child(3)::before,.ad-row>:nth-child(4)::before{display:block;content:"Заявок";font-size:12px;color:var(--muted);font-weight:450}
   .ad-row>:nth-child(4)::before{content:"Ціна заявки"}
   .ad-money input{padding:9px 6px}
-  .ad-money span{min-width:28px}
-  .ad-total>:nth-child(2){text-align:right}
+  .ad-money span{padding-right:9px}
+  .ad-footer>span{display:none}
   .ad-footer button{width:100%}
 }

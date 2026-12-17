@@ -65,15 +65,15 @@ export function initAds({api,state,today,stamp,cash,escape,load}){
       row.lastElementChild.textContent=price(v,n);
       count+=n;sum+=v||0;entered||=v!=null;
     }
-    const cells=$('.ad-total').children;
-    $('#ad-spent').textContent=cells[1].textContent=error?'—':cash(sum/100);
-    cells[2].textContent=count;
-    cells[3].textContent=price(entered&&!error?sum:null,count);
+    $('#ad-spent').textContent=error?'—':cash(sum/100);
+    $('#ad-leads').textContent=count;
+    $('#ad-average').textContent=price(entered&&!error?sum:null,count);
     const draft=drafts.get(day),conflict=draft&&draft.version!==version();
     save.disabled=busy||!!error||!draft||!!conflict;
     $('#ad-reset').hidden=!conflict||busy;
+    note.dataset.state=error||conflict?'error':busy?'busy':draft?'draft':saved.has(day)?'saved':'';
     note.textContent=error||(busy?'Зберігаємо…':conflict?'Витрати змінено на іншому пристрої. Завантаження замінить чернетку.':
-      draft?'Є незбережені зміни':saved.has(day)?'Збережено · '+stamp(day):'Enter — перейти до наступного товару');
+      draft?'Є незбережені зміни':saved.has(day)?'Збережено · '+stamp(day):'');
   }
   form.oninput=()=>{
     drafts.set(day,{version:drafts.get(day)?.version??version(),values:new Map(inputs().map(el=>[el.dataset.id,el.value]))});
@@ -100,7 +100,7 @@ export function initAds({api,state,today,stamp,cash,escape,load}){
     }catch(err){
       if(session!==epoch)return;
       if(err.status===409)await load();
-      if(session===epoch){busy=false;render();note.textContent=err.message;}
+      if(session===epoch){busy=false;render();note.dataset.state='error';note.textContent=err.message;}
       return;
     }
     if(session===epoch){busy=false;render()}
