@@ -1,3 +1,4 @@
+import {initAds} from './ads.js';
 import {leadPageSize,outcomeFor,deliveryDetail,deliveryGroups,refusalFee,summarize} from './analytics.js';
 import {initChecklist} from './checklist.js';
 (() => {
@@ -236,6 +237,7 @@ siteList.addEventListener('click',e=>{
   if(button)manageSite(button.dataset.action,siteItems[Number(button.dataset.site)]);
 });
 function showLogin(){
+  ads.reset();
   checklistController?.dispose();checklistController=null;
   resetSites();
   stopSync();syncing=false;clearTimeout(timer);
@@ -262,7 +264,7 @@ function showWorkspace(s){
   });
   importButton.hidden=state.demo&&!isPreview;
   $('#loading').hidden=true;$('#login').hidden=true;$('#workspace').hidden=false;$('#account').hidden=false;
-  $('#username-label').textContent=s.username||'Адміністратор';$('#demo').hidden=!s.demo;$('#logout').hidden=s.demo;state.loaded=true;selectView("orders");startSync();load();
+  $('#username-label').textContent=s.username||'Адміністратор';$('#demo').hidden=!s.demo;$('#logout').hidden=s.demo;state.loaded=true;selectView(isPreview?"analytics":"orders");startSync();load();
 }
 const listTitles = { new:'Нові заявки', completed:'Замовлення', processing:'Заявки в роботі', cancelled:'Не замовили', post_refused:'Відмови й повернення',
   received:'Завершені замовлення',transit:'Замовлення в процесі',pending:'Без підтвердження відправлення','':'Усі заявки' };
@@ -324,17 +326,12 @@ function renderOutcomes(totals){
   $('#qty-pending').textContent=totals.pending;
   // Keep the bars proportional and round only the text, so equal counts have equal percentages.
   const rateLabel=n=>answered?numbers.format(n*100/answered)+'%':'—';
-  let offset=0;
   outcomeKeys.forEach((key,i)=>{
     const n=counts[i],ones=n%10;
     const noun=n%100>=11&&n%100<=14?'заявок':ones===1?'заявка':ones>=2&&ones<=4?'заявки':'заявок';
     $('#rate-'+key).textContent=rateLabel(n);
     $('#qty-'+key).textContent=numbers.format(n)+' '+noun;
-    const bar=$('#bar-'+key);
-    bar.setAttribute('x',offset);
-    const width=answered?n*1000/answered:0;
-    bar.setAttribute('width',width);
-    offset+=width;
+    $('#rate-'+key).parentElement.style.setProperty('--share',(answered?n*100/answered:0)+'%');
   });
   const refused=totals.cancelled+totals.post_refused;
   $('#refusal-total').textContent=answered?'Відмов і повернень — '+numbers.format(refused)+' із '+numbers.format(answered)+' ('+rateLabel(refused)+')':'Ще немає опрацьованих заявок';
@@ -342,13 +339,14 @@ function renderOutcomes(totals){
 function renderStats(all){
   // Menu badges and catalog show lifetime totals. Reuse the daily aggregates for the selected dates.
   statsRows=all;
+  if(state.view==='ads')ads.render();
   if(dateDialog.open)markDraft();
   if(state.view==='settings')refreshSites();
   const counts={new:0,completed:0};
   for(const row of all)if(Object.hasOwn(counts,row.status))counts[row.status]+=Number(row.total);
   $('#m-new').textContent=counts.new;
   $('#m-completed').textContent=counts.completed;
-  const report=summarize(all);
+  const report=summarize(all,ads.rows());
   state.grouped=report.products;
   renderCatalog();
   renderAnalytics(all,report);
@@ -356,11 +354,12 @@ function renderStats(all){
 function renderAnalytics(all,fullReport){
   const range=selectedDates();
   const rows=all.filter(r=>(!range||r.day>=range.from&&r.day<=range.to)&&(!analyticsOutcome||(r.detail||r.outcome)===analyticsOutcome));
-  const {totals,money,products}=range||analyticsOutcome||!fullReport?summarize(rows):fullReport;
+  const {totals,money,products}=range||analyticsOutcome||!fullReport?summarize(rows,ads.rows(range)):fullReport;
   financialStats(money,products,rows.reduce((n,row)=>n+(row.detail==='review'?row.total:0),0));
   $('#m-total').textContent=Object.values(totals).reduce((a,b)=>a+b,0);
   $('#m-processing').textContent=totals.processing;
   renderOutcomes(totals);
+  renderSummary(totals,money.ads);
   const byDay=new Map(),bySource=new Map();
   rows.forEach(r=>{byDay.set(r.day,(byDay.get(r.day)||0)+Number(r.total));bySource.set(r.landing,(bySource.get(r.landing)||0)+Number(r.total));});
   const first=range?.from||[...byDay.keys()].sort()[0]||today(),last=range?.to||today();
@@ -419,6 +418,7 @@ async function load(){
     state.products=inventory.products;state.tracking=inventory.tracking;
     state.total=list.total;
     if(rowsChanged||!list.leads.length)renderRows(list.leads);
+    ads.update(stats);
     renderStats(stats.rows);
     syncDialogs(fresh,catalogChanged);
     const count=$('#list-count');
@@ -469,14 +469,15 @@ function selectView(view){
   state.view=view;
   if(view==='checklist')checklistController?.refresh();
   const orders=view==='orders';
-  for(const key of ['orders','catalog','analytics','checklist','settings'])$('#'+key).hidden=key!==view;
+  for(const key of ['orders','catalog','ads','analytics','checklist','settings'])$('#'+key).hidden=key!==view;
   $('#order-tools').hidden=!orders;
   $('#refresh-tools').hidden=view!=='settings';
   if(view==='settings')syncTrackingInterval();
   $('#list-count').hidden=!orders;
   showPeriod();
   $('.catalog-tools').hidden=view!=='catalog';
-  const titles={catalog:'Товари',analytics:'Аналітика',checklist:'Чеклист лендінгу',settings:'Налаштування'};
+  if(view==='ads')ads.render();
+  const titles={ads:'Реклама',catalog:'Товари',analytics:'Аналітика',checklist:'Чеклист лендінгу',settings:'Налаштування'};
   $('#heading').textContent=orders?(listTitles[state.queue]||outcomeLabels[state.queue]):titles[view];
   for(const button of document.querySelectorAll('[data-view]')){
     const active=button.dataset.view===(orders?(fromReport?'analytics':state.queue):view);
@@ -770,33 +771,32 @@ function renderCatalog(){
   }).join('');
 }
 function profitAmount(a){
+  if(ads.error)return null;
   if(!a)return 0;
   return a.received&&a.incomplete===a.received&&!a.refusals?null:a.profit;
 }
 const receivedSales=a=>a.received&&!a.hasSales?null:a.sales;
 const receivedCosts=a=>a.received&&!a.hasCosts?null:a.costs;
-const inTransit=a=>a.transit&&!a.hasTransitAmount?null:a.inTransit;
+const inTransit=a=>a.transit&&a.transit===a.missingMargin?null:a.transitMargin;
 function financialStats(money,groups,reviewCount){
-  $('#revenue').textContent=cash(receivedSales(money));
-  $('#expenses').textContent=cash(receivedCosts(money));
   $('#in-transit').textContent=cash(inTransit(money));
   $('#refusal-loss').textContent=money.loss?'−'+cash(money.loss):cash(0);
   $('#refusal-loss').className=money.loss?'negative':'';
-  $('#refusal-formula').textContent=money.refusals+' × '+cash(refusalFee);
   const profit=profitAmount(money);
   $('#profit').textContent=cash(profit);
   $('#profit').className=tone(profit);
   const warnings=[];
+  if(ads.error)warnings.push(ads.error);
   if(reviewCount)warnings.push('Потребують перевірки — '+reviewCount+' ТТН. Продажі й втрати за ними не зараховано.');
   if(money.incomplete)warnings.push('Отримано без повних цін — '+money.incomplete+'. Прибуток враховує лише відомі різниці та всі відмови на пошті.');
-  if(money.missingTransit)warnings.push('У процесі без суми продажу — '+money.missingTransit+'.');
+  if(money.missingMargin)warnings.push('Не враховано в маржі через відсутню ціну продажу або закупівлі — '+money.missingMargin+'.');
   $('#missing-cost').hidden=!warnings.length;
   $('#missing-cost').textContent=warnings.join(' ');
-  $('#sales-report').innerHTML=[...groups.values()].sort((a,b)=>b.units-a.units||b.inTransit-a.inTransit).map(g=>
+  $('#sales-report').innerHTML=[...groups.values()].sort((a,b)=>b.units-a.units||b.transitMargin-a.transitMargin).map(g=>
     '<div class="product-line"><strong>'+escape(productById(g.id)?.name||g.name)+'</strong>'+stat('Продано',g.units+' шт.')+
-    stat('Продажі',cash(receivedSales(g)))+stat('У процесі',cash(inTransit(g)))+
+    stat('Продажі',cash(receivedSales(g)))+stat('Маржа в процесі',cash(inTransit(g)))+
     stat('Закупівля',cash(receivedCosts(g)))+stat('Втрати на пошті',g.loss?'−'+cash(g.loss):cash(0),g.loss?'negative':'')+
-    stat('Прибуток',cash(profitAmount(g)),tone(profitAmount(g)))+'</div>').join('')||'<p>Ще немає відправлень або відмов на пошті.</p>';
+    stat('Реклама',cash(ads.error?null:g.ads))+stat('Прибуток',cash(profitAmount(g)),tone(profitAmount(g)))+'</div>').join('')||'<p>Ще немає відправлень або відмов на пошті.</p>';
 }
 $('#find-product').oninput=renderCatalog;
 function showDifference(output,amount,cost,count,unit=false){
@@ -1108,5 +1108,31 @@ form.addEventListener('submit',async e=>{
   }catch(err){$('#form-error').textContent=err.message;}
   finally{button.disabled=false;}
 });
+const ads=initAds({api,state,today,stamp,cash,escape,load});
+$('#summary-ads').onclick=()=>{
+  const dates=selectedDates();
+  ads.go(dates?.to||today());
+  $('#ads-tab').click();
+};
+const summaryToggle=$('#summary-toggle');
+summaryToggle.onclick=()=>{
+  const details=$('#summary-details');
+  details.hidden=!details.hidden;
+  summaryToggle.setAttribute('aria-expanded',String(!details.hidden));
+};
+const summaryPlural=new Intl.PluralRules('uk');
+function renderSummary(totals,adCost){
+  const total=Object.values(totals).reduce((a,b)=>a+b,0);
+  const answered=outcomeKeys.reduce((n,key)=>n+totals[key],0);
+  const count=(n,one,few,many)=>numbers.format(n)+' '+({one,few,many}[summaryPlural.select(n)]||many);
+  $('#summary-total').textContent=numbers.format(total);
+  $('#summary-answered').textContent='Опрацьовано '+numbers.format(answered);
+  $('#summary-transit').textContent=count(totals.transit,'замовлення','замовлення','замовлень');
+  $('#summary-refused').textContent=count(totals.post_refused,'відмова','відмови','відмов');
+  $('#summary-received').textContent=count(totals.received,'викуп','викупи','викупів');
+  $('#ads-cost').textContent=ads.error?'—':(adCost?'−':'')+cash(adCost);
+  $('#summary-cpl').textContent=!ads.error&&total?cash(Math.round(adCost*100/total)/100)+'/заявка':'Ціна заявки —';
+}
+
 api('/api/session').then(s=>s.authenticated?showWorkspace(s):showLogin()).catch(e=>{$('#loading').textContent=e.message;});
 })();

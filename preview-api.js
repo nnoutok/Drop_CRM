@@ -58,6 +58,7 @@
     return {created,name:product.name,product_id:product.id,missingCost:product.cost_price==null};
   }
   let trackingMinutes=30;
+  const ads=[{day:dayOf(new Date(now-86400000)),version:1,items:{'p-0':45000,'p-1':22000,'p-2':31000}}];
   window.fetch=async(path,options={})=>{
     const url=new URL(String(path),'https://preview.invalid'),p=url.searchParams,method=options.method||'GET';
     if(p.get('scope')==='all'){p.set('from','0001-01-01');p.set('to','9999-12-31');}
@@ -114,11 +115,17 @@
       return response({product});
     }
     if(typeof input.ttn==='string')input.ttn=input.ttn.replace(/[\s-]/g,'')||null;
+    if(url.pathname==='/api/ads'&&method==='PUT'){
+      const saved={...input,version:input.version+1};
+      const i=ads.findIndex(row=>row.day===input.day);
+      if(i<0)ads.push(saved);else ads[i]=saved;
+      return response(saved);
+    }
     if(url.pathname==='/api/stats'){
       const selected=leads.filter(l=>l.created_day>=p.get('from')&&l.created_day<=p.get('to'));
       const rows=[...addStats(new Map(),selected).values()];
-      const {totals,money}=summarize(rows);
-      return response({rows,totals,money});
+      const {totals,money}=summarize(rows,ads);
+      return response({rows,totals,money,ads});
     }
     if(url.pathname==='/api/leads'&&method==='GET'){
       const q=(p.get('q')||'').toLowerCase();

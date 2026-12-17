@@ -83,7 +83,8 @@ export function addStats(groups,leads){
 
 function amounts(){
   return {received:0,units:0,sales:0,costs:0,profit:0,refusals:0,loss:0,incomplete:0,
-    hasSales:false,hasCosts:false,transit:0,inTransit:0,hasTransitAmount:false,missingTransit:0};
+    hasSales:false,hasCosts:false,transit:0,inTransit:0,hasTransitAmount:false,missingTransit:0,
+    transitMargin:0,missingMargin:0,ads:0};
 }
 function addAmounts(a,row){
   if(row.outcome==='post_refused'){
@@ -93,6 +94,8 @@ function addAmounts(a,row){
   }else if(row.outcome==='transit'){
     a.transit+=row.total;
     a.inTransit+=row.sales??0;
+    a.transitMargin+=row.profit??0;
+    a.missingMargin+=row.incomplete;
     a.missingTransit+=row.missingSale;
     a.hasTransitAmount ||= row.sales!=null;
   }else if(row.outcome==='received'){
@@ -106,7 +109,7 @@ function addAmounts(a,row){
     a.hasCosts ||= row.costs!=null;
   }
 }
-export function summarize(rows){
+export function summarize(rows,ads=[]){
   const totals=Object.fromEntries(outcomes.map(key=>[key,0]));
   const money=amounts(),products=new Map();
   for(const row of rows){
@@ -116,6 +119,19 @@ export function summarize(rows){
     if(!products.has(key))products.set(key,{...amounts(),id:row.product_id,name:row.product});
     addAmounts(money,row);
     addAmounts(products.get(key),row);
+  }
+  // Accumulate daily spend in kopiykas before converting to hryvnias.
+  for(const {items} of ads){
+    for(const [id,cents] of Object.entries(items)){
+      if(!cents)continue;
+      if(!products.has(id))products.set(id,{...amounts(),id,name:'Видалений товар'});
+      products.get(id).ads+=cents;
+      money.ads+=cents;
+    }
+  }
+  for(const item of [money,...products.values()]){
+    item.profit=(item.profit*100-item.ads)/100;
+    item.ads/=100;
   }
   return {totals,money,products};
 }

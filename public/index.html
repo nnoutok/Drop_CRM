@@ -36,6 +36,10 @@
         <span class="tile"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10m-5-17 9 5"/></svg></span>
         <span class="caption">Товари<small>Каталог і ціни</small></span><b id="product-count">—</b><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
       </button>
+      <button type="button" id="ads-tab" data-view="ads" aria-pressed="false">
+        <span class="tile"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h6l11-5v16L9 15H3zM9 9v6m-4 0 2 6h4l-2-6"/></svg></span>
+        <span class="caption">Реклама<small>Витрати за день</small></span><svg class="chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
       <button type="button" id="analytics-tab" data-view="analytics"  aria-pressed="false">
         <span class="tile"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20v-3m5 3v-7m5 7v-4m5 4V9M3 12l6-6 5 5 7-8m-5 0h5v5"/></svg></span>
         <span class="caption">Аналітика<small>Продажі та прибуток</small></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
@@ -106,27 +110,43 @@
       <p class="empty" id="no-products">Додайте свій перший товар.</p>
     </section>
   </section>
-  <section id="analytics" hidden aria-label="Аналітика">
-    <div class="financials">
-      <div class="card"><span>Отримано</span><strong id="revenue">—</strong><small>Сума продажів</small></div>
-      <div class="card transit-money"><span>Гроші в процесі</span><strong id="in-transit">—</strong><small>До видачі посилок</small></div>
-      <div class="card"><span>Закупівля</span><strong id="expenses">—</strong><small>Видані товари</small></div>
-      <div class="card"><span>Втрати на пошті</span><strong id="refusal-loss">—</strong><small id="refusal-formula"></small></div>
-      <div class="card"><span>Прибуток</span><strong id="profit">—</strong><small>Після відмов</small></div>
+<section id="ads" class="card" hidden>
+  <div class="ad-tools">
+    <div class="ad-nav">
+      <button id="ad-prev" aria-label="Попередній день"></button>
+      <input type="date" id="ad-date" aria-label="Дата витрат">
+      <button id="ad-next" aria-label="Наступний день"></button>
     </div>
-    <p class="scope">У продажі входять лише отримані посилки. За кожну відмову або повернення віднімаємо 250 грн.</p>
+    <div class="ad-presets"><button id="ad-today">Сьогодні</button><button id="ad-yesterday">Вчора</button></div>
+    <div class="ad-sum">Витрати за день <strong id="ad-spent">—</strong></div>
+  </div>
+  <form id="ad-form">
+    <div class="ad-row ad-head"><span>Товар</span><span>Витрати на рекламу</span><span>Заявок</span><span>Ціна заявки</span></div>
+    <div id="ad-items"></div>
+    <div class="ad-row ad-total"><span>Разом за день</span><span></span><span></span><span></span></div>
+    <div class="ad-footer"><span id="ad-note" role="status"></span>
+      <button type="button" id="ad-reset" class="secondary" hidden>Завантажити збережені</button>
+      <button class="primary" id="ad-save" disabled>Зберегти витрати</button>
+    </div>
+  </form>
+</section>
+<section id="analytics" hidden aria-label="Аналітика">
+    <div class="financials">
+      <button class="card" type="button" id="summary-toggle" aria-controls="summary-details" aria-expanded="false">
+        <span>Заявки</span><strong id="summary-total">—</strong><small id="summary-answered">—</small>
+      </button>
+      <button type="button" class="card transit-money" data-report="transit"><span>Маржа в процесі</span><strong id="in-transit">—</strong><small id="summary-transit"></small></button>
+      <button type="button" class="card" data-report="post_refused"><span>Відмова від отримання</span><strong id="refusal-loss">—</strong><small id="summary-refused"></small></button>
+      <button type="button" class="card" id="summary-ads"><span>Реклама</span><strong id="ads-cost">—</strong><small id="summary-cpl"></small></button>
+      <button type="button" class="card" data-report="received"><span>Чистий прибуток</span><strong id="profit">—</strong><small id="summary-received"></small></button>
+    </div>
+    <p class="scope">Чистий прибуток — маржа отриманих замовлень за вирахуванням реклами та втрат на пошті. За кожну відмову або повернення віднімаємо 250 грн.</p>
     <p id="missing-cost" hidden></p>
-    <article class="card outcomes" aria-labelledby="outcome-title">
+    <article id="summary-details" hidden class="card outcomes" aria-labelledby="outcome-title">
       <div class="outcome-head">
         <h2 id="outcome-title">Результати заявок</h2>
         <span>Опрацьовано <strong id="answered">—</strong> із <strong id="m-total">—</strong></span>
       </div>
-      <svg class="outcome-bar" viewBox="0 0 1000 10" preserveAspectRatio="none" aria-hidden="true">
-        <rect id="bar-received" width="0" height="10" fill="#168252"/>
-        <rect id="bar-transit" width="0" height="10" fill="#3268dc"/>
-        <rect id="bar-cancelled" width="0" height="10" fill="#cf444b"/>
-        <rect id="bar-post_refused" width="0" height="10" fill="#df8a21"/>
-      </svg>
       <div class="outcome-links">
         <button type="button" data-report="received">
           <span class="outcome-name">Завершено</span>
@@ -153,13 +173,13 @@
           <button type="button" class="report-link" data-report="pending">Без підтвердження <strong id="qty-pending">—</strong></button>
         </div>
       </div>
-      <p class="scope" id="outcome-info">«У процесі» враховує замовлення від створення накладної до видачі посилки. Нові заявки, заявки в роботі та замовлення з групи «Без підтвердження» до відсотків не входять.</p>
+      <details class="outcome-help"><summary>Як рахуються відсотки</summary><p class="scope" id="outcome-info">«У процесі» враховує замовлення від створення накладної до видачі посилки. Нові заявки, заявки в роботі та замовлення з групи «Без підтвердження» до відсотків не входять.</p></details>
     </article>
   <section class="insights">
     <article class="card insight"><h2>Динаміка заявок</h2><p>За датою надходження</p><div id="chart" class="chart"></div></article>
     <article class="card insight"><h2>За лендінгами</h2><p id="sources-period">Заявки за весь час</p><div id="sources-summary"></div></article>
   </section>
-    <article class="card insight"><h2>Продажі за товарами</h2><p>У прибутку враховано втрати за відмови на пошті.</p><div id="sales-report"></div></article>
+    <article class="card insight"><h2>Продажі за товарами</h2><p>Витрати на рекламу враховано за вибрані дати незалежно від статусу заявок.</p><div id="sales-report"></div></article>
   </section>
   <section id="checklist" class="card" hidden aria-label="Чеклист лендінгу" data-checklist-id="6fcc65d2d6ca47488c31c0eb6e282df0">
     <div class="check-summary">
@@ -348,4 +368,5 @@
     <button type="button" class="primary" id="confirm-delete">Видалити</button>
   </div>
 </dialog>
-</body></html>
+</body>
+</html>

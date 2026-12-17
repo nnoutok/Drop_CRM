@@ -20,6 +20,7 @@ const files=new Map([
   ['/checklist.css',['public/checklist.css','text/css; charset=utf-8']],
   ['/checklist.js',['public/checklist.js','text/javascript; charset=utf-8']],
   ['/app.js',['public/app.js','text/javascript; charset=utf-8']],
+  ['/ads.js',['public/ads.js','text/javascript; charset=utf-8']],
   ['/analytics.js',['public/analytics.js','text/javascript; charset=utf-8']],
   ['/favicon.svg',['public/favicon.svg','image/svg+xml']]
 ]);
@@ -151,6 +152,21 @@ export async function createCrmServer({env=process.env,store:given, demo=false, 
         await store.saveTrackingMinutes(minutes);
         return json(res,200,{minutes});
       }
+      if(route==='/api/ads'&&method==='PUT'){
+        const {day:date,items,version}=await body(req)??{};
+        if(typeof date!=='string'||date<'0001-01-01'||date>day()||!Number.isSafeInteger(version)||version<0||
+          !items||typeof items!=='object'||Array.isArray(items)||
+          Object.entries(items).some(([id,n])=>!uuid(id)||!Number.isSafeInteger(n)||n<0||n>99999999999))
+          throw new AppError(400,'Перевірте дату, товари й суми реклами.');
+        const dates=range(new URLSearchParams({from:date,to:date}));
+        const [previous]=await store.ads(dates);
+        const ids=new Set((await store.products()).map(p=>p.id));
+        if(Object.keys(items).some(id=>!ids.has(id)&&!Object.hasOwn(previous?.items??{},id)))
+          throw new AppError(400,'Оновіть список товарів.');
+        const saved=await store.saveAds({day:date,items,version});
+        notify();
+        return json(res,200,saved);
+      }
       if(route==='/api/checklist'&&method==='GET')return json(res,200,await store.checklist());
       if(route==='/api/checklist'&&method==='PUT'){
         const saved=await store.saveChecklist(checklistUpdate(await body(req)));
@@ -223,9 +239,14 @@ export async function createCrmServer({env=process.env,store:given, demo=false, 
         return json(res,200,await store.list({...filters(url.searchParams),outcome,offset:(page-1)*leadPageSize,limit:leadPageSize}));
       }
       if(route==='/api/stats'&&method==='GET'){
-        const rows=await store.stats(range(url.searchParams));
-        const {totals,money}=summarize(rows);
-        return json(res,200,{rows,totals,money});
+        const dates=range(url.searchParams);
+        const rows=await store.stats(dates);
+        let ads=[],adsError='';
+        try{ads=await store.ads(dates);}
+        catch(e){adsError=e instanceof AppError?e.message:'Витрати на рекламу недоступні.';}
+        const {totals,money}=summarize(rows,ads);
+        if(adsError)money.profit=null;
+        return json(res,200,{rows,totals,money,ads,adsError});
       }
       if(route==='/api/leads'&&method==='POST'){
         const v=await body(req);
