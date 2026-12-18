@@ -49,7 +49,7 @@ export async function createCrmServer({env=process.env,store:given, demo=false, 
   const originValue=env.PUBLIC_BASE_URL||env.RENDER_EXTERNAL_URL;let origin='';
   if(originValue){const u=new URL(originValue);if(u.username||u.password||u.search||u.hash||u.pathname!=='/'||!['http:','https:'].includes(u.protocol)||(production&&u.protocol!=='https:'))throw Error('Invalid public origin.');origin=u.origin;}
   if(production&&!origin)throw Error('Set PUBLIC_BASE_URL or RENDER_EXTERNAL_URL.');
-  if(!demo&&(!env.CRM_USERNAME||!env.CRM_PASSWORD||env.CRM_PASSWORD.length<12||(env.CRM_INGEST_TOKEN&&env.CRM_INGEST_TOKEN.length<32)))throw Error('Set CRM_USERNAME, CRM_PASSWORD (12+). Optional CRM_INGEST_TOKEN must be 32+ characters.');
+  if(!demo&&(!env.CRM_USERNAME||env.CRM_USERNAME.length>80||!env.CRM_PASSWORD||env.CRM_PASSWORD.length<12||env.CRM_PASSWORD.length>256||(env.CRM_INGEST_TOKEN&&env.CRM_INGEST_TOKEN.length<32)))throw Error('Set CRM_USERNAME (1-80), CRM_PASSWORD (12-256). Optional CRM_INGEST_TOKEN must be 32+ characters.');
   if(production&&(!env.SUPABASE_URL||!env.SUPABASE_SECRET_KEY))throw Error('Production requires Supabase durable storage.');
   if(Boolean(env.SUPABASE_URL)!==Boolean(env.SUPABASE_SECRET_KEY))throw Error('Set both Supabase variables.');
   const store=given||(demo?await sqliteStore(':memory:'):env.SUPABASE_URL?supabaseStore(env):await sqliteStore(env.CRM_DB_PATH||'data/crm.sqlite'));

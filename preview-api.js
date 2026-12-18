@@ -155,7 +155,7 @@
     if(url.pathname==='/api/leads'&&method==='POST'){
       const product=catalog.find(c=>input.product_id?c.id===input.product_id:normalize(c.name)===normalize(input.product));
       const date=new Date().toISOString(),l={...input,product:product?.name||input.product,product_id:product?.id||null,return_fee:product?.return_fee??refusalFee,
-        sale_total:input.total??(product?product.sale_price*input.quantity:null),unit_cost:input.unit_cost??product?.cost_price??null,id:'demo-'+Date.now(),source:'manual',landing:'Вручну',created_at:date,created_day:dayOf(new Date(date)),version:1,utm:{}};
+        sale_total:input.total??(product?.sale_price!=null?product.sale_price*input.quantity:null),unit_cost:input.unit_cost??product?.cost_price??null,id:'demo-'+Date.now(),source:'manual',landing:'Вручну',created_at:date,created_day:dayOf(new Date(date)),version:1,utm:{}};
       leads.unshift(l);return response({lead:l},201);
     }
     if(url.pathname.startsWith('/api/leads/')&&method==='PATCH'){

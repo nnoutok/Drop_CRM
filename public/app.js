@@ -204,22 +204,13 @@ async function manageSite(action,site){
     if(action!=='delete')siteItems.push(saved);
     siteRetry='';siteLoadError=false;
     if(action==='connect')siteForm.reset();
-    const messages={
-      delete:'Підключення видалено. Історію заявок збережено.',
-      check:saved.enabled?'Зв’язок в обидва боки підтверджено. Тестову заявку не створено.':'Зв’язок підтверджено. Передача заявок у CRM на паузі.',
-      connect:'Лендінг підключено. Натисніть «Перевірити», щоб перевірити зв’язок без заявки.',
-      pause:'Передачу в CRM призупинено. Заявки й далі надходитимуть у Telegram.',
-      resume:'Передачу нових заявок у CRM відновлено.',
-      reconnect:'Ключ оновлено. Передачу нових заявок у CRM увімкнено.'
-    };
-    let note='';
-    if(catalog?.error)note=' Імпорт товару не вдався. '+catalog.error;
-    else if(catalog?.name){
-      note=(catalog.created?' До каталогу додано «':' У каталозі є «')+catalog.name+'».';
-      if(catalog.missingCost)note+=' Вкажіть закупівлю в розділі «Товари».';
-      requestSync();
+    if(catalog?.error){
+      saySite(saved.origin+' · Імпорт товару не вдався. '+catalog.error,'error');
+    }else{
+      if(catalog?.name)requestSync();
+      if(action==='reconnect')saySite((state.demo?'Демо · ':'')+saved.origin+' · Ключ оновлено. Передачу нових заявок у CRM увімкнено.','done');
+      else saySite('');
     }
-    saySite((state.demo?'Демо · ':'')+saved.origin+' · '+messages[action]+note,catalog?.error?'':'done');
     drawSites();
   }catch(e){
     if(seq!==siteSequence)return;
@@ -402,7 +393,15 @@ async function load(){
     lastQuery=key;
   }
   try{
-    const [list,stats,inventory]=await Promise.all([api('/api/leads?'+p),api('/api/stats?scope=all'),api('/api/products')]);
+    // A failed report or catalog refresh must not hide a successful orders query.
+    const warnings=[];
+    const optional=(path,label)=>api(path).catch(e=>{
+      if(state.view!=='orders'||e.status===401)throw e;
+      warnings.push(label+' — '+e.message);
+      return null;
+    });
+    const [list,stats,inventory]=await Promise.all([api('/api/leads?'+p),
+      optional('/api/stats?scope=all','Аналітика'),optional('/api/products','Каталог')]);
     if(seq!==state.sequence)return;
     let fresh=opened&&list.leads.find(l=>l.id===opened.id);
     // The edited row may move to another page or leave the current filter.
@@ -410,16 +409,19 @@ async function load(){
       fresh=(await api('/api/leads/'+opened.id)).lead;
       if(seq!==state.sequence)return;
     }
-    error.hidden=true;
+    error.hidden=!warnings.length;
+    error.textContent=warnings.join(' ');
     const pages=Math.max(1,Math.ceil(list.total/leadPageSize));
     if(state.page>pages){state.page=pages;return load();}
-    const catalogChanged=JSON.stringify(state.products)!==JSON.stringify(inventory.products);
-    const rowsChanged=catalogChanged||inventory.tracking!==state.tracking||JSON.stringify(state.leads)!==JSON.stringify(list.leads);
-    state.products=inventory.products;state.tracking=inventory.tracking;
+    const catalogChanged=!!inventory&&JSON.stringify(state.products)!==JSON.stringify(inventory.products);
+    const rowsChanged=catalogChanged||(inventory&&inventory.tracking!==state.tracking)||JSON.stringify(state.leads)!==JSON.stringify(list.leads);
+    if(inventory){state.products=inventory.products;state.tracking=inventory.tracking;}
     state.total=list.total;
     if(rowsChanged||!list.leads.length)renderRows(list.leads);
-    ads.update(stats);
-    renderStats(stats.rows);
+    if(stats){
+      ads.update(stats);
+      renderStats(stats.rows);
+    }else if(catalogChanged)renderCatalog();
     syncDialogs(fresh,catalogChanged);
     const count=$('#list-count');
     const countText=numbers.format(state.total);
@@ -428,7 +430,8 @@ async function load(){
     $('.pagination').hidden=state.total<leadPageSize;
     $('#page-label').textContent='Сторінка '+state.page+' із '+pages;
     $('#prev').disabled=state.page<=1;$('#next').disabled=state.page>=pages;
-    syncStatus((isPreview?'Демо · ':'Автооновлення · ')+new Date().toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit',second:'2-digit'}));
+    if(warnings.length)syncStatus('Заявки оновлено · частина даних недоступна',true);
+    else syncStatus((isPreview?'Демо · ':'Автооновлення · ')+new Date().toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit',second:'2-digit'}));
   }catch(e){
     if(seq===state.sequence){
       error.textContent=e.message;error.hidden=false;
@@ -736,7 +739,6 @@ async function syncProducts(automatic){
     if(!active)messages.push('Підключіть лендінг у «Налаштуваннях», щоб товари додавалися автоматично.');
     if(added)messages.push('Додано товарів — '+added+'.');
     if(updated)messages.push('Заповнено відсутні ціни продажу ('+updated+').');
-    if(active&&!automatic&&!added&&!updated&&!issues.length)messages.push('Усі товари з активних сайтів уже є в каталозі.');
     if(issues.length)importStatus.className='warning';
     importStatus.textContent=[...messages,...issues].join('\n');
     if(added||updated||links.some(link=>!productById(link.product_id)))requestSync();
@@ -806,7 +808,8 @@ function financialStats(money,groups,reviewCount){
 $('#find-product').oninput=renderCatalog;
 function showDifference(output,amount,cost,count,unit=false){
   const gap=diff(amount,cost,count);
-  output.innerHTML=gap==null?'Вкажіть обидві ціни, щоб побачити різницю.':
+  output.hidden=gap==null;
+  output.innerHTML=gap==null?'':
     '<span>'+(unit?'Різниця за штуку':'Закупівля '+cash(count*cost)+' · різниця')+'</span><strong class="'+tone(gap)+'">'+cash(gap)+'</strong>';
 }
 function calculateProduct(){showDifference($('#unit-profit'),decimal(pf.sale_price),decimal(pf.cost_price),1,true);}
@@ -814,10 +817,6 @@ function editProduct(p=null){
   productDirty=false;$('#product-changed').hidden=true;productForm.querySelector('.primary').disabled=false;
   productForm.reset();state.productEditing=p;
   $('#product-title').textContent=p?'Змінити товар':'Новий товар';
-  $('#product-help').textContent=p&&productLinks.some(link=>link.product_id===p.id)
-    ?'Зв’язок із сайтом збережеться, навіть якщо скоротити назву. Ціну закупівлі вкажіть за одну одиницю.'
-    :'Для автоматичної підстановки закупівлі назва має збігатися з назвою в заявці з лендінгу.';
-  $('#historical').hidden=!p;
   $('#product-error').textContent='';
   if(p){
     pf.name.value=p.name;pf.sale_price.value=p.sale_price??'';pf.cost_price.value=p.cost_price??'';

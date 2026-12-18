@@ -28,15 +28,6 @@ create index if not exists landing_crm_source_idx on public.landing_crm_leads(so
 alter table public.landing_crm_leads enable row level security;
 revoke all on public.landing_crm_leads from anon, authenticated;
 grant select, insert, update on public.landing_crm_leads to service_role;
-create or replace function public.landing_crm_stats(p_from date, p_to date)
-returns table(day date, source text, landing text, status text, total bigint)
-language sql stable security invoker set search_path = public as $$
-  select created_day, l.source, l.landing, l.status, count(*)
-  from public.landing_crm_leads l where created_day between p_from and p_to
-  group by created_day, l.source, l.landing, l.status order by created_day;
-$$;
-revoke all on function public.landing_crm_stats(date,date) from public, anon, authenticated;
-grant execute on function public.landing_crm_stats(date,date) to service_role;
 -- Catalog prices are current defaults. Each lead keeps the cost at sale.
 create table if not exists public.landing_crm_products (
   id uuid primary key,
@@ -66,19 +57,6 @@ begin
   end if;
 end $$;
 create index if not exists landing_crm_due_idx on public.landing_crm_leads(next_check) where ttn is not null;
-create or replace function public.landing_crm_sales_stats(p_from date,p_to date)
-returns table(day date, source text, landing text, status text, product_id uuid, product text,
-              total bigint, units bigint, sales bigint, costs numeric, profit numeric, incomplete bigint)
-language sql stable security invoker set search_path=public as $$
-  select l.created_day,l.source,l.landing,l.status,l.product_id,l.product,count(*),
-    sum(l.quantity),sum(l.sale_total),sum(l.unit_cost::bigint*l.quantity),
-    sum(l.sale_total-l.unit_cost::bigint*l.quantity),count(*)-count(l.sale_total-l.unit_cost::bigint*l.quantity)
-  from public.landing_crm_leads l where l.created_day between p_from and p_to
-  group by l.created_day,l.source,l.landing,l.status,l.product_id,l.product
-  order by l.created_day,l.source,l.landing,l.status,l.product_id,l.product;
-$$;
-revoke all on function public.landing_crm_sales_stats(date,date) from public,anon,authenticated;
-grant execute on function public.landing_crm_sales_stats(date,date) to service_role;
 -- Detach order references without removing their names, prices or statuses.
 create index if not exists landing_crm_product_idx on public.landing_crm_leads(product_id);
 grant delete on public.landing_crm_products to service_role;

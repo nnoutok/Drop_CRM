@@ -98,6 +98,20 @@ test('Only delivered margins count toward profit, expense is deducted once',()=>
   assert.equal(money.profit,847.51);
 });
 
+test('Missing period RPC and denied access do not trigger partial daily writes',async()=>{
+  for(const [status,code] of [[404,'PGRST202'],[403,'42501']]){
+    let calls=0;
+    const store=supabaseStore({SUPABASE_URL:'https://example.invalid',SUPABASE_SECRET_KEY:'test'},async url=>{
+      calls++;
+      assert.equal(new URL(url).pathname,'/rest/v1/rpc/landing_crm_save_ads_period');
+      return Response.json({code},{status});
+    });
+    await assert.rejects(store.saveAdsPeriod([{day:'2026-12-16',items:{x:23500},version:0},
+      {day:'2026-12-17',items:{x:23500},version:1}]),new RegExp('HTTP '+status+' · '+code));
+    assert.equal(calls,1);
+  }
+});
+
 test('Supabase daily spend uses versioned writes and detects conflicts',async()=>{
   const day='2025-04-01',items={[randomUUID()]:120};
   const store=supabaseStore({SUPABASE_URL:'https://example.invalid',SUPABASE_SECRET_KEY:'test'},async(url,options)=>{

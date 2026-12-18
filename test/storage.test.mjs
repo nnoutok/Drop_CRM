@@ -5,6 +5,50 @@ import {createTracker} from '../lib/tracking.mjs';
 import {supabaseStore} from '../lib/store.mjs';
 import {createCrmServer} from '../server.mjs';
 
+test('Supabase без return_fee приймає заявки та зберігає фільтри і версію під час повторного запиту',async()=>{
+  let migrated=false;
+  const lead={id:randomUUID(),source:'manual',product:'Тест',status:'new',quantity:1,version:1};
+  const dates={from:'2026-12-01',to:'2026-12-17'};
+  const writes=[];
+  const store=supabaseStore({SUPABASE_URL:'https://example.invalid',SUPABASE_SECRET_KEY:'test'},async(url,options)=>{
+    const params=new URL(url).searchParams;
+    const body=options.body&&JSON.parse(options.body);
+    if(!migrated&&body&&'return_fee' in body)
+      return Response.json({code:'PGRST204',message:"Could not find the 'return_fee' column in the schema cache"},{status:400});
+    if(!migrated&&params.get('select').includes('return_fee'))
+      return Response.json({code:'42703',message:'column landing_crm_leads.return_fee does not exist'},{status:400});
+    if(options.method==='GET'&&params.has('created_day')){
+      assert.deepEqual(params.getAll('created_day'),['gte.'+dates.from,'lte.'+dates.to]);
+      assert.equal(options.headers.Prefer,'count=exact');
+    }
+    if(options.method==='PATCH')assert.equal(params.get('version'),'eq.1');
+    if(body)writes.push(body);
+    return Response.json([{...lead,...body,...(migrated?{return_fee:300}:{})}],{headers:{'content-range':'0-0/1'}});
+  });
+  assert.equal((await store.insert({...lead,return_fee:250})).return_fee,250);
+  assert.equal((await store.get(lead.id)).id,lead.id);
+  const result=await store.list({...dates,status:'new'});
+  assert.equal(result.total,1);
+  assert.equal(result.leads[0].return_fee,250);
+  assert.equal((await store.stats(dates))[0].total,1);
+  assert.equal((await store.update(lead.id,{version:1,status:'completed',notes:''})).version,2);
+  await assert.rejects(store.saveProduct({return_fee:300}),/return-fee\.sql/);
+  assert.equal(writes.length,2);
+  assert.ok(writes.every(row=>!('return_fee' in row)));
+  migrated=true;
+  assert.equal((await store.get(lead.id)).return_fee,300);
+});
+
+test('Інші помилки Supabase не спричиняють повторний запис заявки',async()=>{
+  let requests=0;
+  const store=supabaseStore({SUPABASE_URL:'https://example.invalid',SUPABASE_SECRET_KEY:'test'},async()=>{
+    requests++;
+    return Response.json({code:'42703',message:'column delivery_code does not exist'},{status:400});
+  });
+  await assert.rejects(store.insert({return_fee:250}),/42703/);
+  assert.equal(requests,1);
+});
+
 test('Supabase зберігає статус для потрібної накладної без даних інших посилок',async()=>{
   const env={SUPABASE_URL:'https://crm.example',SUPABASE_SECRET_KEY:'sb_secret_example'};
   const lead={id:randomUUID(),ttn:'20400000000000',status:'new',version:2};

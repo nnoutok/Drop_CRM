@@ -70,3 +70,10 @@ test('Серверний адаптер не надсилає без конфі�
   assert.equal(received.url,'https://crm.example/api/intake');assert.equal(received.options.redirect,'error');
   await assert.rejects(()=>forwardLead(env,{},async()=>Response.json({ok:false},{status:503})));
 });
+
+test('Сервер відхиляє облікові дані, які неможливо ввести у формі входу',async()=>{
+  const env={CRM_USERNAME:'admin',CRM_PASSWORD:'x'.repeat(12),CRM_DB_PATH:':memory:'};
+  for(const extra of [{CRM_USERNAME:'u'.repeat(81)},{CRM_PASSWORD:'x'.repeat(257)}]){
+    await assert.rejects(createCrmServer({env:{...env,...extra}}),/CRM_USERNAME.*CRM_PASSWORD/);
+  }
+});

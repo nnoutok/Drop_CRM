@@ -154,7 +154,6 @@
       <button type="button" class="card" id="summary-ads"><span>Реклама</span><strong id="ads-cost">—</strong><small id="summary-cpl"></small></button>
       <button type="button" class="card" data-report="received"><span>Чистий прибуток</span><strong id="profit">—</strong><small id="summary-received"></small></button>
     </div>
-    <p class="scope">Чистий прибуток — маржа отриманих замовлень за вирахуванням реклами та втрат на пошті. Вартість повернення враховуємо один раз за посилку за тарифом у заявці.</p>
     <p id="missing-cost" hidden></p>
     <article id="summary-details" hidden class="card outcomes" aria-labelledby="outcome-title">
       <div class="outcome-head">
@@ -193,7 +192,7 @@
     <article class="card insight"><h2>Динаміка заявок</h2><p>За датою надходження</p><div id="chart" class="chart"></div></article>
     <article class="card insight"><h2>За лендінгами</h2><p id="sources-period">Заявки за весь час</p><div id="sources-summary"></div></article>
   </section>
-    <article class="card insight"><h2>Продажі за товарами</h2><p>Витрати на рекламу враховано за вибрані дати незалежно від статусу заявок.</p><div id="sales-report"></div></article>
+    <article class="card insight"><h2>Продажі за товарами</h2><div id="sales-report"></div></article>
   </section>
   <section id="checklist" class="card" hidden aria-label="Чеклист лендінгу" data-checklist-id="6fcc65d2d6ca47488c31c0eb6e282df0">
     <div class="check-summary">
@@ -251,7 +250,7 @@
   <div id="orders">
   <section class="card list" id="lead-list" aria-labelledby="heading">
     <p id="move-message" role="status"></p>
-    <div class="table-wrap"><table><thead><tr><th>Контакт</th><th id="product-column" scope="col">Товар</th><th>Продаж / різниця</th><th title="Дата надходження заявки за київським часом">Дата</th><th>Дії</th><th id="delivery-column" scope="col" hidden>Нова пошта</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div class="table-wrap"><table><thead><tr><th>Контакт</th><th id="product-column" scope="col">Товар</th><th>Продаж / різниця</th><th>Дата</th><th>Дії</th><th id="delivery-column" scope="col" hidden>Нова пошта</th></tr></thead><tbody id="rows"></tbody></table></div>
     <p id="empty" class="empty" hidden>Заявок за цими умовами немає.</p>
     <div class="pagination" hidden><span id="page-label"></span><div><button id="prev" class="secondary">Назад</button><button id="next" class="secondary">Далі</button></div></div>
   </section>
@@ -294,13 +293,12 @@
     </div>
   </form>
 </dialog>
-<dialog id="date-dialog" aria-labelledby="date-title" aria-describedby="date-hint">
+<dialog id="date-dialog" aria-labelledby="date-title">
   <form id="date-form">
     <div class="dialog-head">
       <h2 id="date-title">Фільтри</h2>
       <button id="close-dates" class="ghost" type="button" aria-label="Закрити фільтр">✕</button>
     </div>
-    <p id="date-hint">Дата надходження заявки за київським часом.</p>
     <div class="periods" role="group" aria-label="Швидкий вибір періоду">
       <button type="button" data-period="today">Сьогодні</button>
       <button type="button" data-period="7">7 днів</button>
@@ -311,7 +309,6 @@
       <label>Від<input type="date" id="date-from" min="0001-01-01" max="9999-12-31"></label>
       <label>До<input type="date" id="date-to" min="0001-01-01" max="9999-12-31"></label>
     </div>
-    <p class="date-help">Для одного дня достатньо однієї дати.</p>
     <fieldset id="outcome-filter" hidden>
       <legend>Статус доставки</legend>
       <div class="outcome-options" role="group" aria-label="Статус доставки">
@@ -324,7 +321,6 @@
         <button type="button" data-outcome="other_return">Інші повернення <b>0</b></button>
         <button type="button" data-outcome="review">Потребують перевірки <b>0</b></button>
       </div>
-      <p class="date-help">«Не забрали» — коли в статусі вказано неотримання або закінчення строку зберігання. Повернення без причини показано окремо.</p>
     </fieldset>
     <p class="error" role="alert" id="date-error"></p>
     <div class="actions">
@@ -396,15 +392,12 @@
   <form id="product-form">
     <div class="dialog-head"><h2 id="product-title">Новий товар</h2><button id="close-product" class="ghost" type="button" aria-label="Закрити">✕</button></div>
     <label>Назва товару<input name="name" required maxlength="240" placeholder="Як на лендінгу"></label>
-    <p class="scope" id="product-help">Для автоматичної підстановки закупівлі назва має збігатися з назвою в заявці з лендінгу.</p>
     <div class="two">
       <label>Продаж, грн за шт.<input name="sale_price" type="number" min="0" max="100000000" step="1" required placeholder="1 000"></label>
       <label>У дропера, грн за шт.<input name="cost_price" type="number" min="0" max="100000000" step="1" required placeholder="600"></label>
     </div>
-    <label>Вартість повернення, грн за посилку<input name="return_fee" type="number" min="0" max="100000000" step="1" placeholder="250" aria-describedby="fee-help"></label>
-    <p class="scope" id="fee-help">Порожнє поле — 250 грн. Для безкоштовного повернення введіть 0.</p>
+    <label>Вартість повернення, грн за посилку<input name="return_fee" type="number" min="0" max="100000000" step="1" placeholder="250"></label>
     <output class="calc" id="unit-profit" aria-live="polite"></output>
-    <p class="scope" id="historical" hidden>Нові ціни й тариф повернення діятимуть для нових заявок. Старі суми збережуться.</p>
     <p id="product-changed" class="change-warning" role="status" hidden>Товар уже змінили. Ваші правки залишилися у формі. Скопіюйте їх і відкрийте товар знову.</p>
     <p id="product-error" class="error" role="alert"></p>
     <div class="actions"><button type="button" class="secondary" id="cancel-product">Скасувати</button><button class="primary">Зберегти товар</button></div>
