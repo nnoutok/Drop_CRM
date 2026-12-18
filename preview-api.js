@@ -77,13 +77,13 @@
       return response({minutes:trackingMinutes});
     }
     if(url.pathname==='/api/sites'){
-      if(method==='GET')return response({sites});
+      if(method==='GET')return response({sites,links:sites.filter(s=>s.enabled&&s.product_id).map(({origin,product_id})=>({origin,product_id}))});
       const match=/^https:\/\/([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\.onrender\.com(?:\/(?:index\.html)?)?$/i.exec(input.url);
       if(!match)return response({message:'Вставте HTTPS-адресу лендінгу на onrender.com без параметрів.'},400);
       const origin=new URL(input.url).origin;
       let site=sites.find(s=>s.origin===origin);
       if(input.action==='connect'){
-        if(site)return response({message:'Сайт уже є у списку. Виберіть «Перевірити».'},409);
+        if(site)return response({code:'SITE_EXISTS',message:'Підключення вже існує.'},409);
         site={origin,name:input.name||match[1],source:'preview-'+match[1],version:1,enabled:true,title:'Товар із '+match[1],price:1290};
         sites.push(site);
       }else if(!site||input.version!==site.version)return response({message:'Список змінився.'},409);

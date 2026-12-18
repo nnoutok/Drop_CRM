@@ -75,6 +75,9 @@ test('Підключення додає один товар без заявки,
   const edited=(await call(path,{...item,name:'Primaveo',sale_price:2450,cost_price:1930},200,'PATCH')).product;
   const report=await call('products/sync',{});
   assert.deepEqual(report.links,[{origin:link.origin,product_id:item.id}]);
+  const settings=await call('sites');
+  assert.deepEqual(settings.links,report.links);
+  assert.ok(!JSON.stringify(settings).includes(link.fingerprint));
   assert.equal(report.results[0].created,false);
   assert.ok(!JSON.stringify(report).includes(link.fingerprint));
   assert.deepEqual((await call('products')).products,[edited]);

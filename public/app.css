@@ -216,10 +216,15 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:14px}.two{display:grid;gri
 #settings p{font-size:15px;margin:10px 0}
 #lead-list .table-wrap table{min-width:0}
 #lead-list .table-wrap td{font-size:14px}
-#rows a[href^="tel:"]{display:inline-block;white-space:nowrap;transform-origin:left center}
+#rows .contact-phone{display:flex;align-items:center;gap:5px;width:max-content}
+#rows .copy-phone{display:inline-grid;place-items:center;width:28px;height:28px;margin-block:-4px;flex:none;padding:0;border:0;border-radius:6px;background:transparent;color:#587297;font-size:16px;font-weight:700}
+#rows .copy-phone:hover{background:var(--soft);color:var(--blue)}
+#rows .copy-phone.copied{color:#137347;background:#eaf8f1}
+@media(max-width:960px){#rows .copy-phone{width:34px;height:34px}}
+#rows a[href^="tel:"]{display:inline-block;white-space:nowrap;position:relative}
 @media (hover:hover){
-  #rows a[href^="tel:"]:hover{
-    position:relative;z-index:2;transform:scale(1.65);
+  #rows a[href^="tel:"]:hover::after{
+    content:attr(data-number);position:absolute;pointer-events:none;left:0;bottom:100%;z-index:2;font-size:1.45em;
     background:white;border-radius:3px;box-shadow:0 0 0 2px white,0 2px 7px #172b4d30;
   }
 }
@@ -319,7 +324,6 @@ dialog label{grid-template-columns:minmax(0,1fr)}
 #delete-error:not(:empty){margin-bottom:14px}
 #confirm-delete{background:#ba3232}
 #confirm-delete:hover{background:#962424}
-#catalog-message:not(:empty){background:#edf8f1;color:#185c39;padding:10px 14px;border-radius:10px;margin-bottom:12px;overflow-wrap:anywhere}
 @container (min-width:901px) and (max-width:1020px){
   .catalog-table :is(th,td):first-child{width:26%}
   .catalog-table :is(th,td){padding-inline:5px}
@@ -718,3 +722,15 @@ summary.ad-hline span:first-child::before{content:"›";display:inline-block;col
 }
 
 html{scrollbar-gutter:stable}
+
+#site-list:empty[aria-busy="true"]{display:grid}
+#site-list:empty[aria-busy="true"]::before,
+#site-list:empty[aria-busy="true"]::after{content:"";box-sizing:border-box;height:77px;border-radius:14px;background:#fafbfd;border:1px solid var(--line)}
+.catalog-name>div{min-width:0;overflow-wrap:anywhere}
+.catalog-name>div:not(:has(.product-site))::after{content:"";display:block;height:20px}
+@container (max-width:850px){
+  #site-list:empty[aria-busy="true"]::before,#site-list:empty[aria-busy="true"]::after{height:125px}
+}
+@container (max-width:520px){
+  #site-list:empty[aria-busy="true"]::before,#site-list:empty[aria-busy="true"]::after{height:168px}
+}

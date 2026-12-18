@@ -209,7 +209,9 @@ export async function createCrmServer({env=process.env,store:given, demo=false, 
         return;
       }
       if(route==='/api/sites'&&method==='GET'){
-        return json(res,200,{sites:(await store.sites()).map(publicSite)});
+        const sites=await store.sites();
+        const links=sites.filter(s=>s.enabled&&s.product_id).map(({origin,product_id})=>({origin,product_id}));
+        return json(res,200,{sites:sites.map(publicSite),links});
       }
       if(route==='/api/sites'&&method==='POST'){
         if(demo)throw new AppError(403,'Зовнішні підключення у демо вимкнено.');
@@ -311,7 +313,7 @@ export async function createCrmServer({env=process.env,store:given, demo=false, 
     }catch(error){
       if(res.headersSent||res.destroyed)return res.destroy();
       if(!req.complete)res.setHeader('Connection','close');
-      json(res,error instanceof AppError?error.status:500,{ok:false,message:error instanceof AppError?error.message:'Не вдалося виконати дію. Спробуйте ще раз.'});
+      json(res,error instanceof AppError?error.status:500,{ok:false,code:error instanceof AppError?error.code:undefined,message:error instanceof AppError?error.message:'Не вдалося виконати дію. Спробуйте ще раз.'});
     }
   });
   server.requestTimeout=15000;server.headersTimeout=8000;server.keepAliveTimeout=5000;

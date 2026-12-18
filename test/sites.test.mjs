@@ -70,7 +70,9 @@ test('Admin pairing, scoped intake, deduplication, pause, resume and key rotatio
   assert.equal(result.status,200);
   const {site}=await result.json();
   assert.deepEqual(site,{name:'Магазин',source:siteSource(origin),origin,version:1,enabled:true});
-  assert.equal((await action('connect')).status,409);
+  const duplicate=await action('connect');
+  assert.equal(duplicate.status,409);
+  assert.equal((await duplicate.json()).code,'SITE_EXISTS');
   assert.equal((await action('check',1)).status,200);
   const rows=async()=> (await (await req('leads?scope=all',null,auth)).json()).leads;
   assert.equal((await rows()).length,0);

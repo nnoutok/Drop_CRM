@@ -4,7 +4,6 @@ import {initChecklist} from './checklist.js';
 (() => {
 'use strict';
 const $=s=>document.querySelector(s);
-const labels={new:'Нова',processing:'У роботі',completed:'Замовив',cancelled:'Не замовив',post_refused:'Відмова на пошті'};
 const state={queue:'new',page:1,total:0,leads:[],editing:null,demo:false,loaded:false,sequence:0,products:[],grouped:new Map(),view:"orders",tracking:false};
 const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function today(){
@@ -126,7 +125,7 @@ async function api(path,options={}){
   if(!res.ok){
     if(res.status===401&&path!=='/api/login')showLogin();
     const error=new Error(data.message||'Не вдалося виконати дію.');
-    error.status=res.status;
+    error.status=res.status;error.code=data.code;
     throw error;
   }
   if(options.method && options.method!=='GET' && /^\/api\/leads(?:\/|$)/.test(path))resetLists();
@@ -134,13 +133,14 @@ async function api(path,options={}){
 }
 const post=(path,value)=>api(path,{method:'POST',body:JSON.stringify(value)});
 const siteForm=$('#site-form'),siteList=$('#site-list'),siteMessage=$('#site-msg');
+let siteLoading=false;
 let siteItems=[],siteSequence=0,siteBusy=false,siteRetry='',siteMarkup='',siteLoadError=false;
 function saySite(message,kind=''){
   siteMessage.textContent=message;
   siteMessage.className=kind;
 }
 function resetSites(){
-  ++siteSequence;
+  ++siteSequence;siteLoading=false;siteList.removeAttribute('aria-busy');
   siteItems=[];siteBusy=false;siteRetry='';siteMarkup='';siteLoadError=false;
   siteList.replaceChildren();siteForm.reset();saySite('');
   toggleSiteControls(false);
@@ -174,13 +174,18 @@ function drawSites(){
   if(html!==siteMarkup){siteList.innerHTML=html;siteMarkup=html;}
 }
 async function refreshSites(){
-  if(!state.loaded||state.view!=='settings'||siteBusy)return;
-  const seq=++siteSequence;
-  if(!siteMarkup)saySite('Завантажуємо підключення…');
+  if(!state.loaded||siteLoading||siteBusy)return;
+  const seq=++siteSequence,importAtStart=importSequence;
+  siteLoading=true;
+  siteList.setAttribute('aria-busy','true');
   try{
     const data=await api('/api/sites');
     if(seq!==siteSequence)return;
     siteItems=data.sites;
+    if(data.links&&importSequence===importAtStart&&!importButton.disabled){
+      productLinks=data.links;
+      if(state.products.length)renderCatalog();
+    }
     if(siteLoadError||!siteMarkup)saySite('');
     siteLoadError=false;
     drawSites();
@@ -188,6 +193,8 @@ async function refreshSites(){
     if(seq!==siteSequence)return;
     siteLoadError=true;
     saySite(e.message,'error');
+  }finally{
+    if(seq===siteSequence){siteLoading=false;siteList.removeAttribute('aria-busy');}
   }
 }
 async function manageSite(action,site){
@@ -195,6 +202,7 @@ async function manageSite(action,site){
   if(action==='delete'&&!window.confirm('Видалити підключення '+site.origin+' з CRM?\n\nНові заявки з цього сайту перестануть надходити в CRM. Сам сайт, попередні заявки, замовлення й товари залишаться.'))return;
   if(action==='reconnect'&&!window.confirm('Замінити ключ і ввімкнути передачу з '+site.origin+'? Переконайтеся, що це ваш сайт.'))return;
   const seq=++siteSequence;
+  siteLoading=false;siteList.removeAttribute('aria-busy');
   siteBusy=true;toggleSiteControls(true);
   const input=site?{url:site.origin,version:site.version}:{url:$('#site-url').value.trim()};
   saySite(action==='delete'?'Видаляємо підключення…':action==='pause'?'Призупиняємо передачу…':'Перевіряємо підключення…');
@@ -215,6 +223,12 @@ async function manageSite(action,site){
     drawSites();
   }catch(e){
     if(seq!==siteSequence)return;
+    if(action==='connect'&&e.code==='SITE_EXISTS'){
+      saySite('');
+      siteForm.reset();
+      requestSync();
+      return;
+    }
     saySite(e.message,'error');
     if(site&&e.status===409&&e.message.includes('Ключ сайту змінився')){
       siteRetry=site.origin;drawSites();
@@ -240,7 +254,6 @@ function showLogin(){
   if(dateDialog.open)dateDialog.close();
   if(quickTtn.open)quickTtn.close();
   period={key:'all'};fromReport=false;statsRows=[];orderOutcome='';analyticsOutcome='';
-  $('#catalog-message').textContent='';
   ++importSequence;productLinks=[];importButton.disabled=false;importStatus.textContent='';
   form.reset();productForm.reset();$('#search').value='';$('#find-product').value='';state.queue='new';state.page=1;
   $('#sales-report').replaceChildren();$('#products').replaceChildren();$('#lead-info').replaceChildren();
@@ -255,8 +268,10 @@ function showWorkspace(s){
     request:(method,data)=>api('/api/checklist',{method,...(data?{body:JSON.stringify(data)}:{})})
   });
   importButton.hidden=state.demo&&!isPreview;
+  syncStatus('Оновлення…',true);
   $('#loading').hidden=true;$('#login').hidden=true;$('#workspace').hidden=false;$('#account').hidden=false;
   $('#username-label').textContent=s.username||'Адміністратор';$('#demo').hidden=!s.demo;$('#logout').hidden=s.demo;state.loaded=true;selectView(isPreview?"analytics":"orders");startSync();load();
+  refreshSites();syncTrackingInterval();
   warmQueue('completed');
   if(isPreview)warmQueue('new');
 }
@@ -291,6 +306,30 @@ const editIcon='<svg aria-hidden="true" focusable="false" width="19" height="19"
 function formatPhone(phone){
   return String(phone??'').replace(/^(\+380)(\d{2})(\d{3})(\d{2})(\d{2})$/,'$1 $2 $3 $4 $5');
 }
+const phoneIcon='<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h1"/></svg>';
+async function copyPhone(button){
+  const link=button.previousElementSibling;
+  const phone=link.getAttribute('href').slice(4).replace(/\s/g,'');
+  const title='Копіювати номер телефону';
+  try{
+    await navigator.clipboard.writeText(phone);
+    button.classList.add('copied');
+    button.textContent='✓';
+    button.title='Скопійовано';
+  }catch{
+    window.getSelection().selectAllChildren(link);
+    button.textContent='!';
+    button.title='Скопіюйте виділений номер вручну';
+  }
+  button.setAttribute('aria-label',button.title);
+  clearTimeout(button.restoreTimer);
+  button.restoreTimer=setTimeout(()=>{
+    button.classList.remove('copied');
+    button.innerHTML=phoneIcon;
+    button.title=title;
+    button.setAttribute('aria-label',title);
+  },1600);
+}
 function renderRows(leads){
   state.leads=leads;
   const completed=['completed','received','transit','pending','post_refused'].includes(state.queue)||Object.hasOwn(outcomeLabels,state.queue);
@@ -301,7 +340,8 @@ function renderRows(leads){
   $('#rows').innerHTML=leads.map(l=>{
     const date=new Date(l.created_at).toLocaleString('uk-UA',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
     const details=showLanding?'<small>'+escape(l.landing)+' · '+l.quantity+' шт.</small>':'';
-    return '<tr><td><strong>'+escape(l.name)+'</strong><small><a href="tel:'+escape(l.phone)+'">'+escape(formatPhone(l.phone))+'</a></small></td>'+
+    return '<tr><td><strong>'+escape(l.name)+'</strong><small class="contact-phone"><a data-number="'+escape(formatPhone(l.phone))+'" href="tel:'+escape(l.phone)+'">'+escape(formatPhone(l.phone))+'</a>'+
+      '<button type="button" class="copy-phone" title="Копіювати номер телефону" aria-label="Копіювати номер телефону">'+phoneIcon+'</button></small></td>'+
       '<td><strong>'+escape(productById(l.product_id)?.name||l.product)+'</strong>'+details+(completed?'':deliveryLine(l))+'</td>'+
       amountCell(l)+'<td>'+escape(date)+'</td>'+
       '<td><div class="row-actions"><button type="button" class="secondary edit-lead" data-id="'+escape(l.id)+'" title="Редагувати" '+
@@ -335,7 +375,7 @@ function renderStats(all){
   statsRows=all;
   if(state.view==='ads')ads.render();
   if(dateDialog.open)markDraft();
-  if(state.view==='settings')refreshSites();
+  if(siteMarkup&&!siteBusy)drawSites();
   const counts={new:0,completed:0};
   for(const row of all)if(Object.hasOwn(counts,row.status))counts[row.status]+=Number(row.total);
   $('#m-new').textContent=counts.new;
@@ -407,6 +447,7 @@ async function load(){
   syncing=true;
   clearTimeout(pending);pending=null;
   const seq=++state.sequence,p=query(),error=$('#page-error');
+  if(state.view==='settings')refreshSites();
   const opened=dialog.open?state.editing:null;
   if(state.view==='orders')selectView('orders');
   const key=p?.toString(),cache=lists;
@@ -857,7 +898,7 @@ function editProduct(p=null){
   calculateProduct();productDialog.showModal();productDialog.scrollTop=0;
 }
 const deleteDialog=$('#delete-dialog'),confirmDelete=$('#confirm-delete');
-let deleting=null,catalogMessageTimer;
+let deleting=null;
 $('#products').onclick=e=>{
   const button=e.target.closest('[data-edit],[data-delete]');
   if(!button)return;
@@ -888,10 +929,6 @@ confirmDelete.onclick=async()=>{
     deleteDialog.close();
     state.products=state.products.filter(p=>p.id!==item.id);
     renderCatalog();
-    const msg=$('#catalog-message');
-    msg.textContent='Товар «'+item.name+'» видалено з каталогу.';
-    clearTimeout(catalogMessageTimer);
-    catalogMessageTimer=setTimeout(()=>{msg.textContent='';},4000);
     $('#find-product').focus({preventScroll:true});
     await load();
   }catch(error){
@@ -1069,7 +1106,6 @@ ttnForm.onsubmit=async e=>{
     await api('/api/leads/'+lead.id,{method:'PATCH',body:JSON.stringify({ttn,status,notes,version})});
     if(!state.loaded||ttnLead!==lead)return;
     quickTtn.close();
-    showMoveMessage('ТТН збережено.');
     await load();
   }catch(error){
     if(!state.loaded||ttnLead!==lead)return;
@@ -1085,6 +1121,7 @@ $('#add').addEventListener('click',()=>openLead());
 $('#rows').addEventListener('click',async e=>{
   const button=e.target.closest('button');
   if(!button)return;
+  if(button.classList.contains('copy-phone'))return copyPhone(button);
   const lead=state.leads.find(l=>l.id===(button.dataset.id||button.dataset.change||button.dataset.ttn));
   if(!lead||moving.has(lead.id))return;
   if(button.dataset.ttn){openTtn(lead);return;}
@@ -1099,8 +1136,9 @@ $('#rows').addEventListener('click',async e=>{
   try{
     await api('/api/leads/'+lead.id,{method:'PATCH',body:JSON.stringify({status,notes:lead.notes,version:lead.version})});
     if(!state.loaded)return;
-    const notices={completed:'Заявку перенесено в «Замовлення». Продаж зарахуємо після отримання.',cancelled:'Заявка в розділі «Аналітика» → «Не замовили».',new:'Заявку повернуто в нові.'};
-    showMoveMessage(notices[status],status);
+    const notices={cancelled:'Заявка в розділі «Аналітика» → «Не замовили».',new:'Заявку повернуто в нові.'};
+    if(notices[status])showMoveMessage(notices[status],status);
+    else $('#move-message').textContent='';
   }catch(err){
     moving.delete(lead.id);
     if(err.status===409)await load();
@@ -1138,9 +1176,9 @@ form.addEventListener('submit',async e=>{
       if(common.status==='completed'){period={key:'all'};orderOutcome='';}
       selectQueue(common.status);
     }else{
-      if(changed) showMoveMessage(common.status==='post_refused'
-        ?'Відмову на пошті враховано. Вартість повернення — '+cash(savedLead.return_fee??refusalFee)+'.'
-        :'Збережено статус «'+labels[common.status]+'».',common.status);
+      if(changed&&common.status==='post_refused'){
+        showMoveMessage('Відмову на пошті враховано. Вартість повернення — '+cash(savedLead.return_fee??refusalFee)+'.',common.status);
+      }else if(changed)$('#move-message').textContent='';
       lastQuery=null;load();
     }
   }catch(err){$('#form-error').textContent=err.message;}
