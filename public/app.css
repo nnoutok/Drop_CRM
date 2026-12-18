@@ -716,3 +716,5 @@ summary.ad-hline span:first-child::before{content:"›";display:inline-block;col
   .ad-money span{padding-right:9px}
   .ad-actions,.ad-actions button{width:100%}
 }
+
+html{scrollbar-gutter:stable}

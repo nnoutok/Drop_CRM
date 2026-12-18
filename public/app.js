@@ -27,7 +27,7 @@ function selectedDates(selection=period){
   return {from,to};
 }
 function query(){
-  if(state.view!=='orders')return new URLSearchParams({scope:'all',status:'new',page:'1'});
+  if(state.view!=='orders')return null;
   const dates=state.queue==='completed'||fromReport?selectedDates():null;
   const selection=canFilterOutcome()&&orderOutcome?{outcome:orderOutcome}:{[fromReport?'outcome':'status']:state.queue};
   const query=$('#search').value.trim();
@@ -129,6 +129,7 @@ async function api(path,options={}){
     error.status=res.status;
     throw error;
   }
+  if(options.method && options.method!=='GET' && /^\/api\/leads(?:\/|$)/.test(path))resetLists();
   return data;
 }
 const post=(path,value)=>api(path,{method:'POST',body:JSON.stringify(value)});
@@ -230,7 +231,7 @@ siteList.addEventListener('click',e=>{
 function showLogin(){
   ads.reset();
   checklistController?.dispose();checklistController=null;
-  resetSites();
+  resetSites();resetLists();
   stopSync();syncing=false;clearTimeout(timer);
   lastQuery=null;state.loaded=false;state.sequence++;$('#workspace').hidden=true;$('#account').hidden=true;$('#login').hidden=false;$('#loading').hidden=true;
   $('#rows').replaceChildren();state.leads=[];state.products=[];state.grouped.clear();
@@ -256,6 +257,8 @@ function showWorkspace(s){
   importButton.hidden=state.demo&&!isPreview;
   $('#loading').hidden=true;$('#login').hidden=true;$('#workspace').hidden=false;$('#account').hidden=false;
   $('#username-label').textContent=s.username||'Адміністратор';$('#demo').hidden=!s.demo;$('#logout').hidden=s.demo;state.loaded=true;selectView(isPreview?"analytics":"orders");startSync();load();
+  warmQueue('completed');
+  if(isPreview)warmQueue('new');
 }
 const listTitles = { new:'Нові заявки', completed:'Замовлення', processing:'Заявки в роботі', cancelled:'Не замовили', post_refused:'Відмови й повернення',
   received:'Завершені замовлення',transit:'Замовлення в процесі',pending:'Без підтвердження відправлення','':'Усі заявки' };
@@ -375,6 +378,29 @@ function renderAnalytics(all,fullReport){
   }).join('')+'</svg>';
   $('#sources-summary').innerHTML=[...bySource].sort((a,b)=>b[1]-a[1]).map(([name,total])=>'<div class="source-line"><span>'+escape(name)+'</span><strong>'+total+'</strong></div>').join('')||'<p class="empty">Поки немає заявок.</p>';
 }
+// Only keep the first page of each sidebar queue, scoped to this login and exact filters.
+let lists=new Map();
+function resetLists(){lists=new Map();}
+async function warmQueue(status){
+  const cache=lists;
+  const p=new URLSearchParams({scope:'all',status,q:'',page:'1'});
+  try{
+    const list=await api('/api/leads?'+p);
+    if(cache===lists&&!cache.has(status))cache.set(status,{key:p.toString(),list});
+  }catch{ /* A normal tab load retries and reports any error. */ }
+}
+function displayList(list,p,redraw){
+  state.total=list.total;
+  if(redraw)renderRows(list.leads);
+  const pages=Math.max(1,Math.ceil(list.total/leadPageSize));
+  const count=$('#list-count');
+  const countText=numbers.format(state.total);
+  count.title=(p.get('q')?'Збігів за пошуком — ':p.has('from')?'Заявок за період — ':'Заявок у розділі — ')+countText;
+  if(count.textContent!==countText)count.textContent=countText;
+  $('.pagination').hidden=state.total<leadPageSize;
+  $('#page-label').textContent='Сторінка '+state.page+' із '+pages;
+  $('#prev').disabled=state.page<=1;$('#next').disabled=state.page>=pages;
+}
 async function load(){
   if(!state.loaded)return;
   if(state.view==='checklist')checklistController?.refresh();
@@ -383,8 +409,14 @@ async function load(){
   const seq=++state.sequence,p=query(),error=$('#page-error');
   const opened=dialog.open?state.editing:null;
   if(state.view==='orders')selectView('orders');
-  const key=p.toString();
-  if(lastQuery!==key){
+  const key=p?.toString(),cache=lists;
+  const status=p?.get('status');
+  const remember=state.page===1&&!p?.get('q')&&(status==='new'||status==='completed');
+  const saved=remember&&cache.get(status);
+  if(p&&lastQuery!==key&&saved?.key===key){
+    displayList(saved.list,p,true);
+    lastQuery=key;
+  }else if(p&&lastQuery!==key){
     renderRows([]);
     $('#empty').hidden=true;
     $('#list-count').textContent='…';
@@ -400,10 +432,10 @@ async function load(){
       warnings.push(label+' — '+e.message);
       return null;
     });
-    const [list,stats,inventory]=await Promise.all([api('/api/leads?'+p),
+    const [list,stats,inventory]=await Promise.all([p?api('/api/leads?'+p):null,
       optional('/api/stats?scope=all','Аналітика'),optional('/api/products','Каталог')]);
     if(seq!==state.sequence)return;
-    let fresh=opened&&list.leads.find(l=>l.id===opened.id);
+    let fresh=opened&&list?.leads.find(l=>l.id===opened.id);
     // The edited row may move to another page or leave the current filter.
     if(!fresh&&opened&&dialog.open&&opened===state.editing&&!isPreview){
       fresh=(await api('/api/leads/'+opened.id)).lead;
@@ -411,25 +443,21 @@ async function load(){
     }
     error.hidden=!warnings.length;
     error.textContent=warnings.join(' ');
-    const pages=Math.max(1,Math.ceil(list.total/leadPageSize));
-    if(state.page>pages){state.page=pages;return load();}
+    if(list&&state.page>Math.max(1,Math.ceil(list.total/leadPageSize))){
+      state.page=Math.max(1,Math.ceil(list.total/leadPageSize));return load();
+    }
     const catalogChanged=!!inventory&&JSON.stringify(state.products)!==JSON.stringify(inventory.products);
-    const rowsChanged=catalogChanged||(inventory&&inventory.tracking!==state.tracking)||JSON.stringify(state.leads)!==JSON.stringify(list.leads);
+    const rowsChanged=catalogChanged||(inventory&&inventory.tracking!==state.tracking)||(list&&JSON.stringify(state.leads)!==JSON.stringify(list.leads));
     if(inventory){state.products=inventory.products;state.tracking=inventory.tracking;}
-    state.total=list.total;
-    if(rowsChanged||!list.leads.length)renderRows(list.leads);
+    if(list){
+      if(remember&&cache===lists)cache.set(status,{key,list});
+      displayList(list,p,rowsChanged||!list.leads.length);
+    }else lastQuery=null;
     if(stats){
       ads.update(stats);
       renderStats(stats.rows);
     }else if(catalogChanged)renderCatalog();
     syncDialogs(fresh,catalogChanged);
-    const count=$('#list-count');
-    const countText=numbers.format(state.total);
-    count.title=(p.get('q')?'Збігів за пошуком — ':p.has('from')?'Заявок за період — ':'Заявок у розділі — ')+countText;
-    if(count.textContent!==countText)count.textContent=countText;
-    $('.pagination').hidden=state.total<leadPageSize;
-    $('#page-label').textContent='Сторінка '+state.page+' із '+pages;
-    $('#prev').disabled=state.page<=1;$('#next').disabled=state.page>=pages;
     if(warnings.length)syncStatus('Заявки оновлено · частина даних недоступна',true);
     else syncStatus((isPreview?'Демо · ':'Автооновлення · ')+new Date().toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit',second:'2-digit'}));
   }catch(e){
@@ -728,7 +756,7 @@ async function syncProducts(automatic){
   const seq=++importSequence;
   importButton.disabled=true;
   importStatus.className='';
-  importStatus.textContent='Перевіряємо підключені сайти…';
+  importStatus.textContent=automatic?'':'Перевіряємо підключені сайти…';
   try{
     const {active,results,links}=await api('/api/products/sync',{method:'POST',body:JSON.stringify({automatic}),signal:AbortSignal.timeout(120000)});
     if(seq!==importSequence)return;
@@ -736,7 +764,7 @@ async function syncProducts(automatic){
     const added=results.filter(r=>r.created).length,updated=results.filter(r=>r.updated).length;
     const issues=results.filter(r=>r.error).map(r=>r.origin+' — '+r.error);
     const messages=[];
-    if(!active)messages.push('Підключіть лендінг у «Налаштуваннях», щоб товари додавалися автоматично.');
+    if(!automatic&&!active)messages.push('Підключіть лендінг у «Налаштуваннях», щоб товари додавалися автоматично.');
     if(added)messages.push('Додано товарів — '+added+'.');
     if(updated)messages.push('Заповнено відсутні ціни продажу ('+updated+').');
     if(issues.length)importStatus.className='warning';
