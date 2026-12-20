@@ -46,7 +46,15 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:14px}.two{display:grid;gri
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 .insights{display:grid;grid-template-columns:1.7fr 1fr;gap:14px;margin:18px 0 22px}
 .insight{padding:20px;min-width:0}.insight p{font-size:13px;margin:3px 0 14px}
-.chart svg{display:block;width:100%;height:145px}.chart rect{fill:#4b79df}.chart text{fill:#566276;font-size:12px}
+.chart{overflow-x:auto}
+.chart-plot{min-width:min-content;max-width:680px;margin:auto}
+.chart-bars{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;height:119px}
+.chart-column{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px}
+.chart-column strong{padding:0 4px;font-size:14px;line-height:20px;font-variant-numeric:tabular-nums}
+.chart-bars:has(:nth-child(21)) strong{padding:0 1px;font-size:12px}
+.chart-bar{width:70%;background:#4b79df;border-radius:3px}
+.chart-dates{display:flex;justify-content:space-between;padding-top:9px;color:var(--muted);font-size:12px;line-height:17px}
+.chart-dates span:only-child{margin:auto}
 .source-line{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}.source-line:last-child{border:0}.source-line strong{color:var(--blue)}
 @media(max-width:760px){.insights{grid-template-columns:1fr;gap:9px}.insight{padding:15px}}
 @media(max-width:960px){

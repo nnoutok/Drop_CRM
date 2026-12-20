@@ -410,12 +410,18 @@ function renderAnalytics(all,fullReport){
     const index=Math.floor((Date.parse(day)-Date.parse(first))/86400000/step);
     buckets[Math.min(buckets.length-1,index)].total+=count;
   }
-  const max=Math.max(1,...buckets.map(b=>b.total)),width=500/Math.max(1,buckets.length);
-  $('#chart').innerHTML='<svg viewBox="0 0 500 135" role="img" aria-label="Динаміка заявок '+escape(periodText)+'">'+buckets.map((b,i)=>{
-    const h=95*b.total/max,x=i*width+width*.15;
-    return '<g><title>'+escape(b.label)+': '+b.total+'</title><rect x="'+x+'" y="'+(104-h)+'" width="'+(width*.7)+'" height="'+h+'" rx="3"/>'+
-      (i===0||i===buckets.length-1?'<text x="'+(i===0?2:498)+'" y="128" text-anchor="'+(i===0?'start':'end')+'">'+escape((i===0?first:last).split('-').reverse().join('.'))+'</text>':'')+'</g>';
-  }).join('')+'</svg>';
+  const max=Math.max(1,...buckets.map(b=>b.total));
+  const dateLabel=day=>escape(day.split('-').reverse().join('.'));
+  $('#chart').innerHTML='<div class="chart-plot" role="group" aria-label="Динаміка заявок '+escape(periodText)+'">'+
+    '<div class="chart-bars">'+buckets.map(b=>
+      '<div class="chart-column" title="'+escape(b.label)+': '+b.total+'">'+
+      '<strong>'+b.total+'</strong><div class="chart-bar"></div></div>'
+    ).join('')+'</div>'+
+    '<div class="chart-dates"><span>'+dateLabel(first)+'</span>'+
+    (first===last?'':'<span>'+dateLabel(last)+'</span>')+'</div></div>';
+  $('#chart').querySelectorAll('.chart-bar').forEach((bar,i)=>{
+    bar.style.height=95*buckets[i].total/max+'px';
+  });
   $('#sources-summary').innerHTML=[...bySource].sort((a,b)=>b[1]-a[1]).map(([name,total])=>'<div class="source-line"><span>'+escape(name)+'</span><strong>'+total+'</strong></div>').join('')||'<p class="empty">Поки немає заявок.</p>';
 }
 // Only keep the first page of each sidebar queue, scoped to this login and exact filters.
