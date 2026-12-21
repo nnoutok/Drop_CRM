@@ -2,8 +2,28 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {createCrmServer} from '../server.mjs';
-import {addStats,deliveryDetail,outcomeFor,summarize} from '../public/analytics.js';
+import {addStats,deliveryDetail,outcomeFor,summarize,payoutSummary} from '../public/analytics.js';
 import {supabaseStore} from '../lib/store.mjs';
+
+test('Виплати за отримані посилки залежать від галочки, реклама й повернення зменшують лише чистий прибуток',()=>{
+  const rows=[
+    {outcome:'received',total:2,paid:2,profit:1798},
+    {outcome:'received',total:49,profit:46261},
+    {outcome:'post_refused',total:13,return_fee:250}
+  ].map(row=>({units:row.total,incomplete:0,...row}));
+  const {paid,unpaid}=payoutSummary(rows);
+  assert.deepEqual(paid,{count:2,amount:1798});
+  assert.deepEqual(unpaid,{count:49,amount:46261});
+  assert.equal(summarize(rows).money.profit,44809);
+  const {money}=summarize(rows,[{items:{p:98050}}]);
+  assert.equal(money.profit,paid.amount+unpaid.amount-980.50-3250);
+  assert.deepEqual(payoutSummary(rows),{paid,unpaid});
+  assert.deepEqual(payoutSummary([rows[2]]).unpaid,{count:0,amount:0});
+  const marked=rows.map(row=>row.outcome==='received'?{...row,paid:row.total}:row);
+  assert.deepEqual(payoutSummary(marked),{paid:{count:51,amount:48059},unpaid:{count:0,amount:0}});
+  assert.equal(summarize(marked).money.profit,44809);
+  assert.equal(payoutSummary([...rows,{...rows[1],incomplete:1}]).unpaid.amount,null);
+});
 
 test('Відмова на пошті, виправлення, доставка та повторні перевірки однієї ТТН',async t=>{
   const env={CRM_USERNAME:'test',CRM_PASSWORD:'local-example-only',CRM_DB_PATH:':memory:',CRM_INGEST_TOKEN:'x'.repeat(40)};

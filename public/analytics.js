@@ -84,6 +84,19 @@ export function addStats(groups,leads){
   return groups;
 }
 
+const returnCost=row=>row.total*(row.return_fee??refusalFee);
+export function payoutSummary(rows){
+  const paid={count:0,amount:0},unpaid={count:0,amount:0};
+  for(const row of rows){
+    if(row.outcome!=='received')continue;
+    // addStats groups received shipments separately by payment status.
+    const group=row.paid?paid:unpaid;
+    group.count+=row.total;
+    if(row.incomplete||row.profit==null)group.amount=null;
+    else if(group.amount!==null)group.amount+=row.profit;
+  }
+  return {paid,unpaid};
+}
 function amounts(){
   return {received:0,units:0,sales:0,costs:0,profit:0,refusals:0,loss:0,incomplete:0,
     hasSales:false,hasCosts:false,transit:0,inTransit:0,hasTransitAmount:false,missingTransit:0,
@@ -92,7 +105,7 @@ function amounts(){
 function addAmounts(a,row){
   if(row.outcome==='post_refused'){
     a.refusals+=row.total;
-    const loss=row.total*(row.return_fee??refusalFee);
+    const loss=returnCost(row);
     a.loss+=loss;
     a.profit-=loss;
   }else if(row.outcome==='transit'){

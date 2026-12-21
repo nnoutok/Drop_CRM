@@ -97,12 +97,13 @@ export function initAds({api,state,today,stamp,cash,escape,load}){
     if(next!==key){
       key=next;
       $('#ad-items').innerHTML=[...catalog].map(([id,name])=>
-        '<div class="ad-row"><div><div class="ad-product-name"><strong>'+escape(name)+'</strong>'+
-        '<button type="button" class="ad-history-btn" data-ad-history="'+escape(id)+'" aria-haspopup="dialog" title="Історія витрат" aria-label="Історія витрат — '+escape(name)+'">'+
-        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3.4 10a9 9 0 1 1 1.5 7M12 7v5l3.5 2"/></svg></button></div>'+
+        '<div class="ad-row"><div><strong class="ad-product-name">'+escape(name)+'</strong>'+
         (values[id]!=null&&!error?'<div class="ad-saved">'+cash(values[id]/100)+
           ' <button type="button" data-ad-edit="'+escape(id)+'">'+(editing===id?'Скасувати':'Редагувати')+'</button></div>':'')+
-        '</div><label class="ad-money">'+
+        '</div>'+
+        '<button type="button" class="ad-history-btn" data-ad-history="'+escape(id)+'" aria-haspopup="dialog" title="Історія витрат" aria-label="Історія витрат — '+escape(name)+'">'+
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3.4 10a9 9 0 1 1 1.5 7M12 7v5l3.5 2"/></svg><span>Історія витрат</span></button>'+
+        '<label class="ad-money">'+
         '<input data-id="'+escape(id)+'" aria-label="'+(editing===id?'Нова сума за день':'Додати витрати')+' — '+escape(name)+'" inputmode="decimal" autocomplete="off" '+
         'pattern="[0-9]{1,9}([.,][0-9]{1,2})?" title="Введіть невід’ємну суму з точністю до копійок" placeholder="0,00"><span>₴</span></label>'+
         '<span class="ad-count"></span><span class="ad-lifetime"></span><span class="ad-price"></span></div>'
@@ -124,20 +125,20 @@ export function initAds({api,state,today,stamp,cash,escape,load}){
     let extra=$('#ad-other');
     if(other&&!extra){
       extra=document.createElement('div');extra.id='ad-other';extra.className='ad-row';
-      extra.innerHTML='<strong>Без прив’язки до товару</strong><span>—</span><span></span><span class="ad-lifetime">—</span><span>—</span>';
+      extra.innerHTML='<strong>Без прив’язки до товару</strong><span class="ad-history-empty">—</span><span>—</span><span class="ad-count"></span><span class="ad-lifetime">—</span><span>—</span>';
       $('#ad-items').append(extra);
     }
-    if(other)extra.children[2].textContent=other;
+    if(other)extra.querySelector('.ad-count').textContent=other;
     else extra?.remove();
     totals();
   }
   function totals(){
-    let sum=0,count=Number($('#ad-other')?.children[2].textContent||0);
+    let sum=0,count=Number($('#ad-other .ad-count')?.textContent||0);
     const values=saved.get(day)?.items||{};
     const draft=drafts.get(day),conflict=draft&&draft.version!==version();
     let pending=0,valid=true;
     for(const el of inputs()){
-      const row=el.closest('.ad-row'),n=Number(row.children[2].textContent);
+      const row=el.closest('.ad-row'),n=Number(row.querySelector('.ad-count').textContent);
       const v=values[el.dataset.id];
       row.lastElementChild.textContent=error?'—':price(v??0,n);
       row.lastElementChild.title=!n?'Немає заявок за день':v==null?'Витрати ще не внесено':cash(v/100)+' / '+n;
@@ -164,7 +165,7 @@ export function initAds({api,state,today,stamp,cash,escape,load}){
   form.onclick=e=>{
     const historyButton=e.target.closest('[data-ad-history]');
     if(historyButton){
-      showHistory(historyButton.dataset.adHistory,historyButton.previousElementSibling.textContent);
+      showHistory(historyButton.dataset.adHistory,historyButton.closest('.ad-row').querySelector('.ad-product-name').textContent);
       return;
     }
     const button=e.target.closest('[data-ad-edit]');

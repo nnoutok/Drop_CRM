@@ -1,5 +1,5 @@
 import {initAds} from './ads.js';
-import {leadPageSize,outcomeFor,deliveryDetail,deliveryGroups,refusalFee,summarize} from './analytics.js';
+import {leadPageSize,outcomeFor,deliveryDetail,deliveryGroups,refusalFee,summarize,payoutSummary} from './analytics.js';
 import {initChecklist} from './checklist.js';
 (() => {
 'use strict';
@@ -316,6 +316,7 @@ siteList.addEventListener('click',e=>{
   if(button)manageSite(button.dataset.action,siteItems[Number(button.dataset.site)]);
 });
 function showLogin(){
+  hideScreenHint();
   hideRecipient();
   retrySequence++;clearTimeout(retryTimer);retryTimer=null;retryRunning=false;$('#retry-bar').hidden=true;
   ads.reset();
@@ -423,12 +424,123 @@ function hideRecipient(){
   recipientPopup.hidden=true;
   recipientPopup.replaceChildren();
 }
+const infoIcon='<svg width="25" height="25" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'+
+    '<circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.5"/>'+
+    '<circle cx="13.5" cy="6.8" r="1.9"/><path d="M8.5 11.2Q10.3 9 12.4 9C14.1 9 14.7 10 14.1 12L12.7 16.3Q12.3 18 15.1 15.6L15.6 16.2Q13.5 19.1 11 19.1C9.2 19.1 8.7 18 9.3 16L10.7 11.7Q11.1 10.1 9 11.8Z"/></svg>';
+const screenInfo=$('#screen-info'),screenHint=$('#screen-hint');
+screenInfo.innerHTML=infoIcon;
+const screenTips={
+  new:[
+    ['Пошук і створення','Заявки з підключених лендінгів з’являються автоматично. Шукайте за ім’ям, телефоном або товаром. Для замовлення з іншого джерела натисніть «Нова заявка».'],
+    ['Контакти','Натисніть номер для дзвінка або значок поруч, щоб скопіювати його. Олівець відкриває картку з товаром, джерелом, рекламними мітками та коментарем.'],
+    ['Дані отримувача','Покупець і отримувач можуть бути різними людьми. Виберіть населений пункт зі списку, потім знайдіть відділення за номером чи адресою. Зміна міста очищає відділення. Якщо довідник недоступний, введіть адресу вручну.'],
+    ['Швидкий перегляд','Після збереження хоча б одного поля отримувача біля олівця з’явиться ⓘ. Наведіть на неї, щоб переглянути заповнені дані.'],
+    ['Після дзвінка','«Замовив» переносить заявку в «Замовлення». «Не замовив» залишає її в аналітиці без витрат на повернення. Якщо рішення ще немає, виберіть у картці «У роботі».'],
+    ['Тестові заявки','Дія «Видалити як тестову» доступна для кожної збереженої заявки. Після підтвердження запис назавжди зникне зі списків і звітів. Повідомлення в Telegram залишиться.']
+  ],
+  completed:[
+    ['Знайти замовлення','Шукайте за ім’ям, телефоном або товаром. У фільтрах оберіть дати надходження заявок, статус доставки чи виплати. «Усі» показує також замовлення без підтвердженого статусу.'],
+    ['Додати ТТН','Натисніть «Немає ТТН» або олівець. Введіть 14 цифр і збережіть. У картці можна перевірити статус вручну. Заміна номера скине позначку виплати.'],
+    ['Доставка','«У дорозі» охоплює й створені накладні. «Прибуло у відділення» означає, що клієнт ще не забрав посилку. Продаж зараховується після підтвердження отримання.'],
+    ['Відмови','Відмови, незабрані відправлення й повернення входять до одного фільтра. CRM віднімає вартість повернення один раз за посилку. Суперечливі статуси потребують перевірки.'],
+    ['Помилки оновлення','Сервер перевіряє активні ТТН за розкладом. Після підтвердженого отримання автоматичні перевірки припиняються. «Оновити» повторює перевірку ТТН із помилками по черзі.'],
+    ['Виплата дропера','Для отриманої посилки поставте галочку, коли дропер переказав гроші. Щоб зняти її, натисніть тричі поспіль. Галочка переносить маржу між групами виплат і не змінює прибутку.']
+  ],
+  catalog:[
+    ['Картка товару','Знайдіть товар за назвою, відкрийте олівцем або створіть новий. Укажіть ціну продажу та закупівлі за одну штуку, а вартість повернення — за посилку.'],
+    ['Імпорт із сайтів','Імпорт додає відсутні товари з активних лендінгів. Після імпорту перевірте назву, ціну й заповніть закупівлю, щоб CRM могла порахувати маржу.'],
+    ['Ціни та продажі','Різниця за штуку дорівнює ціні продажу мінус закупівля. У заявці зберігаються її власні ціни. Зміна картки не переписує старі продажі.'],
+    ['Підсумки за весь час','«Продано» рахує одиниці отриманих товарів. Прибуток враховує їхню маржу, витрати на повернення та рекламу товару.'],
+    ['Об’єднання','Для одного товару з різних сайтів виберіть основну картку й дублікат. Перевірте напрямок перенесення. Заявки та сайти перейдуть до основної картки, рекламні суми за однакові дати додадуться.'],
+    ['Видалення','Старі заявки й ціни залишаться у звітах. Щоб історія дубліката перейшла до іншого товару, спочатку об’єднайте картки.']
+  ],
+  ads:[
+    ['Вибір дня','Перемикайте день стрілками, календарем або кнопками «Сьогодні» й «Вчора». Показники вгорі стосуються вибраного дня.'],
+    ['Додати витрати','Уведіть додаткову суму біля товару й натисніть «Зберегти витрати». Якщо вже збережено 300 грн і додати 50 грн, за день буде 350 грн.'],
+    ['Виправити суму','Натисніть «Редагувати» під товаром і введіть повну суму за день. Щоб відмовитися від незбережених правок, завантажте збережені дані.'],
+    ['За період','Виберіть товар, дати й загальну суму. CRM розподілить її між днями включно, залишкові копійки додасть до перших днів. Перевірте «Було» й «Буде». Після підтвердження нові суми замінять попередні.'],
+    ['Ціна заявки','Денні витрати діляться на кількість заявок за цей день. Для окремого товару беруться його витрати й заявки. Якщо заявок немає, ціна не розраховується.'],
+    ['Історія витрат','Натисніть годинник, щоб переглянути витрати товару за датами й зміни сум. Колонка «Витрати за весь час» охоплює всі дати. Реклама зменшує чистий прибуток.']
+  ],
+  analytics:[
+    ['Період','Зліва — минулий місяць, справа — поточний до сьогодні. Повторне натискання знімає вибір місяця. У фільтрі можна задати власні дати й статус. Заявки відбираються за датою надходження, реклама — за датою витрат.'],
+    ['Виплачено й не виплачено','Вгорі показані всі отримані посилки за період незалежно від фільтра статусів. З галочкою — виплачено, без неї — не виплачено. Сума кожної групи дорівнює маржі її посилок до витрат на рекламу й повернення.'],
+    ['Як рахується маржа','Від суми продажу віднімається закупівля за штуку, помножена на кількість. Наприклад, 2 499 грн за одну штуку мінус 1 930 грн закупівлі дають 569 грн маржі.'],
+    ['Чистий прибуток','Маржа отриманих посилок мінус витрати на рекламу та повернення. Без фільтра статусів це сума обох груп виплат мінус ці витрати. Галочки не змінюють прибутку.'],
+    ['Фільтри','Статус звужує вибір заявок у звіті. Реклама залишається за весь вибраний період. Щоб звірити прибуток із двома сумами виплат, скиньте фільтр статусу.'],
+    ['Маржа в процесі','Це очікувана маржа посилок у дорозі та у відділенні. До чистого прибутку вона потрапить після отримання. За відмову чи повернення віднімається один тариф за посилку.'],
+    ['Результати заявок','Натисніть «Заявки», щоб побачити розподіл. Частки рахуються серед отриманих, у процесі, тих, хто не замовив, і відмов на пошті. Нові, у роботі й без підтвердження показані окремо.'],
+    ['Деталі звіту','Натисніть показник, щоб перейти до відповідного списку. Графік показує надходження заявок, джерела групуються за назвою лендінгу, а таблиця внизу розкладає результат за товарами.']
+  ],
+  checklist:[
+    ['Підготовка до запуску','Проходьте перевірки по черзі. Натискайте на пункт або галочку, коли його виконано. Лічильник і смуга прогресу показують, скільки пунктів готово.'],
+    ['Змінити список','Унизу введіть назву нового пункту й натисніть «Додати пункт». Олівець змінює назву, а стрілки переміщують пункт вище або нижче.'],
+    ['Видалення','Кошик прибирає пункт зі списку. Якщо натиснули помилково, скористайтеся кнопкою «Скасувати видалення», поки вона доступна.'],
+    ['Новий запуск','«Зняти всі позначки» очищає стан виконання й залишає самі пункти для наступної перевірки.'],
+    ['Збереження','Зміни зберігаються автоматично. Якщо з’явилося попередження, перевірте стан збереження й повторіть завантаження.']
+  ],
+  settings:[
+    ['Підключити лендінг','Вставте адресу сайту та натисніть «Підключити». Для зв’язку з CRM на лендінгу має бути налаштований серверний модуль приймання заявок.'],
+    ['Перевірити доступність','Зелена точка означає, що сторінка й форма пройшли перевірку. Біля червоної вказано причину. Час поруч показує останню перевірку. Кнопка «Перевірити» запускає її вручну без створення заявки.'],
+    ['Передача в CRM','Пауза зупиняє передачу нових заявок у CRM. Сайт і його Telegram працюють окремо. Зелена точка не підтверджує доставку повідомлень у Telegram.'],
+    ['Зміна адреси','Видалення підключення зберігає попередні заявки та аналітику. Після підключення нової адреси перевірте прив’язку товару. Дублікати можна об’єднати в «Товарах».'],
+    ['Нова пошта','Інтервал визначає частоту перевірки активних ТТН сервером. Вкладку можна закрити. Якщо сповіщення налаштовані, CRM надсилає повідомлення про перехід у статус отримання.'],
+    ['Резервна перевірка','Це частота додаткового оновлення даних у відкритій CRM. Вона не змінює розклад запитів до Нової пошти.']
+  ],
+  report:[
+    ['Вибірка з аналітики','Тут зібрані заявки за вибраним результатом та періодом. Дата відповідає надходженню заявки. Лічильник показує кількість знайдених записів.'],
+    ['Перевірка заявки','Пошук працює за ім’ям, телефоном або товаром. Олівець відкриває картку з цінами, даними отримувача й ТТН.'],
+    ['Після редагування','Якщо змінити статус, заявка може зникнути з цієї вибірки. Щоб переглянути оновлені підсумки, поверніться до «Аналітики».']
+  ]
+};
+let hintTimer,hintPinned=false;
+function hideScreenHint(){
+  clearTimeout(hintTimer);
+  hintPinned=false;
+  screenHint.hidden=true;
+}
+function showScreenHint(){
+  clearTimeout(hintTimer);
+  if(screenHint.hidden)screenHint.scrollTop=0;
+  screenHint.hidden=false;
+  const rect=screenInfo.getBoundingClientRect();
+  const below=innerHeight-rect.bottom-16,above=rect.top-16;
+  const openAbove=below<280&&above>below;
+  screenHint.style.maxHeight=Math.max(80,openAbove?above:below)+'px';
+  const box=screenHint.getBoundingClientRect();
+  screenHint.style.left=Math.max(8,Math.min(rect.left,document.documentElement.clientWidth-box.width-8))+'px';
+  screenHint.style.top=(openAbove?rect.top-box.height-6:rect.bottom+6)+'px';
+}
+function delayHintClose(){
+  clearTimeout(hintTimer);
+  if(!hintPinned)hintTimer=setTimeout(hideScreenHint,250);
+}
+screenInfo.onpointerenter=e=>{if(e.pointerType==='mouse')showScreenHint();};
+screenInfo.onpointerleave=e=>{if(e.pointerType==='mouse')delayHintClose();};
+screenHint.onpointerenter=()=>clearTimeout(hintTimer);
+screenHint.onpointerleave=e=>{if(e.pointerType==='mouse')delayHintClose();};
+screenInfo.onfocus=()=>{if(screenInfo.matches(':focus-visible'))showScreenHint();};
+screenInfo.onclick=()=>{
+  if(hintPinned)return hideScreenHint();
+  hintPinned=true;
+  showScreenHint();
+};
+screenInfo.onkeydown=e=>{
+  if(screenHint.hidden)return;
+  const step={ArrowDown:48,ArrowUp:-48,PageDown:screenHint.clientHeight-50,PageUp:50-screenHint.clientHeight}[e.key];
+  if(step){e.preventDefault();screenHint.scrollBy(0,step);}
+};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hideScreenHint();});
+function closeOutsideHint(e){
+  if(!screenInfo.contains(e.target)&&!screenHint.contains(e.target))hideScreenHint();
+}
+document.addEventListener('pointerdown',closeOutsideHint);
+document.addEventListener('focusin',closeOutsideHint);
+window.addEventListener('resize',hideScreenHint);
+window.addEventListener('scroll',hideScreenHint);
 function recipientControl(lead){
   if(state.queue!=='new'||fromReport||!recipientFields.some(key=>lead[key]?.trim()))return '';
-  return '<button type="button" class="recipient-info" data-recipient="'+escape(lead.id)+'" aria-label="Дані отримувача — '+escape(lead.name)+'">'+
-    '<svg width="25" height="25" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'+
-    '<circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.5"/>'+
-    '<circle cx="13.5" cy="6.8" r="1.9"/><path d="M8.5 11.2Q10.3 9 12.4 9C14.1 9 14.7 10 14.1 12L12.7 16.3Q12.3 18 15.1 15.6L15.6 16.2Q13.5 19.1 11 19.1C9.2 19.1 8.7 18 9.3 16L10.7 11.7Q11.1 10.1 9 11.8Z"/></svg></button>';
+  return '<button type="button" class="recipient-info" data-recipient="'+escape(lead.id)+'" aria-label="Дані отримувача — '+escape(lead.name)+'">'+infoIcon+'</button>';
 }
 function showRecipient(button){
   const lead=state.leads.find(l=>l.id===button.dataset.recipient);
@@ -528,18 +640,19 @@ function renderStats(all){
 function renderAnalytics(all,fullReport){
   if(state.view==='analytics')showPeriod();
   const range=selectedDates();
-  let paid=0,unpaid=0;
-  const rows=all.filter(r=>{
-    if(range&&(r.day<range.from||r.day>range.to))return false;
-    if(r.outcome==='received'){
-      paid+=r.paid||0;
-      unpaid+=r.total-(r.paid||0);
-    }
+  const periodRows=range?all.filter(r=>r.day>=range.from&&r.day<=range.to):all;
+  const payouts=payoutSummary(periodRows);
+  for(const [key,group] of Object.entries(payouts)){
+    $('#summary-'+key).textContent=numbers.format(group.count);
+    const amount=$('#summary-'+key+'-amount');
+    amount.textContent=cash(group.amount);
+    if(group.amount===null)amount.title='Для частини посилок бракує ціни продажу або закупівлі.';
+    else amount.removeAttribute('title');
+  }
+  const rows=periodRows.filter(r=>{
     if(isPayoutFilter(analyticsOutcome))return r.outcome==='received'&&Boolean(r.paid)===(analyticsOutcome==='paid');
     return !analyticsOutcome||deliveryFilter(r)===analyticsOutcome;
   });
-  $('#summary-paid').textContent=numbers.format(paid);
-  $('#summary-unpaid').textContent=numbers.format(unpaid);
   const {totals,money,products}=range||analyticsOutcome||!fullReport?summarize(rows,ads.rows(range)):fullReport;
   financialStats(money,products,rows.reduce((n,row)=>n+(row.detail==='review'?row.total:0),0));
   $('#m-total').textContent=Object.values(totals).reduce((a,b)=>a+b,0);
@@ -751,7 +864,18 @@ function selectView(view){
   $('.catalog-tools').hidden=view!=='catalog';
   if(view==='ads')ads.render();
   const titles={ads:'Реклама',catalog:'Товари',analytics:'Аналітика',checklist:'Чеклист лендінгу',settings:'Налаштування'};
-  $('#heading').textContent=orders?(listTitles[state.queue]||outcomeLabels[state.queue]):titles[view];
+  const title=orders?(listTitles[state.queue]||outcomeLabels[state.queue]):titles[view];
+  $('#heading').textContent=title;
+  const tipKey=orders?(fromReport?'report':state.queue):view;
+  if(screenHint.dataset.screen!==tipKey||screenHint.dataset.title!==title){
+    hideScreenHint();
+    screenHint.dataset.screen=tipKey;
+    screenHint.dataset.title=title;
+    screenInfo.setAttribute('aria-label','Як працює розділ «'+title+'»');
+    screenHint.innerHTML='<strong>'+escape(title)+'</strong>'+(screenTips[tipKey]||screenTips.report)
+      .map(([label,description])=>'<p><b>'+escape(label)+'</b>'+escape(description)+'</p>').join('');
+    screenHint.scrollTop=0;
+  }
   for(const button of document.querySelectorAll('[data-view]')){
     const active=button.dataset.view===(orders?(fromReport?'analytics':state.queue):view);
     button.setAttribute('aria-pressed',String(active));
