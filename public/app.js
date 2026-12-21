@@ -286,6 +286,7 @@ function showLogin(){
   $('#rows').replaceChildren();state.leads=[];state.products=[];state.grouped.clear();
   if(productDialog.open)productDialog.close();
   if(deleteDialog.open)deleteDialog.close();
+  if(mergeDialog.open)mergeDialog.close();
   if(dateDialog.open)dateDialog.close();
   if(quickTtn.open)quickTtn.close();
   period={key:'all'};fromReport=false;statsRows=[];orderOutcome='';analyticsOutcome='';
@@ -872,6 +873,7 @@ async function syncProducts(automatic){
 const packageIcon='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.7"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/></svg>';
 const trashIcon='<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/></svg>';
 function renderCatalog(){
+  $('#merge-products').disabled=state.products.length<2;
   const q=$('#find-product').value.toLocaleLowerCase('uk').trim();
   $('#product-count').textContent=state.products.length;
   const products=state.products.filter(p=>p.name.toLocaleLowerCase('uk').includes(q));
@@ -924,6 +926,61 @@ function financialStats(money,groups,reviewCount){
     stat('Реклама',cash(ads.error?null:g.ads))+stat('Прибуток',cash(profitAmount(g)),tone(profitAmount(g)))+'</div>').join('')||'<p>Ще немає відправлень або відмов на пошті.</p>';
 }
 $('#find-product').oninput=renderCatalog;
+const mergeDialog=$('#merge-dialog'),mergeForm=$('#merge-form');
+const mergeTarget=$('#merge-target'),mergeSource=$('#merge-source'),mergeConfirm=$('#merge-confirm');
+let mergeItems=[],merging=false;
+function mergeItem(field){return mergeItems.find(p=>p.id===field.value);}
+function showMerge(){
+  const target=mergeItem(mergeTarget),source=mergeItem(mergeSource);
+  for(const opt of mergeSource.options)opt.disabled=!!target&&opt.value===target.id;
+  for(const opt of mergeTarget.options)opt.disabled=!!source&&opt.value===source.id;
+  const counts=p=>statsRows.reduce((sum,row)=>sum+(row.product_id===p.id?Number(row.total):0),0);
+  const spend=p=>ads.rows().reduce((sum,row)=>sum+(row.items[p.id]||0),0);
+  const detail=p=>p?[p.name,'Закупівля '+cash(p.cost_price)+' · Заявок '+counts(p)+' · Реклама '+(ads.error?'—':cash(spend(p)/100)),
+    ...productLinks.filter(link=>link.product_id===p.id).map(link=>link.origin)].join('\n'):'';
+  $('#merge-keep').textContent=detail(target);
+  $('#merge-move').textContent=detail(source);
+  $('#merge-error').textContent=ads.error?'Не вдалося завантажити рекламу. Оновіть сторінку.':'';
+  mergeConfirm.disabled=merging||!target||!source||target===source||!!ads.error;
+  $('#merge-summary').textContent=mergeConfirm.disabled?'':'Разом за весь час · Заявок '+(counts(target)+counts(source))+
+    ' · Реклама '+cash((spend(target)+spend(source))/100);
+}
+$('#merge-products').onclick=()=>{
+  mergeItems=state.products.map(p=>({...p}));
+  for(const select of [mergeTarget,mergeSource]){
+    select.replaceChildren(new Option('Виберіть товар',''),...mergeItems.map(p=>new Option(p.name,p.id)));
+  }
+  showMerge();
+  mergeDialog.showModal();mergeDialog.scrollTop=0;
+};
+mergeForm.onchange=showMerge;
+$('#merge-cancel').onclick=$('#merge-close').onclick=()=>{if(!merging)mergeDialog.close();};
+mergeDialog.oncancel=e=>{if(merging)e.preventDefault();};
+mergeForm.onsubmit=async e=>{
+  e.preventDefault();
+  const target=mergeItem(mergeTarget),source=mergeItem(mergeSource);
+  if(merging||mergeConfirm.disabled||!target||!source||source.id===target.id)return;
+  if(!window.confirm('Приєднати «'+source.name+'» до «'+target.name+'»?\n\nУ каталозі залишиться «'+target.name+'». Розділити картки автоматично не вийде.'))return;
+  merging=true;
+  for(const el of mergeForm.elements)el.disabled=true;
+  $('#merge-error').textContent='';
+  try{
+    const result=await post('/api/products/merge',{source:source.id,sourceVersion:source.version,target:target.id,targetVersion:target.version,confirm:true});
+    if(!state.loaded)return;
+    mergeDialog.close();
+    resetLists();
+    $('#find-product').value='';
+    productLinks=productLinks.map(s=>s.product_id===source.id?{...s,product_id:target.id}:s);
+    importStatus.className='';
+    importStatus.textContent='Картки об’єднано. Перенесено заявок — '+result.leads+', сайтів — '+result.sites+', днів із рекламою — '+result.days+'.';
+    await load();
+    refreshSites();
+  }catch(err){$('#merge-error').textContent=err.message;}
+  finally{
+    merging=false;
+    for(const el of mergeForm.elements)el.disabled=false;
+  }
+};
 function showDifference(output,amount,cost,count,unit=false){
   const gap=diff(amount,cost,count);
   output.hidden=gap==null;

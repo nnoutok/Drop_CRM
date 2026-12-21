@@ -106,7 +106,15 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:14px}.two{display:grid;gri
 .scope,#shipping-status,#missing-cost{font-size:13px;line-height:1.5}
 #analytics>.scope{margin:10px 0}
 #missing-cost{color:#86590a;margin:8px 0 15px}
-.catalog-tools{display:flex;align-items:center;gap:12px;min-width:0}
+.catalog-tools{display:flex;align-items:center;gap:12px;min-width:0;flex-wrap:wrap}
+#merge-dialog{width:min(530px,calc(100% - 24px));padding-bottom:0}
+#merge-form{gap:12px;min-width:0;grid-template-columns:minmax(0,1fr)}
+#merge-form select{max-width:100%;text-overflow:ellipsis}
+#merge-form label{min-width:0}
+#merge-form p{margin:0;font-size:14px;overflow-wrap:anywhere}
+#merge-form p:empty{display:none}
+#merge-form .merge-info{margin-top:-6px;color:var(--muted);font-size:13px;white-space:pre-line}
+#merge-summary{padding:12px;background:var(--soft);border-radius:10px;color:#214993;font-weight:600}
 .catalog-tools>*{height:46px}
 #find-product{width:clamp(170px,16vw,260px);padding-left:38px;background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23667489' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='7.5'/%3E%3Cpath d='m16 16 5 5'/%3E%3C/svg%3E") no-repeat 12px center/18px}
 #sync-products{gap:8px;padding:10px 14px;color:var(--blue);border-color:#cbd9f6}
@@ -919,6 +927,7 @@ html{scrollbar-gutter:stable}
     </div>
     <div class="catalog-tools" hidden>
       <input id="find-product" type="search" placeholder="Знайти товар" aria-label="Знайти товар">
+      <button id="merge-products" type="button" class="secondary" aria-haspopup="dialog" disabled>Об’єднати</button>
       <button id="sync-products" type="button" class="secondary" title="Додати відсутні товари з активних сайтів, зокрема видалені з каталогу">
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
         Імпорт із сайтів
@@ -1230,6 +1239,23 @@ html{scrollbar-gutter:stable}
     <p id="product-changed" class="change-warning" role="status" hidden>Товар уже змінили. Ваші правки залишилися у формі. Скопіюйте їх і відкрийте товар знову.</p>
     <p id="product-error" class="error" role="alert"></p>
     <div class="actions"><button type="button" class="secondary" id="cancel-product">Скасувати</button><button class="primary">Зберегти товар</button></div>
+  </form>
+</dialog>
+<dialog id="merge-dialog" aria-labelledby="merge-title">
+  <form id="merge-form">
+    <div class="dialog-head"><h2 id="merge-title">Об’єднати товари</h2>
+      <button type="button" class="ghost" id="merge-close" aria-label="Закрити">✕</button></div>
+    <label>Основна картка, яку залишити<select required id="merge-target"></select></label>
+    <p class="merge-info" id="merge-keep"></p>
+    <label>Дублікат, який приєднати<select required id="merge-source"></select></label>
+    <p class="merge-info" id="merge-move"></p>
+    <p id="merge-summary" aria-live="polite"></p>
+    <p class="merge-note">Заявки, рекламу за всі дати й підключення сайтів перенесемо до основної картки. Ціни в попередніх заявках не зміняться. Для нових діятиме собівартість основної картки.</p>
+    <p id="merge-error" class="error" role="alert"></p>
+    <div class="actions">
+      <button type="button" class="secondary" id="merge-cancel">Скасувати</button>
+      <button type="submit" class="primary" id="merge-confirm" disabled>Об’єднати</button>
+    </div>
   </form>
 </dialog>
 <dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-info">
@@ -2025,6 +2051,22 @@ export function initAds({api,state,today,stamp,cash,escape,load}){
     }
     if(url.pathname==='/api/session')return response({authenticated:true,demo:true,preview:true,username:'Демо'});
     if(url.pathname==='/api/products'&&method==='GET')return response({products:catalog,tracking:false});
+    if(url.pathname==='/api/products/merge'&&method==='POST'){
+      const {source,target,sourceVersion,targetVersion}=input;
+      const a=catalog.find(p=>p.id===source&&p.version===sourceVersion);
+      const b=catalog.find(p=>p.id===target&&p.version===targetVersion);
+      if(!input.confirm||!a||!b||a===b)return response({message:'Оновіть каталог.'},409);
+      const counts={leads:0,sites:0,days:0};
+      for(const l of leads)if(l.product_id===source){l.product_id=target;l.version++;counts.leads++;}
+      for(const s of sites)if(s.product_id===source){s.product_id=target;s.version++;counts.sites++;}
+      for(const row of ads)if(Object.hasOwn(row.items,source)){
+        const items={...row.items,[target]:(row.items[target]||0)+row.items[source]};
+        delete items[source];recordAd({...row,items,version:row.version+1});counts.days++;
+      }
+      b.version++;
+      catalog.splice(catalog.indexOf(a),1);
+      return response(counts);
+    }
     if(url.pathname.startsWith('/api/products/')&&method==='DELETE'){
       const id=url.pathname.split('/').at(-1);
       const index=catalog.findIndex(p=>p.id===id&&p.version===input.version);
@@ -2385,6 +2427,7 @@ function showLogin(){
   $('#rows').replaceChildren();state.leads=[];state.products=[];state.grouped.clear();
   if(productDialog.open)productDialog.close();
   if(deleteDialog.open)deleteDialog.close();
+  if(mergeDialog.open)mergeDialog.close();
   if(dateDialog.open)dateDialog.close();
   if(quickTtn.open)quickTtn.close();
   period={key:'all'};fromReport=false;statsRows=[];orderOutcome='';analyticsOutcome='';
@@ -2971,6 +3014,7 @@ async function syncProducts(automatic){
 const packageIcon='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.7"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/></svg>';
 const trashIcon='<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/></svg>';
 function renderCatalog(){
+  $('#merge-products').disabled=state.products.length<2;
   const q=$('#find-product').value.toLocaleLowerCase('uk').trim();
   $('#product-count').textContent=state.products.length;
   const products=state.products.filter(p=>p.name.toLocaleLowerCase('uk').includes(q));
@@ -3023,6 +3067,61 @@ function financialStats(money,groups,reviewCount){
     stat('Реклама',cash(ads.error?null:g.ads))+stat('Прибуток',cash(profitAmount(g)),tone(profitAmount(g)))+'</div>').join('')||'<p>Ще немає відправлень або відмов на пошті.</p>';
 }
 $('#find-product').oninput=renderCatalog;
+const mergeDialog=$('#merge-dialog'),mergeForm=$('#merge-form');
+const mergeTarget=$('#merge-target'),mergeSource=$('#merge-source'),mergeConfirm=$('#merge-confirm');
+let mergeItems=[],merging=false;
+function mergeItem(field){return mergeItems.find(p=>p.id===field.value);}
+function showMerge(){
+  const target=mergeItem(mergeTarget),source=mergeItem(mergeSource);
+  for(const opt of mergeSource.options)opt.disabled=!!target&&opt.value===target.id;
+  for(const opt of mergeTarget.options)opt.disabled=!!source&&opt.value===source.id;
+  const counts=p=>statsRows.reduce((sum,row)=>sum+(row.product_id===p.id?Number(row.total):0),0);
+  const spend=p=>ads.rows().reduce((sum,row)=>sum+(row.items[p.id]||0),0);
+  const detail=p=>p?[p.name,'Закупівля '+cash(p.cost_price)+' · Заявок '+counts(p)+' · Реклама '+(ads.error?'—':cash(spend(p)/100)),
+    ...productLinks.filter(link=>link.product_id===p.id).map(link=>link.origin)].join('\n'):'';
+  $('#merge-keep').textContent=detail(target);
+  $('#merge-move').textContent=detail(source);
+  $('#merge-error').textContent=ads.error?'Не вдалося завантажити рекламу. Оновіть сторінку.':'';
+  mergeConfirm.disabled=merging||!target||!source||target===source||!!ads.error;
+  $('#merge-summary').textContent=mergeConfirm.disabled?'':'Разом за весь час · Заявок '+(counts(target)+counts(source))+
+    ' · Реклама '+cash((spend(target)+spend(source))/100);
+}
+$('#merge-products').onclick=()=>{
+  mergeItems=state.products.map(p=>({...p}));
+  for(const select of [mergeTarget,mergeSource]){
+    select.replaceChildren(new Option('Виберіть товар',''),...mergeItems.map(p=>new Option(p.name,p.id)));
+  }
+  showMerge();
+  mergeDialog.showModal();mergeDialog.scrollTop=0;
+};
+mergeForm.onchange=showMerge;
+$('#merge-cancel').onclick=$('#merge-close').onclick=()=>{if(!merging)mergeDialog.close();};
+mergeDialog.oncancel=e=>{if(merging)e.preventDefault();};
+mergeForm.onsubmit=async e=>{
+  e.preventDefault();
+  const target=mergeItem(mergeTarget),source=mergeItem(mergeSource);
+  if(merging||mergeConfirm.disabled||!target||!source||source.id===target.id)return;
+  if(!window.confirm('Приєднати «'+source.name+'» до «'+target.name+'»?\n\nУ каталозі залишиться «'+target.name+'». Розділити картки автоматично не вийде.'))return;
+  merging=true;
+  for(const el of mergeForm.elements)el.disabled=true;
+  $('#merge-error').textContent='';
+  try{
+    const result=await post('/api/products/merge',{source:source.id,sourceVersion:source.version,target:target.id,targetVersion:target.version,confirm:true});
+    if(!state.loaded)return;
+    mergeDialog.close();
+    resetLists();
+    $('#find-product').value='';
+    productLinks=productLinks.map(s=>s.product_id===source.id?{...s,product_id:target.id}:s);
+    importStatus.className='';
+    importStatus.textContent='Картки об’єднано. Перенесено заявок — '+result.leads+', сайтів — '+result.sites+', днів із рекламою — '+result.days+'.';
+    await load();
+    refreshSites();
+  }catch(err){$('#merge-error').textContent=err.message;}
+  finally{
+    merging=false;
+    for(const el of mergeForm.elements)el.disabled=false;
+  }
+};
 function showDifference(output,amount,cost,count,unit=false){
   const gap=diff(amount,cost,count);
   output.hidden=gap==null;

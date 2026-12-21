@@ -248,6 +248,15 @@ export async function createCrmServer({env=process.env,store:given, demo=false, 
         notify();
         return json(res,201,{product});
       }
+      if(route==='/api/products/merge'&&method==='POST'){
+        const v=await body(req);
+        if(v?.confirm!==true||!uuid(v.source)||!uuid(v.target)||v.source.toLowerCase()===v.target.toLowerCase()||
+          ![v.sourceVersion,v.targetVersion].every(n=>Number.isSafeInteger(n)&&n>0))
+          throw new AppError(400,'Виберіть два різні товари й підтвердьте об’єднання.');
+        const result=await store.mergeProducts({...v,source:v.source.toLowerCase(),target:v.target.toLowerCase()});
+        notify();
+        return json(res,200,result);
+      }
       const productRoute=route.match(/^\/api\/products\/([^/]+)$/);
       if(productRoute&&uuid(productRoute[1])&&method==='PATCH'){
         const product=await store.saveProduct(itemInput(await body(req),productRoute[1]),true);

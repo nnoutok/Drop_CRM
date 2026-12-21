@@ -91,6 +91,7 @@
     </div>
     <div class="catalog-tools" hidden>
       <input id="find-product" type="search" placeholder="Знайти товар" aria-label="Знайти товар">
+      <button id="merge-products" type="button" class="secondary" aria-haspopup="dialog" disabled>Об’єднати</button>
       <button id="sync-products" type="button" class="secondary" title="Додати відсутні товари з активних сайтів, зокрема видалені з каталогу">
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
         Імпорт із сайтів
@@ -402,6 +403,23 @@
     <p id="product-changed" class="change-warning" role="status" hidden>Товар уже змінили. Ваші правки залишилися у формі. Скопіюйте їх і відкрийте товар знову.</p>
     <p id="product-error" class="error" role="alert"></p>
     <div class="actions"><button type="button" class="secondary" id="cancel-product">Скасувати</button><button class="primary">Зберегти товар</button></div>
+  </form>
+</dialog>
+<dialog id="merge-dialog" aria-labelledby="merge-title">
+  <form id="merge-form">
+    <div class="dialog-head"><h2 id="merge-title">Об’єднати товари</h2>
+      <button type="button" class="ghost" id="merge-close" aria-label="Закрити">✕</button></div>
+    <label>Основна картка, яку залишити<select required id="merge-target"></select></label>
+    <p class="merge-info" id="merge-keep"></p>
+    <label>Дублікат, який приєднати<select required id="merge-source"></select></label>
+    <p class="merge-info" id="merge-move"></p>
+    <p id="merge-summary" aria-live="polite"></p>
+    <p class="merge-note">Заявки, рекламу за всі дати й підключення сайтів перенесемо до основної картки. Ціни в попередніх заявках не зміняться. Для нових діятиме собівартість основної картки.</p>
+    <p id="merge-error" class="error" role="alert"></p>
+    <div class="actions">
+      <button type="button" class="secondary" id="merge-cancel">Скасувати</button>
+      <button type="submit" class="primary" id="merge-confirm" disabled>Об’єднати</button>
+    </div>
   </form>
 </dialog>
 <dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-info">

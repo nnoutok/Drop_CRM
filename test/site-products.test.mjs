@@ -12,6 +12,7 @@ import {siteSource,syncSiteProducts} from '../lib/sites.mjs';
 import {intake} from '../lib/domain.mjs';
 import {itemInput,margin,productKey,snapshot} from '../lib/catalog.mjs';
 import {sqliteStore,supabaseStore} from '../lib/store.mjs';
+import {summarize} from '../public/analytics.js';
 
 const shop=(host,name='Столик для пікніка',price=1500)=>createSiteLink(
   {RENDER_EXTERNAL_URL:'https://'+host+'.onrender.com'},{token:'123:test_token'},
@@ -25,6 +26,61 @@ async function memory(t){
   t.after(()=>store.close());
   return store;
 }
+
+test('Два лендінги одного товару: об’єднання зберігає прибуток, рекламу, старі ціни та майбутні замовлення',async t=>{
+  const store=await memory(t);
+  const a=shop('old-shop','Ліжко'),b=shop('new-shop','Ліжко 200 см');
+  for(const link of [a,b])await register(store,link);
+  const fetchSite=async url=>Response.json(await describeSite(url.startsWith(a.origin)?a:b,false));
+  await syncSiteProducts(store,a.hub,fetchSite,true);
+  const products=[],orders=[];
+  for(const [i,link] of [a,b].entries()){
+    const site=await store.siteByOrigin(link.origin);
+    const p=await store.product({id:site.product_id});
+    products.push(await store.saveProduct({...p,cost_price:500+i*100},true));
+    const lead=await snapshot(store,intake(order(link,{total:1500+i*100})),null,site);
+    const saved=await store.insert({...lead,status:'completed',ttn:'2040000000000'+i});
+    orders.push(saved);
+    await store.setTracking(saved.id,saved.ttn,{delivery_code:'9',delivery_status:'Отримано'});
+  }
+  const [keep,remove]=products,range={from:'2000-01-01',to:'2100-01-01'};
+  const args={target:keep.id,source:remove.id,targetVersion:keep.version,sourceVersion:remove.version};
+  const report=async()=>summarize(await store.stats(range),await store.ads(range));
+  await store.saveAds({day:'2026-01-01',items:{[keep.id]:1001,[remove.id]:2052},version:0});
+  await store.saveAds({day:'2026-01-02',items:{[remove.id]:99},version:0});
+  const before=await report();
+  await assert.rejects(store.mergeProducts({...args,sourceVersion:1}),{status:409});
+  assert.deepEqual(await store.mergeProducts(args),{leads:1,sites:1,days:2});
+  const after=await report();
+  assert.deepEqual(after.money,before.money);
+  assert.equal(after.products.size,1);
+  assert.equal(after.products.get(keep.id).units,2);
+  assert.equal(after.products.get(keep.id).ads,31.52);
+  assert.equal(after.products.get(keep.id).profit,1968.48);
+  assert.deepEqual((await store.ads(range)).map(r=>r.items),[{[keep.id]:3053},{[keep.id]:99}]);
+  const old=await store.get(orders[1].id);
+  assert.equal(old.product_id,keep.id);assert.equal(old.unit_cost,600);assert.equal(old.sale_total,1600);
+  assert.equal(old.source,siteSource(b.origin));assert.equal(old.product,b.product.name);
+  await syncSiteProducts(store,a.hub,fetchSite,false);
+  assert.equal((await store.products()).length,1);
+  for(const link of [a,b]){
+    const site=await store.siteByOrigin(link.origin);
+    assert.equal(site.product_id,keep.id);
+    const next=await snapshot(store,intake(order(link)),null,site);
+    assert.equal(next.product_id,keep.id);assert.equal(next.unit_cost,500);
+  }
+  await assert.rejects(store.mergeProducts(args),{status:409});
+});
+
+test('Помилка під час перенесення реклами відкочує об’єднання цілком',async t=>{
+  const store=await memory(t);
+  const [a,b]=await Promise.all(['A','B'].map(name=>store.saveProduct(itemInput({name,sale_price:10,cost_price:5}))));
+  await store.saveAds({day:'2026-01-01',items:{[a.id]:99999999999,[b.id]:1},version:0});
+  const lead=await store.insert(await snapshot(store,intake(order(shop('rollback'))),{product_id:b.id}));
+  await assert.rejects(store.mergeProducts({source:b.id,target:a.id,sourceVersion:1,targetVersion:1}),{status:400});
+  assert.equal((await store.get(lead.id)).product_id,b.id);
+  assert.equal((await store.products()).length,2);
+});
 
 test('Підключення додає один товар без заявки, зберігає правки й ціни заявок, поважає видалення',async t=>{
   const link=shop('test-store','Розкладачка Primaveo '+ 'чорна '.repeat(18).trim(),2499);

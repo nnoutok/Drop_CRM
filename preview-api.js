@@ -106,6 +106,22 @@
     }
     if(url.pathname==='/api/session')return response({authenticated:true,demo:true,preview:true,username:'Демо'});
     if(url.pathname==='/api/products'&&method==='GET')return response({products:catalog,tracking:false});
+    if(url.pathname==='/api/products/merge'&&method==='POST'){
+      const {source,target,sourceVersion,targetVersion}=input;
+      const a=catalog.find(p=>p.id===source&&p.version===sourceVersion);
+      const b=catalog.find(p=>p.id===target&&p.version===targetVersion);
+      if(!input.confirm||!a||!b||a===b)return response({message:'Оновіть каталог.'},409);
+      const counts={leads:0,sites:0,days:0};
+      for(const l of leads)if(l.product_id===source){l.product_id=target;l.version++;counts.leads++;}
+      for(const s of sites)if(s.product_id===source){s.product_id=target;s.version++;counts.sites++;}
+      for(const row of ads)if(Object.hasOwn(row.items,source)){
+        const items={...row.items,[target]:(row.items[target]||0)+row.items[source]};
+        delete items[source];recordAd({...row,items,version:row.version+1});counts.days++;
+      }
+      b.version++;
+      catalog.splice(catalog.indexOf(a),1);
+      return response(counts);
+    }
     if(url.pathname.startsWith('/api/products/')&&method==='DELETE'){
       const id=url.pathname.split('/').at(-1);
       const index=catalog.findIndex(p=>p.id===id&&p.version===input.version);
