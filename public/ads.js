@@ -84,6 +84,10 @@ export function initAds({api,state,today,stamp,cash,escape,load}){
     $('#ad-yesterday').setAttribute('aria-pressed',day===yesterday);
     const counts=new Map();
     for(const r of stats)if(r.day===day)counts.set(r.product_id,(counts.get(r.product_id)||0)+r.total);
+    const lifetime=new Map();
+    for(const row of saved.values())for(const [id,amount] of Object.entries(row.items)){
+      lifetime.set(id,(lifetime.get(id)||0)+amount);
+    }
     const values=saved.get(day)?.items||{},draft=drafts.get(day);
     const catalog=new Map(state.products.map(p=>[p.id,p.name]));
     for(const id of Object.keys(values))if(!catalog.has(id))catalog.set(id,'Видалений товар · '+id.slice(0,6));
@@ -101,7 +105,7 @@ export function initAds({api,state,today,stamp,cash,escape,load}){
         '</div><label class="ad-money">'+
         '<input data-id="'+escape(id)+'" aria-label="'+(editing===id?'Нова сума за день':'Додати витрати')+' — '+escape(name)+'" inputmode="decimal" autocomplete="off" '+
         'pattern="[0-9]{1,9}([.,][0-9]{1,2})?" title="Введіть невід’ємну суму з точністю до копійок" placeholder="0,00"><span>₴</span></label>'+
-        '<span class="ad-count"></span><span class="ad-price"></span></div>'
+        '<span class="ad-count"></span><span class="ad-lifetime"></span><span class="ad-price"></span></div>'
       ).join('')||'<p class="empty">Додайте товар у розділі «Товари», щоб внести витрати.</p>';
       for(const el of inputs()){
         const id=el.dataset.id;
@@ -111,12 +115,16 @@ export function initAds({api,state,today,stamp,cash,escape,load}){
         el.closest('.ad-row').classList.toggle('ad-editing',editing===id);
       }
     }
-    for(const el of inputs())el.closest('.ad-row').children[2].textContent=counts.get(el.dataset.id)||0;
+    for(const el of inputs()){
+      const row=el.closest('.ad-row');
+      row.querySelector('.ad-count').textContent=counts.get(el.dataset.id)||0;
+      row.querySelector('.ad-lifetime').textContent=error?'—':cash((lifetime.get(el.dataset.id)||0)/100);
+    }
     const other=[...counts].reduce((n,[id,count])=>catalog.has(id)?n:n+count,0);
     let extra=$('#ad-other');
     if(other&&!extra){
       extra=document.createElement('div');extra.id='ad-other';extra.className='ad-row';
-      extra.innerHTML='<strong>Без прив’язки до товару</strong><span>—</span><span></span><span>—</span>';
+      extra.innerHTML='<strong>Без прив’язки до товару</strong><span>—</span><span></span><span class="ad-lifetime">—</span><span>—</span>';
       $('#ad-items').append(extra);
     }
     if(other)extra.children[2].textContent=other;

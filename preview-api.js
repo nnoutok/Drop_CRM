@@ -58,6 +58,10 @@
     return {created,name:product.name,product_id:product.id,missingCost:product.cost_price==null};
   }
   let trackingMinutes=30;
+  for(const lead of leads.filter(l=>l.status==='completed'&&l.ttn&&l.delivery_code==='5').slice(0,3)){
+    lead.tracking_error='Не вдалося оновити';
+  }
+  let retryJob;
   const adLog=[];
   function recordAd(row){
     const i=ads.findIndex(r=>r.day===row.day),old=ads[i]?.items||{};
@@ -75,6 +79,17 @@
     if(url.pathname==='/api/tracking-interval'){
       if(method==='PUT')trackingMinutes=input.minutes;
       return response({minutes:trackingMinutes});
+    }
+    if(url.pathname==='/api/tracking-errors'){
+      const pending=leads.filter(l=>l.status==='completed'&&l.ttn&&l.tracking_error);
+      if(method==='POST'&&!retryJob&&pending.length){
+        retryJob={running:true,total:pending.length,done:0};
+        const tick=setInterval(()=>{
+          pending[retryJob.done++].tracking_error=null;
+          if(retryJob.done===retryJob.total){clearInterval(tick);retryJob=null;}
+        },500);
+      }
+      return response(retryJob||{running:false,total:pending.length,done:0});
     }
     if(url.pathname==='/api/sites/health'){
       return response({status:url.searchParams.get('origin')==='https://demo-garden.onrender.com'?'form':'ready'});

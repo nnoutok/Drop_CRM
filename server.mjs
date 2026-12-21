@@ -142,6 +142,10 @@ export async function createCrmServer({env=process.env,store:given, demo=false, 
         const token=randomBytes(32).toString('hex');sessions.set(token,now+43200000);setCookie(token,43200);return json(res,200,{ok:true});
       }
       if(!authenticated)throw new AppError(401,'Увійдіть до CRM.');
+      if(route==='/api/tracking-errors'&&(method==='GET'||method==='POST')){
+        if(method==='POST')await body(req);
+        return json(res,200,await tracker.errors(method==='POST'));
+      }
       if(route==='/api/logout'&&method==='POST'){
         sessions.delete(cookie);setCookie('',0);
         for(const [stream,id] of streams)if(id===cookie)send(stream,': logout\n\n');
@@ -298,7 +302,7 @@ export async function createCrmServer({env=process.env,store:given, demo=false, 
         const v=await body(req);
         const initial=edit({...v,status:v?.status||'new',version:1});
         const input=intake({...v,product:v?.product_id?'Каталог':v?.product,request_id:randomUUID(),source:'manual',landing:'Вручну'});
-        const lead=await store.insert(await snapshot(store,{...input,status:initial.status,notes:initial.notes},v));
+        const lead=await store.insert(await snapshot(store,{...input,...initial},v));
         notify();
         return json(res,201,{lead:await checkNewNumber(lead)});
       }

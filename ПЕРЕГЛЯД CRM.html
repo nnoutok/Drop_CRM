@@ -168,6 +168,12 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:14px}.two{display:grid;gri
 #shipping-status:empty{display:none}
 #lead-dialog,#product-dialog{width:min(540px,calc(100% - 24px))}
 #lead-form{gap:12px}
+.recipient-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.recipient-fields label,.recipient-fields input{min-width:0}
+@media(max-width:620px){.recipient-fields{grid-template-columns:minmax(0,1fr)}}
+#retry-bar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;color:var(--muted);font-size:14px}
+#retry-errors{color:#844609;background:#fff4dd;border-color:#f5d698;min-height:40px;font-size:14px}
+#retry-errors:hover:enabled{background:#ffebbf}
 #delete-test-lead{justify-self:start;color:#b32633;font-size:14px;display:inline-flex;align-items:center;gap:7px}
 #delete-test-lead:hover{background:#ffeded}
 #delete-test-lead svg{width:16px;height:16px}
@@ -655,7 +661,8 @@ dialog label{grid-template-columns:minmax(0,1fr)}
 .ad-summary .card:last-child svg{background:#f1ecff;stroke:#7754c9}
 .ad-summary strong{font-size:clamp(22px,2.5cqw,30px);line-height:1.22;letter-spacing:-.025em;color:var(--ink);overflow-wrap:anywhere}
 #ad-spent{color:var(--blue)}
-.ad-row{display:grid;grid-template-columns:minmax(0,1fr) 180px 15% 19%;gap:16px;align-items:center;text-align:right;padding:15px 24px;border-bottom:1px solid var(--line)}
+.ad-row{display:grid;grid-template-columns:minmax(0,1fr) 180px 10% 17% 14%;gap:16px;align-items:center;text-align:right;padding:15px 24px;border-bottom:1px solid var(--line)}
+.ad-lifetime{font-weight:650;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .ad-row>:first-child{text-align:left;overflow-wrap:anywhere}
 .ad-row>:nth-child(2),.ad-row>:nth-child(3){text-align:center}
 .ad-head{background:#f8fafd;font-size:13px;font-weight:600;color:var(--muted);padding-block:13px}
@@ -732,7 +739,7 @@ summary.ad-hline span:first-child::before{content:"›";display:inline-block;col
   .ad-summary{gap:9px}
   .ad-summary .card{padding:14px;grid-template-columns:1fr;font-size:13px}
   .ad-summary svg{display:none}
-  .ad-row{grid-template-columns:minmax(0,1fr) 154px 12% 20%;gap:10px;padding:14px}
+  .ad-row{grid-template-columns:minmax(0,1fr) 132px 10% 18% 15%;gap:10px;padding:14px}
 }
 @container (max-width:560px){
   .ad-tools{gap:9px;margin-bottom:12px}
@@ -746,8 +753,10 @@ summary.ad-hline span:first-child::before{content:"›";display:inline-block;col
   .ad-head{display:none}
   .ad-row{grid-template-columns:minmax(0,1fr) 48%;font-size:14px}
   .ad-row>:nth-child(3){text-align:left}
-  .ad-row>:nth-child(3)::before,.ad-row>:nth-child(4)::before{display:block;content:"Заявок";font-size:12px;color:var(--muted);font-weight:450}
-  .ad-row>:nth-child(4)::before{content:"Ціна заявки"}
+  .ad-row>:nth-child(3)::before,.ad-row>:nth-child(5)::before{display:block;content:"Заявок";font-size:12px;color:var(--muted);font-weight:450}
+  .ad-row>:nth-child(5)::before{content:"Ціна заявки"}
+  .ad-lifetime{grid-column:1/-1;grid-row:3;display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding-top:8px}
+  .ad-lifetime::before{content:"Витрати за весь час";font-weight:450;color:var(--muted)}
   .ad-money input{padding:9px 6px}
   .ad-money span{padding-right:9px}
   .ad-actions,.ad-actions button{width:100%}
@@ -977,7 +986,7 @@ html{scrollbar-gutter:stable}
     </div>
   </div>
   <form id="ad-form" class="card">
-    <div class="ad-row ad-head"><span>Товар</span><span id="ad-input-title">Додати витрати</span><span>Заявок</span><span>Ціна заявки</span></div>
+    <div class="ad-row ad-head"><span>Товар</span><span id="ad-input-title">Додати витрати</span><span>Заявок</span><span>Витрати за весь час</span><span>Ціна заявки</span></div>
     <div id="ad-items"></div>
   </form>
 </section>
@@ -1085,6 +1094,10 @@ html{scrollbar-gutter:stable}
     </section>
   </section>
   <div id="orders">
+  <div id="retry-bar" hidden>
+    <button class="secondary" type="button" id="retry-errors">Оновити ТТН з помилками</button>
+    <span id="retry-progress" role="status"></span>
+  </div>
   <section class="card list" id="lead-list" aria-labelledby="heading">
     <p id="move-message" role="status"></p>
     <div class="table-wrap"><table><thead><tr><th>Контакт</th><th id="product-column" scope="col">Товар</th><th>Продаж / різниця</th><th>Дата</th><th>Дії</th><th id="delivery-column" scope="col" hidden>Нова пошта</th></tr></thead><tbody id="rows"></tbody></table></div>
@@ -1220,6 +1233,12 @@ html{scrollbar-gutter:stable}
       <span id="copy-result" role="status"></span>
     </section>
     <label>Статус заявки<select name="status"><option value="new">Нова</option><option value="processing">У роботі</option><option value="completed">Замовив</option><option value="cancelled">Не замовив</option><option value="post_refused">Відмова на пошті</option></select></label>
+    <div class="recipient-fields">
+      <label>ПІБ отримувача<input name="recipient_name" maxlength="150" autocomplete="off"></label>
+      <label>Місто отримувача<input name="recipient_city" maxlength="120" autocomplete="off"></label>
+      <label>Номер телефону отримувача<input name="recipient_phone" type="tel" maxlength="24" placeholder="+380…" autocomplete="off"></label>
+      <label>Відділення Нової пошти<input name="recipient_branch" maxlength="180" placeholder="Номер або адреса" autocomplete="off"></label>
+    </div>
     <label>Коментар<textarea name="notes" rows="4" maxlength="2000" placeholder="Додайте нотатку"></textarea></label>
     <button type="button" id="delete-test-lead" class="ghost" hidden>Видалити як тестову</button>
     <p id="form-error" class="error" role="alert"></p>
@@ -1711,6 +1730,10 @@ export function initAds({api,state,today,stamp,cash,escape,load}){
     $('#ad-yesterday').setAttribute('aria-pressed',day===yesterday);
     const counts=new Map();
     for(const r of stats)if(r.day===day)counts.set(r.product_id,(counts.get(r.product_id)||0)+r.total);
+    const lifetime=new Map();
+    for(const row of saved.values())for(const [id,amount] of Object.entries(row.items)){
+      lifetime.set(id,(lifetime.get(id)||0)+amount);
+    }
     const values=saved.get(day)?.items||{},draft=drafts.get(day);
     const catalog=new Map(state.products.map(p=>[p.id,p.name]));
     for(const id of Object.keys(values))if(!catalog.has(id))catalog.set(id,'Видалений товар · '+id.slice(0,6));
@@ -1728,7 +1751,7 @@ export function initAds({api,state,today,stamp,cash,escape,load}){
         '</div><label class="ad-money">'+
         '<input data-id="'+escape(id)+'" aria-label="'+(editing===id?'Нова сума за день':'Додати витрати')+' — '+escape(name)+'" inputmode="decimal" autocomplete="off" '+
         'pattern="[0-9]{1,9}([.,][0-9]{1,2})?" title="Введіть невід’ємну суму з точністю до копійок" placeholder="0,00"><span>₴</span></label>'+
-        '<span class="ad-count"></span><span class="ad-price"></span></div>'
+        '<span class="ad-count"></span><span class="ad-lifetime"></span><span class="ad-price"></span></div>'
       ).join('')||'<p class="empty">Додайте товар у розділі «Товари», щоб внести витрати.</p>';
       for(const el of inputs()){
         const id=el.dataset.id;
@@ -1738,12 +1761,16 @@ export function initAds({api,state,today,stamp,cash,escape,load}){
         el.closest('.ad-row').classList.toggle('ad-editing',editing===id);
       }
     }
-    for(const el of inputs())el.closest('.ad-row').children[2].textContent=counts.get(el.dataset.id)||0;
+    for(const el of inputs()){
+      const row=el.closest('.ad-row');
+      row.querySelector('.ad-count').textContent=counts.get(el.dataset.id)||0;
+      row.querySelector('.ad-lifetime').textContent=error?'—':cash((lifetime.get(el.dataset.id)||0)/100);
+    }
     const other=[...counts].reduce((n,[id,count])=>catalog.has(id)?n:n+count,0);
     let extra=$('#ad-other');
     if(other&&!extra){
       extra=document.createElement('div');extra.id='ad-other';extra.className='ad-row';
-      extra.innerHTML='<strong>Без прив’язки до товару</strong><span>—</span><span></span><span>—</span>';
+      extra.innerHTML='<strong>Без прив’язки до товару</strong><span>—</span><span></span><span class="ad-lifetime">—</span><span>—</span>';
       $('#ad-items').append(extra);
     }
     if(other)extra.children[2].textContent=other;
@@ -2003,6 +2030,10 @@ export function initAds({api,state,today,stamp,cash,escape,load}){
     return {created,name:product.name,product_id:product.id,missingCost:product.cost_price==null};
   }
   let trackingMinutes=30;
+  for(const lead of leads.filter(l=>l.status==='completed'&&l.ttn&&l.delivery_code==='5').slice(0,3)){
+    lead.tracking_error='Не вдалося оновити';
+  }
+  let retryJob;
   const adLog=[];
   function recordAd(row){
     const i=ads.findIndex(r=>r.day===row.day),old=ads[i]?.items||{};
@@ -2020,6 +2051,17 @@ export function initAds({api,state,today,stamp,cash,escape,load}){
     if(url.pathname==='/api/tracking-interval'){
       if(method==='PUT')trackingMinutes=input.minutes;
       return response({minutes:trackingMinutes});
+    }
+    if(url.pathname==='/api/tracking-errors'){
+      const pending=leads.filter(l=>l.status==='completed'&&l.ttn&&l.tracking_error);
+      if(method==='POST'&&!retryJob&&pending.length){
+        retryJob={running:true,total:pending.length,done:0};
+        const tick=setInterval(()=>{
+          pending[retryJob.done++].tracking_error=null;
+          if(retryJob.done===retryJob.total){clearInterval(tick);retryJob=null;}
+        },500);
+      }
+      return response(retryJob||{running:false,total:pending.length,done:0});
     }
     if(url.pathname==='/api/sites/health'){
       return response({status:url.searchParams.get('origin')==='https://demo-garden.onrender.com'?'form':'ready'});
@@ -2419,6 +2461,7 @@ siteList.addEventListener('click',e=>{
   if(button)manageSite(button.dataset.action,siteItems[Number(button.dataset.site)]);
 });
 function showLogin(){
+  retrySequence++;clearTimeout(retryTimer);retryTimer=null;retryRunning=false;$('#retry-bar').hidden=true;
   ads.reset();
   checklistController?.dispose();checklistController=null;
   resetSites();resetLists();
@@ -2624,6 +2667,39 @@ function displayList(list,p,redraw){
   $('#page-label').textContent='Сторінка '+state.page+' із '+pages;
   $('#prev').disabled=state.page<=1;$('#next').disabled=state.page>=pages;
 }
+const retryButton=$('#retry-errors'),retryProgress=$('#retry-progress');
+let retrySequence=0,retryTimer,retryRunning=false;
+async function refreshErrors(start=false){
+  if(!active()||state.view!=='orders'||state.queue!=='completed')return;
+  const seq=++retrySequence;
+  clearTimeout(retryTimer);
+  if(start){
+    retryRunning=true;retryButton.disabled=true;
+    retryProgress.textContent='Збираємо ТТН з помилками…';
+  }
+  try{
+    const result=await (start?post('/api/tracking-errors',{}):api('/api/tracking-errors'));
+    if(seq!==retrySequence||!state.loaded)return;
+    const finished=retryRunning&&!result.running;
+    retryRunning=result.running;
+    $('#retry-bar').hidden=state.queue!=='completed'||(!result.total&&!finished);
+    retryButton.hidden=!result.total;
+    retryButton.disabled=retryRunning;
+    retryButton.textContent=retryRunning?'Оновлюємо ТТН…':'Оновити ТТН з помилками ('+result.total+')';
+    retryProgress.textContent=retryRunning?'Перевірено '+result.done+' з '+result.total:
+      finished?(result.total?'Залишилося з помилками — '+result.total:'Усі ТТН оновлено.'):'За всі дати й сторінки';
+    if(retryRunning)retryTimer=setTimeout(()=>{retryTimer=null;refreshErrors();},1000);
+    if(finished){
+      resetLists();showMoveMessage(retryProgress.textContent);$('#retry-bar').hidden=!result.total;
+      await load();
+    }
+  }catch(e){
+    if(seq!==retrySequence)return;
+    retryButton.disabled=false;retryRunning=false;
+    retryProgress.textContent=e.message;
+  }
+}
+retryButton.onclick=()=>refreshErrors(true);
 async function load(){
   if(!state.loaded)return;
   if(state.view==='checklist')checklistController?.refresh();
@@ -2631,6 +2707,7 @@ async function load(){
   clearTimeout(pending);pending=null;
   const seq=++state.sequence,p=query(),error=$('#page-error');
   if(state.view==='settings')refreshSites();
+  if(state.view==='orders'&&state.queue==='completed'&&!retryTimer)void refreshErrors();
   const opened=dialog.open?state.editing:null;
   if(state.view==='orders')selectView('orders');
   const key=p?.toString(),cache=lists;
@@ -2728,6 +2805,7 @@ function menu(open){
 $('#menu-toggle').onclick=()=>menu(!side.classList.contains('expanded'));
 function selectView(view){
   state.view=view;
+  if(view!=='orders'||state.queue!=='completed')$('#retry-bar').hidden=true;
   if(view==='checklist')checklistController?.refresh();
   const orders=view==='orders';
   for(const key of ['orders','catalog','ads','analytics','checklist','settings'])$('#'+key).hidden=key!==view;
@@ -2829,6 +2907,7 @@ function resumeSync(){
 document.addEventListener('visibilitychange',()=>document.hidden?stopSync():resumeSync());
 setInterval(refreshHealth,10000);
 document.addEventListener('visibilitychange',refreshHealth);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshErrors();});
 window.addEventListener('pagehide',stopSync);
 window.addEventListener('pageshow',e=>{if(e.persisted)resumeSync();});
 window.addEventListener('online',resumeSync);
@@ -3277,9 +3356,11 @@ $('#refresh-ttn').onclick=async e=>{
   finally{button.disabled=false;}
 };
 
+const recipientFields=['recipient_name','recipient_city','recipient_phone','recipient_branch'];
 function fillLead(lead){
   leadDirty=false;$('#lead-changed').hidden=true;$('#copy-result').textContent='';
   state.editing=lead;form.reset();$('#form-error').textContent='';$('#new-fields').disabled=Boolean(lead);
+  for(const key of recipientFields)f[key].value=lead?.[key]??'';
   $('#delete-test-lead').hidden=!lead;
   $('#new-fields').hidden=Boolean(lead);$('#lead-info').hidden=!lead;$('#dialog-title').textContent=lead?'Картка заявки':'Нова заявка';
   if(lead){
@@ -3433,6 +3514,7 @@ form.addEventListener('submit',async e=>{
   e.preventDefault();const button=form.querySelector('button.primary');button.disabled=true;$('#form-error').textContent='';
   try{
     const common={status:f.status.value,notes:f.notes.value,product_id:f.product_id.value||null,unit_cost:decimal(f.unit_cost),ttn:ttnDigits(f.ttn.value)};
+    for(const key of recipientFields)common[key]=f[key].value.trim();
     let savedLead;
     if(state.editing)({lead:savedLead}=await api('/api/leads/'+state.editing.id,{method:'PATCH',body:JSON.stringify({...common,version:state.editing.version,sale_total:decimal(f.total)})}));
     else await post('/api/leads',{...common,name:f.name.value,phone:f.phone.value,product:f.product.value,quantity:Number(f.quantity.value),total:decimal(f.total)});

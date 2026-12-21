@@ -161,6 +161,12 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:14px}.two{display:grid;gri
 #shipping-status:empty{display:none}
 #lead-dialog,#product-dialog{width:min(540px,calc(100% - 24px))}
 #lead-form{gap:12px}
+.recipient-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.recipient-fields label,.recipient-fields input{min-width:0}
+@media(max-width:620px){.recipient-fields{grid-template-columns:minmax(0,1fr)}}
+#retry-bar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;color:var(--muted);font-size:14px}
+#retry-errors{color:#844609;background:#fff4dd;border-color:#f5d698;min-height:40px;font-size:14px}
+#retry-errors:hover:enabled{background:#ffebbf}
 #delete-test-lead{justify-self:start;color:#b32633;font-size:14px;display:inline-flex;align-items:center;gap:7px}
 #delete-test-lead:hover{background:#ffeded}
 #delete-test-lead svg{width:16px;height:16px}
@@ -648,7 +654,8 @@ dialog label{grid-template-columns:minmax(0,1fr)}
 .ad-summary .card:last-child svg{background:#f1ecff;stroke:#7754c9}
 .ad-summary strong{font-size:clamp(22px,2.5cqw,30px);line-height:1.22;letter-spacing:-.025em;color:var(--ink);overflow-wrap:anywhere}
 #ad-spent{color:var(--blue)}
-.ad-row{display:grid;grid-template-columns:minmax(0,1fr) 180px 15% 19%;gap:16px;align-items:center;text-align:right;padding:15px 24px;border-bottom:1px solid var(--line)}
+.ad-row{display:grid;grid-template-columns:minmax(0,1fr) 180px 10% 17% 14%;gap:16px;align-items:center;text-align:right;padding:15px 24px;border-bottom:1px solid var(--line)}
+.ad-lifetime{font-weight:650;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .ad-row>:first-child{text-align:left;overflow-wrap:anywhere}
 .ad-row>:nth-child(2),.ad-row>:nth-child(3){text-align:center}
 .ad-head{background:#f8fafd;font-size:13px;font-weight:600;color:var(--muted);padding-block:13px}
@@ -725,7 +732,7 @@ summary.ad-hline span:first-child::before{content:"›";display:inline-block;col
   .ad-summary{gap:9px}
   .ad-summary .card{padding:14px;grid-template-columns:1fr;font-size:13px}
   .ad-summary svg{display:none}
-  .ad-row{grid-template-columns:minmax(0,1fr) 154px 12% 20%;gap:10px;padding:14px}
+  .ad-row{grid-template-columns:minmax(0,1fr) 132px 10% 18% 15%;gap:10px;padding:14px}
 }
 @container (max-width:560px){
   .ad-tools{gap:9px;margin-bottom:12px}
@@ -739,8 +746,10 @@ summary.ad-hline span:first-child::before{content:"›";display:inline-block;col
   .ad-head{display:none}
   .ad-row{grid-template-columns:minmax(0,1fr) 48%;font-size:14px}
   .ad-row>:nth-child(3){text-align:left}
-  .ad-row>:nth-child(3)::before,.ad-row>:nth-child(4)::before{display:block;content:"Заявок";font-size:12px;color:var(--muted);font-weight:450}
-  .ad-row>:nth-child(4)::before{content:"Ціна заявки"}
+  .ad-row>:nth-child(3)::before,.ad-row>:nth-child(5)::before{display:block;content:"Заявок";font-size:12px;color:var(--muted);font-weight:450}
+  .ad-row>:nth-child(5)::before{content:"Ціна заявки"}
+  .ad-lifetime{grid-column:1/-1;grid-row:3;display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding-top:8px}
+  .ad-lifetime::before{content:"Витрати за весь час";font-weight:450;color:var(--muted)}
   .ad-money input{padding:9px 6px}
   .ad-money span{padding-right:9px}
   .ad-actions,.ad-actions button{width:100%}

@@ -35,6 +35,52 @@ const contact={name:'Тест CRM',phone:'0670000000'};
 const product={name:'Товар 1',sale_price:1000,cost_price:600};
 const landing=()=>({...contact,source:'shop',landing:'Для дому',product:'товар   1',request_id:randomUUID()});
 
+test('Отримувач зберігається окремо від покупця й коментаря, швидка зміна статусу його не стирає',async t=>{
+  const call=await crm(t);
+  const recipient={recipient_name:'Тест Отримувач',recipient_city:'Київ',recipient_phone:'067 111 22 33',recipient_branch:'№ 8'};
+  const {lead}=await call('leads','POST',{...landing(),...recipient,notes:'Залишити нотатку'},201);
+  assert.equal(lead.recipient_phone,'+380671112233');
+  assert.equal(lead.phone,'+380670000000');
+  const path='leads/'+lead.id;
+  const change={status:'completed',notes:lead.notes,version:lead.version};
+  await call(path,'PATCH',{...change,recipient_phone:'123'},400);
+  await call(path,'PATCH',change);
+  const saved=(await call(path)).lead;
+  assert.equal(saved.recipient_name,recipient.recipient_name);
+  assert.equal(saved.recipient_city,recipient.recipient_city);
+  assert.equal(saved.recipient_branch,recipient.recipient_branch);
+  assert.equal(saved.notes,lead.notes);
+  const edited=(await call(path,'PATCH',{...change,recipient_city:'Львів',recipient_branch:'',version:saved.version})).lead;
+  assert.equal(edited.recipient_city,'Львів');
+  assert.equal(edited.recipient_branch,'');
+});
+
+test('Масове оновлення перевіряє лише помилкові ТТН по черзі на всіх сторінках і продовжує після збою',async t=>{
+  const store=await sqliteStore(':memory:');t.after(()=>store.close());
+  let active=0,max=0;
+  const calls=[];
+  const track=createTracker(store,'',async(url,opts)=>{
+    const docs=JSON.parse(opts.body).methodProperties.Documents;
+    calls.push(docs.map(d=>d.DocumentNumber));max=Math.max(max,++active);
+    await new Promise(resolve=>setTimeout(resolve,2));active--;
+    if(calls.length===2)throw Error('offline');
+    return Response.json({success:true,data:[{Number:docs[0].DocumentNumber,StatusCode:'5',Status:'У дорозі'}]});
+  });
+  for(let i=0;i<25;i++){
+    const ttn=String(20400000000000+i);
+    const l=await store.insert({...await snapshot(store,intake(landing()),{ttn}),status:'completed'});
+    if(i!==24)await store.setTracking(l.id,ttn,{tracking_error:'Збій',delivery_code:i===23?'9':'5'});
+  }
+  assert.equal((await track.errors()).total,23);
+  assert.equal((await track.errors(true)).running,true);
+  await track.errors(true);
+  for(let i=0;i<100&&(await track.errors()).running;i++)await new Promise(r=>setTimeout(r,10));
+  assert.equal(max,1);assert.equal(calls.length,23);
+  assert.equal(new Set(calls.flat()).size,23);
+  assert.ok(calls.every(d=>d.length===1&&Number(d[0])<20400000000023));
+  assert.equal((await track.errors()).total,1);
+});
+
 test('Старі отримані ТТН не надсилаються ні автоматично, ні вручну, навіть при зміні коду отримання',async t=>{
   const store=await sqliteStore(':memory:');t.after(()=>store.close());
   const ttn='20400000001234';

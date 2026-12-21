@@ -141,7 +141,7 @@
     </div>
   </div>
   <form id="ad-form" class="card">
-    <div class="ad-row ad-head"><span>Товар</span><span id="ad-input-title">Додати витрати</span><span>Заявок</span><span>Ціна заявки</span></div>
+    <div class="ad-row ad-head"><span>Товар</span><span id="ad-input-title">Додати витрати</span><span>Заявок</span><span>Витрати за весь час</span><span>Ціна заявки</span></div>
     <div id="ad-items"></div>
   </form>
 </section>
@@ -249,6 +249,10 @@
     </section>
   </section>
   <div id="orders">
+  <div id="retry-bar" hidden>
+    <button class="secondary" type="button" id="retry-errors">Оновити ТТН з помилками</button>
+    <span id="retry-progress" role="status"></span>
+  </div>
   <section class="card list" id="lead-list" aria-labelledby="heading">
     <p id="move-message" role="status"></p>
     <div class="table-wrap"><table><thead><tr><th>Контакт</th><th id="product-column" scope="col">Товар</th><th>Продаж / різниця</th><th>Дата</th><th>Дії</th><th id="delivery-column" scope="col" hidden>Нова пошта</th></tr></thead><tbody id="rows"></tbody></table></div>
@@ -384,6 +388,12 @@
       <span id="copy-result" role="status"></span>
     </section>
     <label>Статус заявки<select name="status"><option value="new">Нова</option><option value="processing">У роботі</option><option value="completed">Замовив</option><option value="cancelled">Не замовив</option><option value="post_refused">Відмова на пошті</option></select></label>
+    <div class="recipient-fields">
+      <label>ПІБ отримувача<input name="recipient_name" maxlength="150" autocomplete="off"></label>
+      <label>Місто отримувача<input name="recipient_city" maxlength="120" autocomplete="off"></label>
+      <label>Номер телефону отримувача<input name="recipient_phone" type="tel" maxlength="24" placeholder="+380…" autocomplete="off"></label>
+      <label>Відділення Нової пошти<input name="recipient_branch" maxlength="180" placeholder="Номер або адреса" autocomplete="off"></label>
+    </div>
     <label>Коментар<textarea name="notes" rows="4" maxlength="2000" placeholder="Додайте нотатку"></textarea></label>
     <button type="button" id="delete-test-lead" class="ghost" hidden>Видалити як тестову</button>
     <p id="form-error" class="error" role="alert"></p>

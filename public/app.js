@@ -278,6 +278,7 @@ siteList.addEventListener('click',e=>{
   if(button)manageSite(button.dataset.action,siteItems[Number(button.dataset.site)]);
 });
 function showLogin(){
+  retrySequence++;clearTimeout(retryTimer);retryTimer=null;retryRunning=false;$('#retry-bar').hidden=true;
   ads.reset();
   checklistController?.dispose();checklistController=null;
   resetSites();resetLists();
@@ -483,6 +484,39 @@ function displayList(list,p,redraw){
   $('#page-label').textContent='Сторінка '+state.page+' із '+pages;
   $('#prev').disabled=state.page<=1;$('#next').disabled=state.page>=pages;
 }
+const retryButton=$('#retry-errors'),retryProgress=$('#retry-progress');
+let retrySequence=0,retryTimer,retryRunning=false;
+async function refreshErrors(start=false){
+  if(!active()||state.view!=='orders'||state.queue!=='completed')return;
+  const seq=++retrySequence;
+  clearTimeout(retryTimer);
+  if(start){
+    retryRunning=true;retryButton.disabled=true;
+    retryProgress.textContent='Збираємо ТТН з помилками…';
+  }
+  try{
+    const result=await (start?post('/api/tracking-errors',{}):api('/api/tracking-errors'));
+    if(seq!==retrySequence||!state.loaded)return;
+    const finished=retryRunning&&!result.running;
+    retryRunning=result.running;
+    $('#retry-bar').hidden=state.queue!=='completed'||(!result.total&&!finished);
+    retryButton.hidden=!result.total;
+    retryButton.disabled=retryRunning;
+    retryButton.textContent=retryRunning?'Оновлюємо ТТН…':'Оновити ТТН з помилками ('+result.total+')';
+    retryProgress.textContent=retryRunning?'Перевірено '+result.done+' з '+result.total:
+      finished?(result.total?'Залишилося з помилками — '+result.total:'Усі ТТН оновлено.'):'За всі дати й сторінки';
+    if(retryRunning)retryTimer=setTimeout(()=>{retryTimer=null;refreshErrors();},1000);
+    if(finished){
+      resetLists();showMoveMessage(retryProgress.textContent);$('#retry-bar').hidden=!result.total;
+      await load();
+    }
+  }catch(e){
+    if(seq!==retrySequence)return;
+    retryButton.disabled=false;retryRunning=false;
+    retryProgress.textContent=e.message;
+  }
+}
+retryButton.onclick=()=>refreshErrors(true);
 async function load(){
   if(!state.loaded)return;
   if(state.view==='checklist')checklistController?.refresh();
@@ -490,6 +524,7 @@ async function load(){
   clearTimeout(pending);pending=null;
   const seq=++state.sequence,p=query(),error=$('#page-error');
   if(state.view==='settings')refreshSites();
+  if(state.view==='orders'&&state.queue==='completed'&&!retryTimer)void refreshErrors();
   const opened=dialog.open?state.editing:null;
   if(state.view==='orders')selectView('orders');
   const key=p?.toString(),cache=lists;
@@ -587,6 +622,7 @@ function menu(open){
 $('#menu-toggle').onclick=()=>menu(!side.classList.contains('expanded'));
 function selectView(view){
   state.view=view;
+  if(view!=='orders'||state.queue!=='completed')$('#retry-bar').hidden=true;
   if(view==='checklist')checklistController?.refresh();
   const orders=view==='orders';
   for(const key of ['orders','catalog','ads','analytics','checklist','settings'])$('#'+key).hidden=key!==view;
@@ -688,6 +724,7 @@ function resumeSync(){
 document.addEventListener('visibilitychange',()=>document.hidden?stopSync():resumeSync());
 setInterval(refreshHealth,10000);
 document.addEventListener('visibilitychange',refreshHealth);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshErrors();});
 window.addEventListener('pagehide',stopSync);
 window.addEventListener('pageshow',e=>{if(e.persisted)resumeSync();});
 window.addEventListener('online',resumeSync);
@@ -1136,9 +1173,11 @@ $('#refresh-ttn').onclick=async e=>{
   finally{button.disabled=false;}
 };
 
+const recipientFields=['recipient_name','recipient_city','recipient_phone','recipient_branch'];
 function fillLead(lead){
   leadDirty=false;$('#lead-changed').hidden=true;$('#copy-result').textContent='';
   state.editing=lead;form.reset();$('#form-error').textContent='';$('#new-fields').disabled=Boolean(lead);
+  for(const key of recipientFields)f[key].value=lead?.[key]??'';
   $('#delete-test-lead').hidden=!lead;
   $('#new-fields').hidden=Boolean(lead);$('#lead-info').hidden=!lead;$('#dialog-title').textContent=lead?'Картка заявки':'Нова заявка';
   if(lead){
@@ -1292,6 +1331,7 @@ form.addEventListener('submit',async e=>{
   e.preventDefault();const button=form.querySelector('button.primary');button.disabled=true;$('#form-error').textContent='';
   try{
     const common={status:f.status.value,notes:f.notes.value,product_id:f.product_id.value||null,unit_cost:decimal(f.unit_cost),ttn:ttnDigits(f.ttn.value)};
+    for(const key of recipientFields)common[key]=f[key].value.trim();
     let savedLead;
     if(state.editing)({lead:savedLead}=await api('/api/leads/'+state.editing.id,{method:'PATCH',body:JSON.stringify({...common,version:state.editing.version,sale_total:decimal(f.total)})}));
     else await post('/api/leads',{...common,name:f.name.value,phone:f.phone.value,product:f.product.value,quantity:Number(f.quantity.value),total:decimal(f.total)});
