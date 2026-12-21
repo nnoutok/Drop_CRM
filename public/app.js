@@ -18,8 +18,34 @@ let analyticsOutcome='';
 const isPayoutFilter=key=>key==='paid'||key==='unmarked';
 const outcomeLabels={paid:'Виплачено',unmarked:'Не виплачено',received:'Відправлення отримано',post_refused:'Відмова від отримання',declined:'Відмова від отримання',on_way:'У дорозі',at_branch:'Прибуло у відділення',unclaimed:'Не забрали',other_return:'Інші повернення',review:'Потребують перевірки'};
 const canFilterOutcome=()=>state.view==='orders'&&state.queue==='completed'&&!fromReport;
+const monthBar=$('#analytics-months');
+const monthFormat=new Intl.DateTimeFormat('uk-UA',{month:'long',timeZone:'UTC'});
+function monthRange(key){
+  const now=today(),first=now.slice(0,7)+'-01';
+  if(key==='current')return {from:first,to:now};
+  const last=new Date(Date.parse(first)-86400000).toISOString().slice(0,10);
+  return {from:last.slice(0,7)+'-01',to:last};
+}
+function showMonths(){
+  monthBar.hidden=state.view!=='analytics';
+  $('#payout-summary').hidden=monthBar.hidden;
+  if(monthBar.hidden)return;
+  for(const button of monthBar.children){
+    const key=button.dataset.month,{from,to}=monthRange(key);
+    const name=monthFormat.format(new Date(from));
+    button.textContent=name[0].toUpperCase()+name.slice(1);
+    button.title=stamp(from)+' – '+stamp(to);
+    button.setAttribute('aria-pressed',String(period.key===key||
+      period.key==='custom'&&period.from===from&&period.to===to));
+  }
+}
+for(const button of monthBar.children)button.onclick=()=>{
+  const key=button.getAttribute('aria-pressed')==='true'?'all':button.dataset.month;
+  applyFilters(key,undefined,undefined,analyticsOutcome);
+};
 function selectedDates(selection=period){
   if(selection.key==='all')return null;
+  if(['previous','current'].includes(selection.key))return monthRange(selection.key);
   if(selection.key==='custom')return {from:selection.from,to:selection.to};
   // Shift calendar dates, not local timestamps, across daylight saving changes.
   const to=today(),days=selection.key==='today'?1:Number(selection.key);
@@ -35,6 +61,7 @@ function query(){
   return new URLSearchParams({...(dates||{scope:'all'}),...selection,q,page:String(state.page)});
 }
 function showPeriod(){
+  showMonths();
   const orders=state.view==='orders',analytics=state.view==='analytics';
   const canFilter=analytics||(orders&&(state.queue==='completed'||fromReport));
   const dates=selectedDates(),filter=$('#pick-dates'),clear=$('#clear-period');
@@ -45,7 +72,7 @@ function showPeriod(){
   clear.hidden=(!dates&&!outcome)||!canFilter;
   if(clear.hidden)return;
   const range=dates?(dates.from===dates.to?stamp(dates.from):stamp(dates.from)+' – '+stamp(dates.to)):'';
-  const dateLabel=!dates?'':period.key==='custom'?range:period.key==='today'?'Сьогодні':'Останні '+period.key+' днів';
+  const dateLabel=!dates?'':['custom','previous','current'].includes(period.key)?range:period.key==='today'?'Сьогодні':'Останні '+period.key+' днів';
   const label=[dateLabel,outcomeLabels[outcome]].filter(Boolean).join(' · ');
   $('#date-label').textContent=label;
   clear.setAttribute('aria-label','Скинути фільтри «'+label+'»');
@@ -98,8 +125,9 @@ $('#pick-dates').onclick=()=>{
   draftPreset=['today','7','30','90'].includes(period.key)?period.key:null;
   draftOutcome=state.view==='analytics'?analyticsOutcome:canFilterOutcome()?orderOutcome:'';
   $('#outcome-filter').hidden=state.view!=='analytics'&&!canFilterOutcome();
-  $('#date-from').value=period.from||'';
-  $('#date-to').value=period.from===period.to?'':period.to;
+  const dates=draftPreset?null:selectedDates();
+  $('#date-from').value=dates?.from||'';
+  $('#date-to').value=dates?.from===dates?.to?'':dates.to;
   markDraft();
   $('#date-error').textContent='';
   dateDialog.showModal();
@@ -498,12 +526,20 @@ function renderStats(all){
   renderAnalytics(all,report);
 }
 function renderAnalytics(all,fullReport){
+  if(state.view==='analytics')showPeriod();
   const range=selectedDates();
+  let paid=0,unpaid=0;
   const rows=all.filter(r=>{
     if(range&&(r.day<range.from||r.day>range.to))return false;
+    if(r.outcome==='received'){
+      paid+=r.paid||0;
+      unpaid+=r.total-(r.paid||0);
+    }
     if(isPayoutFilter(analyticsOutcome))return r.outcome==='received'&&Boolean(r.paid)===(analyticsOutcome==='paid');
     return !analyticsOutcome||deliveryFilter(r)===analyticsOutcome;
   });
+  $('#summary-paid').textContent=numbers.format(paid);
+  $('#summary-unpaid').textContent=numbers.format(unpaid);
   const {totals,money,products}=range||analyticsOutcome||!fullReport?summarize(rows,ads.rows(range)):fullReport;
   financialStats(money,products,rows.reduce((n,row)=>n+(row.detail==='review'?row.total:0),0));
   $('#m-total').textContent=Object.values(totals).reduce((a,b)=>a+b,0);
@@ -529,10 +565,10 @@ function renderAnalytics(all,fullReport){
   const max=Math.max(1,...buckets.map(b=>b.total));
   const dateLabel=day=>escape(day.split('-').reverse().join('.'));
   $('#chart').innerHTML='<div class="chart-plot" role="group" aria-label="Динаміка заявок '+escape(periodText)+'">'+
-    '<div class="chart-bars">'+buckets.map(b=>
+    (byDay.size?'<div class="chart-bars">'+buckets.map(b=>
       '<div class="chart-column" title="'+escape(b.label)+': '+b.total+'">'+
-      '<strong>'+b.total+'</strong><div class="chart-bar"></div></div>'
-    ).join('')+'</div>'+
+      (b.total?'<strong>'+b.total+'</strong>':'')+'<div class="chart-bar"></div></div>'
+    ).join('')+'</div>':'<p class="empty">За цей період заявок немає.</p>')+
     '<div class="chart-dates"><span>'+dateLabel(first)+'</span>'+
     (first===last?'':'<span>'+dateLabel(last)+'</span>')+'</div></div>';
   $('#chart').querySelectorAll('.chart-bar').forEach((bar,i)=>{

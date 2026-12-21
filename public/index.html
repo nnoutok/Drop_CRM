@@ -59,7 +59,16 @@
   <div id="demo" class="demo" hidden>Демонстраційний режим · усі заявки вигадані, зміни тимчасові.</div>
   <div class="heading">
     <div class="heading-text">
-      <div class="title-row"><h1 id="heading">Нові заявки</h1><span id="list-count" aria-live="polite" aria-atomic="true">—</span></div>
+      <div class="title-row"><h1 id="heading">Нові заявки</h1><span id="list-count" aria-live="polite" aria-atomic="true">—</span>
+        <div id="analytics-months" role="group" aria-label="Аналітика за місяць" hidden>
+          <button type="button" data-month="previous"></button>
+          <button type="button" data-month="current"></button>
+        </div>
+        <div id="payout-summary" hidden role="group" aria-label="Виплати за отримані посилки за вибраний період" title="Отримані посилки за вибраний період, незалежно від фільтра статусів">
+          <span>Виплачено <b id="summary-paid">—</b></span>
+          <span>Не виплачено <b id="summary-unpaid">—</b></span>
+        </div>
+      </div>
       <div class="heading-info">
         <span id="sync" title="Дані оновлюються автоматично"></span>
         <button type="button" id="clear-period" hidden title="Скинути період"><span id="date-label"></span>

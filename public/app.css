@@ -400,7 +400,8 @@ dialog label{grid-template-columns:minmax(0,1fr)}
 @media(min-width:961px){
   #lead-list td:nth-child(4){overflow-wrap:normal}
   #lead-list td:last-child{width:1%}
-  #lead-list .row-actions{flex-wrap:nowrap}
+  #lead-list .row-actions{flex-wrap:nowrap;justify-content:flex-end}
+  #lead-list.with-delivery .row-actions{min-width:86px}
 }
 @media(max-width:450px){
   #lead-list .row-actions button{padding-inline:7px;font-size:13px}
@@ -412,7 +413,6 @@ dialog label{grid-template-columns:minmax(0,1fr)}
 #recipient-popup{position:fixed;z-index:1000;width:min(320px,calc(100vw - 28px));max-height:calc(100dvh - 24px);overflow:auto;overflow-wrap:anywhere;background:white;border:1px solid #dbe2ed;border-radius:15px;box-shadow:0 8px 30px #15284326;padding:16px 18px;font-size:15px;font-weight:600;line-height:1.4;color:#1c2940}
 #recipient-popup small{display:block;font-size:12px;color:var(--muted);margin-bottom:2px;font-weight:500}
 #recipient-popup div+small{margin-top:10px}
-@media(min-width:961px){#lead-list:not(.with-delivery) .row-actions{justify-content:flex-end}}
 @media(max-width:960px){
   #lead-list .row-actions .recipient-info{flex-basis:44px;height:44px}
   #lead-list .row-actions .edit-lead{width:44px;height:44px;flex-basis:44px}
@@ -493,6 +493,27 @@ dialog label{grid-template-columns:minmax(0,1fr)}
 }
 .heading{align-items:center;gap:14px}
 .title-row{display:flex;align-items:center;gap:10px}
+.heading:has(#analytics-months:not([hidden])) .heading-tools{align-self:flex-start}
+.title-row:has(#analytics-months:not([hidden])){flex-wrap:wrap;gap:8px 18px}
+#payout-summary{display:flex;gap:8px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+#payout-summary span{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:46px;padding:6px 12px;border:1px solid #a6e1c5;border-radius:13px;background:#eef9f3;color:#116946}
+#payout-summary span+span{background:#fff7ed;border-color:#fed2a4;color:#994607}
+#payout-summary b{font-size:17px}
+#analytics-months{display:flex;gap:3px;padding:3px;border:1px solid #dbe2ed;border-radius:13px;background:white}
+#analytics-months button{border:0;border-radius:10px;padding:8px 14px;background:transparent;color:#44516a;font-size:14px;font-weight:600;height:38px}
+#analytics-months button:hover{background:var(--soft);color:var(--blue)}
+#analytics-months button[aria-pressed=true]{background:var(--blue);color:white}
+@media(max-width:600px){
+  #payout-summary{grid-column:1/-1;font-size:13px;gap:6px}
+  #payout-summary span{flex:auto;gap:5px;min-height:40px;padding:6px 8px}
+  #payout-summary b{font-size:15px}
+  #analytics-months button{padding:8px;font-size:13px}
+  .heading:has(#analytics-months:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px}
+  .heading-text:has(#analytics-months:not([hidden])),.title-row:has(#analytics-months:not([hidden])){display:contents}
+  .heading:has(#analytics-months:not([hidden])) :is(h1,.heading-info){grid-column:1/-1}
+  .heading:has(#analytics-months:not([hidden])) .heading-tools{grid-area:2/2}
+  #analytics-months{grid-area:2/1;justify-self:start}
+}
 #list-count{display:inline-flex;align-items:center;justify-content:center;background:#e0eafd;color:#1e4fac;font-size:18px;font-weight:700;line-height:1.2;min-width:35px;border-radius:11px;padding:6px 10px;font-variant-numeric:tabular-nums;white-space:nowrap}
 #order-tools,.heading-tools{display:flex;align-items:center;gap:12px;min-width:0}
 #order-tools{flex:1}
