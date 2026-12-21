@@ -47,6 +47,7 @@ grant select, insert, update on public.landing_crm_products to service_role;
 alter table public.landing_crm_leads
   add column if not exists product_id uuid references public.landing_crm_products(id),
   add column if not exists unit_cost integer check(unit_cost between 0 and 100000000),
+  add column if not exists dropper_paid_at timestamptz,
   add column if not exists ttn text check(ttn ~ '^[0-9]{14}$'),
   add column if not exists delivery_status text,
   add column if not exists delivery_code text,

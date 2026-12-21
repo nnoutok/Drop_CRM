@@ -40,6 +40,8 @@
         product_id:catalog[index].id,unit_cost:catalog[index].cost_price,sale_total:total,quantity,status,notes:'',utm:{},version:1,created_at:date.toISOString(),created_day:dayOf(date)});
     }
   });
+  Object.assign(leads.find(l=>l.status==='new')||{},{recipient_name:'Коваль Олена',recipient_phone:'+380670000000',
+    recipient_city:'селище Королево, Берегівський р-н, Закарпатська обл.',recipient_branch:'Відділення №1: вул. Центральна, 118'});
   const response=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
   const sites=[
     {origin:'https://demo-shop.onrender.com',name:'Розкладачка',source:'demo-0',enabled:true,version:1,product_id:catalog[0].id,title:catalog[0].name,price:2499},
@@ -58,6 +60,7 @@
     return {created,name:product.name,product_id:product.id,missingCost:product.cost_price==null};
   }
   let trackingMinutes=30;
+  for(const lead of leads.filter(l=>outcomeFor(l)==='received').slice(0,2))lead.dropper_paid_at=new Date(now).toISOString();
   for(const lead of leads.filter(l=>l.status==='completed'&&l.ttn&&l.delivery_code==='5').slice(0,3)){
     lead.tracking_error='Не вдалося оновити';
   }
@@ -76,6 +79,20 @@
     const url=new URL(String(path),'https://preview.invalid'),p=url.searchParams,method=options.method||'GET';
     if(p.get('scope')==='all'){p.set('from','0001-01-01');p.set('to','9999-12-31');}
     const input=options.body?JSON.parse(options.body):{};
+    if(url.pathname==='/api/settlements'){
+      const cities=['м. Київ, Київська обл.','м. Львів, Львівська обл.','селище Ворохта, Надвірнянський р-н, Івано-Франківська обл.',
+        'с. Іванівка, Чернігівський р-н, Чернігівська обл.','с. Іванівка, Березівський р-н, Одеська обл.',
+        'селище Королево, Берегівський р-н, Закарпатська обл.'];
+      const matches=cities.filter(name=>name.toLowerCase().includes(p.get('q').toLowerCase()));
+      return response({cities:matches,refs:matches.map(name=>'demo-'+cities.indexOf(name))});
+    }
+    if(url.pathname==='/api/branches'){
+      const street=['Хрещатик','Городоцька','Данила Галицького','Садова','Центральна'][Number(p.get('ref').split('-')[1])];
+      const term=p.get('q').toLowerCase().replace(/^№\s*/,'');
+      const branches=p.get('ref')==='demo-5'?['Відділення №1: вул. Центральна, 118','Відділення №2: вул. Володимира Великого, 5',
+        'Відділення №3: вул. Злагоди, 13']:[1,2,12].map(n=>'Відділення №'+n+': вул. '+street+', '+n);
+      return response({branches:branches.filter(name=>/^\d+$/.test(term)?name.includes('№'+term+':'):name.toLowerCase().includes(term))});
+    }
     if(url.pathname==='/api/tracking-interval'){
       if(method==='PUT')trackingMinutes=input.minutes;
       return response({minutes:trackingMinutes});
@@ -186,6 +203,13 @@
       const offset=(Number(p.get('page')||1)-1)*leadPageSize;
       return response({leads:filtered.slice(offset,offset+leadPageSize),total:filtered.length});
     }
+    if(url.pathname.endsWith('/payout')&&method==='POST'){
+      const l=leads.find(l=>l.id===url.pathname.split('/').at(-2));
+      if(!l||l.version!==input.version||outcomeFor(l)!=='received')return response({message:'Оновіть заявку.'},409);
+      l.dropper_paid_at=input.paid?new Date().toISOString():null;
+      l.version++;
+      return response({lead:l});
+    }
     if(url.pathname==='/api/leads'&&method==='POST'){
       const product=catalog.find(c=>input.product_id?c.id===input.product_id:normalize(c.name)===normalize(input.product));
       const date=new Date().toISOString(),l={...input,product:product?.name||input.product,product_id:product?.id||null,return_fee:product?.return_fee??refusalFee,
@@ -201,7 +225,7 @@
     if(url.pathname.startsWith('/api/leads/')&&method==='PATCH'){
       const l=leads.find(x=>x.id===url.pathname.split('/').at(-1));
       if(!l||l.version!==input.version)return response({message:'Оновіть заявку.'},409);
-      if('ttn' in input && input.ttn!==l.ttn)Object.assign(l,{delivery_status:null,delivery_code:null,checked_at:null,tracking_error:null});
+      if('ttn' in input && input.ttn!==l.ttn)Object.assign(l,{dropper_paid_at:null,delivery_status:null,delivery_code:null,checked_at:null,tracking_error:null});
       if('product_id' in input&&input.product_id!==l.product_id)l.return_fee=catalog.find(p=>p.id===input.product_id)?.return_fee??refusalFee;
       Object.assign(l,input,{version:l.version+1});return response({lead:l});
     }

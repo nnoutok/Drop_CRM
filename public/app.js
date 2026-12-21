@@ -15,7 +15,8 @@ const presets=document.querySelectorAll('#date-form [data-period]');
 const stamp=s=>s.split('-').reverse().join('.');
 let period={key:'all'},fromReport=false,statsRows=[],orderOutcome='',draftOutcome='',draftPreset=null;
 let analyticsOutcome='';
-const outcomeLabels={received:'Успішні',declined:'Відмова на пошті',on_way:'У процесі',at_branch:'Чекають видачі',unclaimed:'Не забрали',other_return:'Інші повернення',review:'Потребують перевірки'};
+const isPayoutFilter=key=>key==='paid'||key==='unmarked';
+const outcomeLabels={paid:'Виплачено',unmarked:'Не виплачено',received:'Відправлення отримано',post_refused:'Відмова від отримання',declined:'Відмова від отримання',on_way:'У дорозі',at_branch:'Прибуло у відділення',unclaimed:'Не забрали',other_return:'Інші повернення',review:'Потребують перевірки'};
 const canFilterOutcome=()=>state.view==='orders'&&state.queue==='completed'&&!fromReport;
 function selectedDates(selection=period){
   if(selection.key==='all')return null;
@@ -59,6 +60,9 @@ function applyFilters(key,from,to,outcome=''){
   renderAnalytics(statsRows);
   if(state.view==='orders')selectQueue(state.queue);
 }
+function deliveryFilter(row){
+  return row.outcome==='post_refused'?'post_refused':row.detail||row.outcome;
+}
 function markDraft(){
   for(const button of presets)button.setAttribute('aria-pressed',String(button.dataset.period===draftPreset));
   const start=$('#date-from').value,end=$('#date-to').value;
@@ -67,12 +71,16 @@ function markDraft(){
   for(const row of statsRows){
     if(range&&(row.day<range.from||row.day>range.to))continue;
     if(state.view==='analytics'||row.status==='completed')counts['']+=row.total;
-    const key=row.detail||row.outcome;
+    const key=deliveryFilter(row);
     counts[key]=(counts[key]||0)+row.total;
+    if(key==='received'){
+      counts.paid=(counts.paid||0)+(row.paid||0);
+      counts.unmarked=(counts.unmarked||0)+row.total-(row.paid||0);
+    }
   }
   for(const button of document.querySelectorAll('[data-outcome]')){
     const key=button.dataset.outcome;
-    button.setAttribute('aria-pressed',String(key===draftOutcome));
+    button.setAttribute('aria-pressed',String(key===draftOutcome||key==='received'&&isPayoutFilter(draftOutcome)));
     button.querySelector('b').textContent=counts[key]||0;
   }
 }
@@ -82,7 +90,9 @@ for(const button of presets)button.onclick=()=>{
   $('#date-error').textContent='';markDraft();
 };
 for(const button of document.querySelectorAll('[data-outcome]'))button.onclick=()=>{
-  draftOutcome=button.dataset.outcome;markDraft();
+  const key=button.dataset.outcome;
+  draftOutcome=isPayoutFilter(key)&&key===draftOutcome?'received':key;
+  markDraft();
 };
 $('#pick-dates').onclick=()=>{
   draftPreset=['today','7','30','90'].includes(period.key)?period.key:null;
@@ -278,6 +288,7 @@ siteList.addEventListener('click',e=>{
   if(button)manageSite(button.dataset.action,siteItems[Number(button.dataset.site)]);
 });
 function showLogin(){
+  hideRecipient();
   retrySequence++;clearTimeout(retryTimer);retryTimer=null;retryRunning=false;$('#retry-bar').hidden=true;
   ads.reset();
   checklistController?.dispose();checklistController=null;
@@ -341,7 +352,11 @@ function quickAction(lead){
 const editIcon='<svg aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'+
   '<path d="M14.8 5.2 18.6 9M3 21l4.8-1 12.6-12.6a2.7 2.7 0 0 0-3.8-3.8L4 16.2 3 21Z"/></svg>';
 function formatPhone(phone){
-  return String(phone??'').replace(/^(\+380)(\d{2})(\d{3})(\d{2})(\d{2})$/,'$1 $2 $3 $4 $5');
+  const raw=String(phone??''),digits=raw.replace(/[\s()+.-]/g,'');
+  if(!/^(?:380|0)\d{0,9}$/.test(digits))return raw;
+  const local=digits.startsWith('0'),number=digits.slice(local?1:3);
+  const prefix=local&&number.length<9?'0':'+380 ';
+  return (prefix+number.replace(/^(\d{0,2})(\d{0,3})(\d{0,2})(\d{0,2})$/,'$1 $2 $3 $4')).trim();
 }
 const phoneIcon='<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h1"/></svg>';
 async function copyPhone(button){
@@ -367,12 +382,65 @@ async function copyPhone(button){
     button.setAttribute('aria-label',title);
   },1600);
 }
+const recipientPopup=document.createElement('div');
+recipientPopup.id='recipient-popup';
+recipientPopup.hidden=true;
+recipientPopup.setAttribute('role','tooltip');
+document.body.append(recipientPopup);
+let recipientButton,recipientTimer;
+function hideRecipient(){
+  clearTimeout(recipientTimer);
+  recipientButton?.removeAttribute('aria-describedby');
+  recipientButton=null;
+  recipientPopup.hidden=true;
+  recipientPopup.replaceChildren();
+}
+function recipientControl(lead){
+  if(state.queue!=='new'||fromReport||!recipientFields.some(key=>lead[key]?.trim()))return '';
+  return '<button type="button" class="recipient-info" data-recipient="'+escape(lead.id)+'" aria-label="Дані отримувача — '+escape(lead.name)+'">'+
+    '<svg width="25" height="25" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'+
+    '<circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.5"/>'+
+    '<circle cx="13.5" cy="6.8" r="1.9"/><path d="M8.5 11.2Q10.3 9 12.4 9C14.1 9 14.7 10 14.1 12L12.7 16.3Q12.3 18 15.1 15.6L15.6 16.2Q13.5 19.1 11 19.1C9.2 19.1 8.7 18 9.3 16L10.7 11.7Q11.1 10.1 9 11.8Z"/></svg></button>';
+}
+function showRecipient(button){
+  const lead=state.leads.find(l=>l.id===button.dataset.recipient);
+  if(!lead||state.queue!=='new'||fromReport)return;
+  hideRecipient();
+  recipientButton=button;
+  const labels=['ПІБ','Місто отримувача','Телефон отримувача','Відділення Нової пошти'];
+  recipientFields.forEach((key,i)=>{
+    if(!lead[key]?.trim())return;
+    const label=document.createElement('small'),value=document.createElement('div');
+    label.textContent=labels[i];
+    value.textContent=key==='recipient_phone'?formatPhone(lead[key]):lead[key];
+    recipientPopup.append(label,value);
+  });
+  recipientPopup.hidden=false;
+  button.setAttribute('aria-describedby',recipientPopup.id);
+  const rect=button.getBoundingClientRect(),box=recipientPopup.getBoundingClientRect();
+  const left=Math.max(10,Math.min(rect.left+rect.width/2-box.width/2,document.documentElement.clientWidth-box.width-10));
+  const top=rect.bottom+box.height+18<=innerHeight?rect.bottom+8:Math.max(10,rect.top-box.height-8);
+  recipientPopup.style.left=left+'px';
+  recipientPopup.style.top=top+'px';
+}
+function delayRecipientClose(){recipientTimer=setTimeout(hideRecipient,200);}
+recipientPopup.onpointerenter=()=>clearTimeout(recipientTimer);
+recipientPopup.onpointerleave=delayRecipientClose;
+document.addEventListener('pointerdown',e=>{
+  if(recipientButton&&!recipientButton.contains(e.target)&&!recipientPopup.contains(e.target))hideRecipient();
+},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hideRecipient();});
+window.addEventListener('resize',hideRecipient);
+window.addEventListener('scroll',e=>{if(recipientButton&&e.target!==recipientPopup)hideRecipient();},true);
 function renderRows(leads){
+  hideRecipient();
+  resetPayoutClicks();
   state.leads=leads;
   const completed=['completed','received','transit','pending','post_refused'].includes(state.queue)||Object.hasOwn(outcomeLabels,state.queue);
   const showLanding=!completed&&state.queue!=='new';
   $('#product-column').textContent=showLanding?'Товар / лендінг':'Товар';
   $('#delivery-column').hidden=!completed;
+  $('#delivery-column').previousElementSibling.textContent=['completed','received','paid','unmarked'].includes(state.queue)?'Оплачено':'Дії';
   $('#lead-list').classList.toggle('with-delivery',completed);
   $('#rows').innerHTML=leads.map(l=>{
     const date=new Date(l.created_at).toLocaleString('uk-UA',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
@@ -381,10 +449,17 @@ function renderRows(leads){
       '<button type="button" class="copy-phone" title="Копіювати номер телефону" aria-label="Копіювати номер телефону">'+phoneIcon+'</button></small></td>'+
       '<td><strong>'+escape(productById(l.product_id)?.name||l.product)+'</strong>'+details+(completed?'':deliveryLine(l))+'</td>'+
       amountCell(l)+'<td>'+escape(date)+'</td>'+
-      '<td><div class="row-actions"><button type="button" class="secondary edit-lead" data-id="'+escape(l.id)+'" title="Редагувати" '+
+      '<td><div class="row-actions">'+(completed?payoutControl(l):recipientControl(l))+'<button type="button" class="secondary edit-lead" data-id="'+escape(l.id)+'" title="Редагувати" '+
       'aria-label="Редагувати заявку — '+escape(l.name)+'" aria-haspopup="dialog"'+(moving.has(l.id)?' disabled':'')+'>'+editIcon+'</button>'+quickAction(l)+'</div></td>'+
       (completed?deliveryCell(l):'')+'</tr>';
   }).join('');
+  for(const button of document.querySelectorAll('#rows .recipient-info')){
+    button.onpointerenter=e=>{if(e.pointerType==='mouse')showRecipient(button);};
+    button.onpointerleave=e=>{if(e.pointerType==='mouse')delayRecipientClose();};
+    button.onfocus=()=>{if(button.matches(':focus-visible'))showRecipient(button);};
+    button.onblur=()=>{if(recipientButton===button)hideRecipient();};
+    button.onclick=()=>recipientButton===button?hideRecipient():showRecipient(button);
+  }
   $('#empty').hidden=leads.length>0;
 }
 const outcomeKeys=['received','transit','cancelled','post_refused'];
@@ -424,7 +499,11 @@ function renderStats(all){
 }
 function renderAnalytics(all,fullReport){
   const range=selectedDates();
-  const rows=all.filter(r=>(!range||r.day>=range.from&&r.day<=range.to)&&(!analyticsOutcome||(r.detail||r.outcome)===analyticsOutcome));
+  const rows=all.filter(r=>{
+    if(range&&(r.day<range.from||r.day>range.to))return false;
+    if(isPayoutFilter(analyticsOutcome))return r.outcome==='received'&&Boolean(r.paid)===(analyticsOutcome==='paid');
+    return !analyticsOutcome||deliveryFilter(r)===analyticsOutcome;
+  });
   const {totals,money,products}=range||analyticsOutcome||!fullReport?summarize(rows,ads.rows(range)):fullReport;
   financialStats(money,products,rows.reduce((n,row)=>n+(row.detail==='review'?row.total:0),0));
   $('#m-total').textContent=Object.values(totals).reduce((a,b)=>a+b,0);
@@ -502,7 +581,8 @@ async function refreshErrors(start=false){
     $('#retry-bar').hidden=state.queue!=='completed'||(!result.total&&!finished);
     retryButton.hidden=!result.total;
     retryButton.disabled=retryRunning;
-    retryButton.textContent=retryRunning?'Оновлюємо ТТН…':'Оновити ТТН з помилками ('+result.total+')';
+    retryButton.textContent=retryRunning?'Оновлюємо…':'Оновити';
+    retryButton.title='Оновити ТТН з помилками ('+result.total+')';
     retryProgress.textContent=retryRunning?'Перевірено '+result.done+' з '+result.total:
       finished?(result.total?'Залишилося з помилками — '+result.total:'Усі ТТН оновлено.'):'За всі дати й сторінки';
     if(retryRunning)retryTimer=setTimeout(()=>{retryTimer=null;refreshErrors();},1000);
@@ -621,6 +701,7 @@ function menu(open){
 }
 $('#menu-toggle').onclick=()=>menu(!side.classList.contains('expanded'));
 function selectView(view){
+  if(view!==state.view)hideRecipient();
   state.view=view;
   if(view!=='orders'||state.queue!=='completed')$('#retry-bar').hidden=true;
   if(view==='checklist')checklistController?.refresh();
@@ -645,7 +726,8 @@ for(const link of document.querySelectorAll('[data-report]'))link.onclick=()=>{
   $('#search').value='';$('#move-message').textContent='';
   fromReport=true;
   const report=link.dataset.report;
-  const detail=deliveryGroups[analyticsOutcome]===report?analyticsOutcome:report;
+  const group=isPayoutFilter(analyticsOutcome)?'received':deliveryGroups[analyticsOutcome];
+  const detail=group===report?analyticsOutcome:report;
   selectView('orders');selectQueue(detail);window.scrollTo(0,0);
 };
 for(const button of document.querySelectorAll('[data-view]'))button.onclick=()=>{
@@ -841,6 +923,33 @@ for(const input of document.querySelectorAll('input[name="ttn"]')){
     input.setSelectionRange(caret,caret);
   });
 }
+function payoutControl(l){
+  if(outcomeFor(l)!=='received')return '';
+  const paid=!!l.dropper_paid_at,number=formatTTN(l.ttn);
+  const marked=paid?' · Позначено '+new Date(l.dropper_paid_at).toLocaleDateString('uk-UA',{timeZone:'Europe/Kyiv'}):'';
+  const title=(paid?'Дропер оплатив. Натисніть тричі, щоб зняти позначку':'Позначити виплату дропера')+' · ТТН '+number+marked;
+  return '<button type="button" class="payout" data-payout="'+escape(l.id)+'" aria-pressed="'+paid+
+    '" aria-label="Дропер оплатив, ТТН '+escape(number)+marked+'" title="'+escape(title)+'"><span role="status"></span></button>';
+}
+let payoutClicks=null;
+function resetPayoutClicks(){
+  if(!payoutClicks)return;
+  clearTimeout(payoutClicks.timer);
+  payoutClicks.button.querySelector('span').textContent='';
+  payoutClicks=null;
+}
+function confirmPayoutRemoval(button){
+  const count=payoutClicks?.button===button?payoutClicks.count+1:1;
+  resetPayoutClicks();
+  if(count===3)return true;
+  button.querySelector('span').textContent=count===1?'Ще 2 натискання':'Ще 1 натискання';
+  payoutClicks={button,count,timer:setTimeout(resetPayoutClicks,3000)};
+  return false;
+}
+document.addEventListener('click',event=>{
+  if(payoutClicks&&!payoutClicks.button.contains(event.target))resetPayoutClicks();
+},true);
+window.addEventListener('blur',resetPayoutClicks);
 function deliveryCell(l){
   const start='<td class="delivery"><span class="delivery-label">Нова пошта</span>';
   if(!validTTN(l.ttn)){
@@ -1174,10 +1283,166 @@ $('#refresh-ttn').onclick=async e=>{
 };
 
 const recipientFields=['recipient_name','recipient_city','recipient_phone','recipient_branch'];
+const city=f.recipient_city,branch=f.recipient_branch;
+const settlementRefs=new Map();
+function directoryPicker(input,id,search,choose){
+  const results=$('#'+id+'-results'),list=$('#'+id+'-options'),message=$('#'+id+'-message');
+  let timer,request,index=-1;
+  function close(){
+    clearTimeout(timer);
+    request?.abort();
+    index=-1;
+    results.hidden=true;
+    list.replaceChildren();
+    message.textContent='';
+    input.setAttribute('aria-expanded','false');
+    input.removeAttribute('aria-activedescendant');
+  }
+  function select(name){
+    input.focus();
+    close();
+    input.value=name;
+    leadDirty=true;
+    choose?.();
+    input.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+  function lookup(query,delay=350){
+    close();
+    timer=setTimeout(async()=>{
+      request=new AbortController();
+      const {signal}=request;
+      results.hidden=false;
+      message.textContent='Шукаємо в довіднику Нової пошти…';
+      try{
+        const names=await search(query,AbortSignal.any([signal,AbortSignal.timeout(15000)]));
+        if(signal.aborted)return;
+        const demo=isPreview?'Демо · ':'';
+        message.textContent=demo+(names.length?(id==='city'?'Оберіть населений пункт':'Оберіть відділення або уточніть номер чи адресу')+' · '+names.length:
+          isPreview&&id==='city'?'У демо є лише приклади. Спробуйте Королево або Київ.':'Збігів немає. Уточніть запит або введіть дані вручну.');
+        names.forEach((name,i)=>{
+          const option=document.createElement('div');
+          option.id=id+'-option-'+i;
+          option.setAttribute('role','option');
+          option.setAttribute('aria-selected','false');
+          option.textContent=name;
+          option.onclick=()=>select(name);
+          list.append(option);
+        });
+        input.setAttribute('aria-expanded',String(!!names.length));
+      }catch(error){
+        if(!signal.aborted)message.textContent=error.message+' Можна ввести дані вручну.';
+      }
+    },delay);
+  }
+  input.addEventListener('keydown',event=>{
+    const options=list.children;
+    if(event.key==='Escape'&&!results.hidden){event.preventDefault();close();return;}
+    if(event.key==='Enter'){
+      event.preventDefault();
+      if(index>=0)options[index].click();
+      return;
+    }
+    if(!options.length||!['ArrowDown','ArrowUp'].includes(event.key))return;
+    event.preventDefault();
+    if(index>=0)options[index].setAttribute('aria-selected','false');
+    index=event.key==='ArrowDown'?(index+1)%options.length:index<=0?options.length-1:index-1;
+    const selected=options[index];
+    selected.setAttribute('aria-selected','true');
+    input.setAttribute('aria-activedescendant',selected.id);
+    selected.scrollIntoView({block:'nearest'});
+  });
+  list.addEventListener('mousedown',event=>event.preventDefault());
+  dialog.addEventListener('focusin',event=>{if(event.target!==input&&!results.contains(event.target))close();});
+  dialog.addEventListener('close',close);
+  return {close,lookup};
+}
+async function lookupCities(query,signal){
+  const {cities,refs}=await api('/api/settlements?q='+encodeURIComponent(query),{signal});
+  if(!signal.aborted)cities.forEach((name,i)=>settlementRefs.set(name,refs?.[i]));
+  return cities;
+}
+const citiesPicker=directoryPicker(city,'city',lookupCities);
+city.addEventListener('input',()=>{
+  citiesPicker.close();
+  branchPicker.close();
+  branch.value='';
+  if(city.value.trim().length>=2)citiesPicker.lookup(city.value.trim());
+});
+const branchPicker=directoryPicker(branch,'branch',async(query,signal)=>{
+  const name=city.value.trim();
+  if(!name)throw Error('Спершу виберіть місто або село.');
+  // Restore an exact directory match when reopening a saved address.
+  if(!settlementRefs.has(name)){
+    const term=name.split(',')[0].replace(/^(?:м\.|с\.|смт\.?|с-ще|селище|місто|село)\s*/iu,'').trim();
+    if(term.length>=2)await lookupCities(term,signal);
+  }
+  const ref=settlementRefs.get(name);
+  if(!ref)throw Error('Для пошуку виберіть населений пункт зі списку.');
+  const {branches}=await api('/api/branches?'+new URLSearchParams({ref,q:query}),{signal});
+  return branches;
+});
+branch.addEventListener('focus',()=>branchPicker.lookup('',0));
+branch.addEventListener('input',()=>branchPicker.lookup(branch.value.trim()));
+const recipientPhone=f.recipient_phone;
+const phoneHint='Введіть 9 цифр після +380. Наприклад, +380 50 744 03 15.';
+function phoneFits(value){
+  if(!/^\+?[\d\s().-]*$/.test(value))return false;
+  const digits=value.replace(/\D/g,'');
+  return digits.length<=(digits.startsWith('0')?10:12);
+}
+function bindPhone(input){
+  input.placeholder='+380 50 744 03 15';
+  input.removeAttribute('maxlength');
+  const replaceSelection=text=>input.value.slice(0,input.selectionStart)+text+input.value.slice(input.selectionEnd);
+  function rejectPaste(event){
+    event.preventDefault();
+    input.setCustomValidity('Номер не вставлено. '+phoneHint);
+    input.reportValidity();
+  }
+  input.addEventListener('paste',event=>{
+    if(event.clipboardData&&!phoneFits(replaceSelection(event.clipboardData.getData('text').trim())))rejectPaste(event);
+  });
+  let previous;
+  input.addEventListener('beforeinput',event=>{
+    const {selectionStart:start,selectionEnd:end,value}=input;
+    if(event.inputType?.startsWith('insert')&&event.data&&!phoneFits(replaceSelection(event.data))){
+      if(event.inputType==='insertText')event.preventDefault();
+      else rejectPaste(event);
+      return;
+    }
+    previous={value,start,end};
+    if(start!==end)return;
+    if(event.inputType==='deleteContentBackward'&&value[start-1]===' ')input.setSelectionRange(start-2,start);
+    if(event.inputType==='deleteContentForward'&&value[start]===' ')input.setSelectionRange(start,start+2);
+  });
+  input.addEventListener('input',()=>{
+    const raw=input.value.trim(),formatted=formatPhone(raw);
+    if(!phoneFits(raw)){
+      input.value=previous?.value??input.defaultValue;
+      if(previous)input.setSelectionRange(previous.start,previous.end);
+      input.setCustomValidity(phoneHint);
+      input.reportValidity();
+      return;
+    }
+    previous=null;
+    input.setCustomValidity(!raw||/^\+380 [1-9]\d \d{3} \d{2} \d{2}$/.test(formatted)?'':phoneHint);
+    if(input.value===formatted)return;
+    let remaining=input.value.slice(input.selectionStart).replace(/\D/g,'').length;
+    let caret=formatted.length;
+    while(caret&&remaining)if(/\d/.test(formatted[--caret]))remaining--;
+    input.value=formatted;
+    input.setSelectionRange(caret,caret);
+  });
+  form.addEventListener('reset',()=>{previous=null;input.setCustomValidity('');});
+}
+bindPhone(recipientPhone);
+bindPhone(f.phone);
 function fillLead(lead){
+  citiesPicker.close();branchPicker.close();
   leadDirty=false;$('#lead-changed').hidden=true;$('#copy-result').textContent='';
   state.editing=lead;form.reset();$('#form-error').textContent='';$('#new-fields').disabled=Boolean(lead);
   for(const key of recipientFields)f[key].value=lead?.[key]??'';
+  recipientPhone.value=formatPhone(recipientPhone.value);
   $('#delete-test-lead').hidden=!lead;
   $('#new-fields').hidden=Boolean(lead);$('#lead-info').hidden=!lead;$('#dialog-title').textContent=lead?'Картка заявки':'Нова заявка';
   if(lead){
@@ -1268,8 +1533,23 @@ $('#rows').addEventListener('click',async e=>{
   const button=e.target.closest('button');
   if(!button)return;
   if(button.classList.contains('copy-phone'))return copyPhone(button);
-  const lead=state.leads.find(l=>l.id===(button.dataset.id||button.dataset.change||button.dataset.ttn));
+  const lead=state.leads.find(l=>l.id===(button.dataset.id||button.dataset.change||button.dataset.ttn||button.dataset.payout));
   if(!lead||moving.has(lead.id))return;
+  if(button.dataset.payout){
+    const paid=!lead.dropper_paid_at;
+    if(!paid&&!confirmPayoutRemoval(button))return;
+    moving.add(lead.id);button.disabled=true;
+    try{
+      await post('/api/leads/'+lead.id+'/payout',{paid,version:lead.version});
+      if(state.loaded)showMoveMessage((paid?'Виплату позначено':'Позначку знято')+' · ТТН '+formatTTN(lead.ttn));
+    }catch(err){
+      if(err.status===409)await load();
+      if(state.loaded){$('#page-error').textContent=err.message;$('#page-error').hidden=false;}
+      return;
+    }finally{moving.delete(lead.id);button.disabled=false;}
+    await load();
+    return;
+  }
   if(button.dataset.ttn){openTtn(lead);return;}
   if(button.dataset.id){openLead(lead);return;}
   const status=button.dataset.next;
@@ -1332,6 +1612,8 @@ form.addEventListener('submit',async e=>{
   try{
     const common={status:f.status.value,notes:f.notes.value,product_id:f.product_id.value||null,unit_cost:decimal(f.unit_cost),ttn:ttnDigits(f.ttn.value)};
     for(const key of recipientFields)common[key]=f[key].value.trim();
+    if(state.editing?.dropper_paid_at&&state.editing.ttn!==common.ttn&&
+      !confirm('Зміна ТТН зніме позначку про виплату дропера. Продовжити?'))return;
     let savedLead;
     if(state.editing)({lead:savedLead}=await api('/api/leads/'+state.editing.id,{method:'PATCH',body:JSON.stringify({...common,version:state.editing.version,sale_total:decimal(f.total)})}));
     else await post('/api/leads',{...common,name:f.name.value,phone:f.phone.value,product:f.product.value,quantity:Number(f.quantity.value),total:decimal(f.total)});

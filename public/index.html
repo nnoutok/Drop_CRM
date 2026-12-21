@@ -250,7 +250,7 @@
   </section>
   <div id="orders">
   <div id="retry-bar" hidden>
-    <button class="secondary" type="button" id="retry-errors">Оновити ТТН з помилками</button>
+    <button class="secondary" type="button" id="retry-errors" title="Оновити ТТН з помилками">Оновити</button>
     <span id="retry-progress" role="status"></span>
   </div>
   <section class="card list" id="lead-list" aria-labelledby="heading">
@@ -318,13 +318,15 @@
       <legend>Статус доставки</legend>
       <div class="outcome-options" role="group" aria-label="Статус доставки">
         <button type="button" data-outcome="">Усі <b>0</b></button>
-        <button type="button" data-outcome="received">Успішні <b>0</b></button>
-        <button type="button" data-outcome="on_way">У процесі <b>0</b></button>
-        <button type="button" data-outcome="at_branch">Чекають видачі <b>0</b></button>
-        <button type="button" data-outcome="declined">Відмова на пошті <b>0</b></button>
-        <button type="button" data-outcome="unclaimed">Не забрали <b>0</b></button>
-        <button type="button" data-outcome="other_return">Інші повернення <b>0</b></button>
-        <button type="button" data-outcome="review">Потребують перевірки <b>0</b></button>
+        <button type="button" data-outcome="on_way">У дорозі <b>0</b></button>
+        <button type="button" data-outcome="at_branch">Прибуло у відділення <b>0</b></button>
+        <button type="button" data-outcome="post_refused">Відмова від отримання <b>0</b></button>
+        <button type="button" data-outcome="received">Відправлення отримано <b>0</b></button>
+      </div>
+      <div class="payout-label">Виплата дропера <small>Лише отримані відправлення</small></div>
+      <div class="outcome-options payout-options" role="group" aria-label="Виплата дропера за отримані відправлення">
+        <button type="button" data-outcome="paid">Виплачено <b>0</b></button>
+        <button type="button" data-outcome="unmarked">Не виплачено <b>0</b></button>
       </div>
     </fieldset>
     <p class="error" role="alert" id="date-error"></p>
@@ -390,9 +392,17 @@
     <label>Статус заявки<select name="status"><option value="new">Нова</option><option value="processing">У роботі</option><option value="completed">Замовив</option><option value="cancelled">Не замовив</option><option value="post_refused">Відмова на пошті</option></select></label>
     <div class="recipient-fields">
       <label>ПІБ отримувача<input name="recipient_name" maxlength="150" autocomplete="off"></label>
-      <label>Місто отримувача<input name="recipient_city" maxlength="120" autocomplete="off"></label>
+      <label>Місто отримувача<input name="recipient_city" maxlength="120" autocomplete="off" placeholder="Місто або село" role="combobox" aria-autocomplete="list" aria-controls="city-options" aria-expanded="false" aria-describedby="city-message"></label>
+      <div id="city-results" hidden>
+        <div id="city-message" role="status"></div>
+        <div id="city-options" role="listbox" aria-label="Населені пункти Нової пошти"></div>
+      </div>
       <label>Номер телефону отримувача<input name="recipient_phone" type="tel" maxlength="24" placeholder="+380…" autocomplete="off"></label>
-      <label>Відділення Нової пошти<input name="recipient_branch" maxlength="180" placeholder="Номер або адреса" autocomplete="off"></label>
+      <label>Відділення Нової пошти<input name="recipient_branch" maxlength="180" placeholder="Номер або адреса" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="branch-options" aria-expanded="false" aria-describedby="branch-message"></label>
+      <div id="branch-results" hidden>
+        <div id="branch-message" role="status"></div>
+        <div id="branch-options" role="listbox" aria-label="Відділення Нової пошти"></div>
+      </div>
     </div>
     <label>Коментар<textarea name="notes" rows="4" maxlength="2000" placeholder="Додайте нотатку"></textarea></label>
     <button type="button" id="delete-test-lead" class="ghost" hidden>Видалити як тестову</button>

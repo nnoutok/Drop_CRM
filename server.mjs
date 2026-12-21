@@ -11,8 +11,8 @@ import {splitAdSpend} from './public/ads.js';
 
 import {itemInput,snapshot,changes,margin} from './lib/catalog.mjs';
 import {manageSite,publicSite,siteForKey,syncSiteProducts,siteOrigin,landingHealth} from './lib/sites.mjs';
-import {createTracker,receiptSender} from './lib/tracking.mjs';
-import {leadPageSize,outcomes,deliveryDetails,summarize} from './public/analytics.js';
+import {createTracker,receiptSender,searchSettlements,searchBranches} from './lib/tracking.mjs';
+import {leadPageSize,outcomeFor,outcomes,deliveryDetails,summarize} from './public/analytics.js';
 
 const base=path.dirname(fileURLToPath(import.meta.url));
 const files=new Map([
@@ -244,6 +244,16 @@ export async function createCrmServer({env=process.env,store:given, demo=false, 
         }
         return json(res,200,await catalogSyncs.get(automatic));
       }
+      if(route==='/api/settlements'&&method==='GET'){
+        if(demo)throw new AppError(403,'У демо зовнішній пошук вимкнено.');
+        const settlements=await searchSettlements(url.searchParams.get('q'),env.NOVA_POSHTA_API_KEY,trackingFetch);
+        return json(res,200,settlements);
+      }
+      if(route==='/api/branches'&&method==='GET'){
+        if(demo)throw new AppError(403,'У демо зовнішній пошук вимкнено.');
+        const branches=await searchBranches(url.searchParams.get('ref'),url.searchParams.get('q'),env.NOVA_POSHTA_API_KEY,trackingFetch);
+        return json(res,200,{branches});
+      }
       if(route==='/api/products'&&method==='GET'){
         return json(res,200,{products:await store.products(),tracking:tracker.enabled,storage});
       }
@@ -274,6 +284,19 @@ export async function createCrmServer({env=process.env,store:given, demo=false, 
         notify();
         return json(res,200,{ok:true});
       }
+      const payout=route.match(/^\/api\/leads\/([^/]+)\/payout$/);
+      if(payout&&uuid(payout[1])&&method==='POST'){
+        const {paid,version}=await body(req);
+        if(typeof paid!=='boolean'||!Number.isSafeInteger(version))throw new AppError(400,'Перевірте дані виплати.');
+        const current=await store.get(payout[1]);
+        if(!current)throw new AppError(404,'Заявку не знайдено.');
+        if(current.version!==version)throw new AppError(409,'Заявку вже змінено. Перевірте ТТН ще раз.');
+        if(outcomeFor(current)!=='received')throw new AppError(409,'Виплату можна позначити лише після отримання посилки.');
+        if(Boolean(current.dropper_paid_at)===paid)return json(res,200,{lead:current});
+        const lead=await store.update(current.id,{version,dropper_paid_at:paid?new Date().toISOString():null});
+        notify();
+        return json(res,200,{lead});
+      }
       const trackingRoute=route.match(/^\/api\/leads\/([^/]+)\/track$/);
       if(trackingRoute&&uuid(trackingRoute[1])&&method==='POST'){
         await body(req);
@@ -285,7 +308,7 @@ export async function createCrmServer({env=process.env,store:given, demo=false, 
         const page=Number(url.searchParams.get('page')||1);
         if(!Number.isSafeInteger(page)||page<1||page>10000)throw new AppError(400,'Некоректна сторінка.');
         const outcome=url.searchParams.get('outcome')||'';
-        if(outcome&&!outcomes.includes(outcome)&&!deliveryDetails.includes(outcome))throw new AppError(400,'Перевірте результат доставки.');
+        if(outcome&&!['paid','unmarked'].includes(outcome)&&!outcomes.includes(outcome)&&!deliveryDetails.includes(outcome))throw new AppError(400,'Перевірте результат доставки.');
         return json(res,200,await store.list({...filters(url.searchParams),outcome,offset:(page-1)*leadPageSize,limit:leadPageSize}));
       }
       if(route==='/api/stats'&&method==='GET'){
@@ -324,7 +347,9 @@ export async function createCrmServer({env=process.env,store:given, demo=false, 
       if(match&&uuid(match[1])&&method==='PATCH'){
         const input=await body(req),baseEdit=edit(input),current=await store.get(match[1]);
         if(!current)throw new AppError(404,'Заявку не знайдено.');
-        const lead=await store.update(match[1],{...baseEdit,...await changes(store,current,input)});
+        const patch=await changes(store,current,input);
+        if(current.dropper_paid_at&&Object.hasOwn(patch,'ttn'))patch.dropper_paid_at=null;
+        const lead=await store.update(match[1],{...baseEdit,...patch});
         notify();
         return json(res,200,{lead:await checkNewNumber(lead,current.ttn)});
       }

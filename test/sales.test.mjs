@@ -35,6 +35,56 @@ const contact={name:'Тест CRM',phone:'0670000000'};
 const product={name:'Товар 1',sale_price:1000,cost_price:600};
 const landing=()=>({...contact,source:'shop',landing:'Для дому',product:'товар   1',request_id:randomUUID()});
 
+test('Відділення фільтруються за ідентифікатором населеного пункту, номером або адресою',async t=>{
+  const ref=randomUUID(),other=randomUUID();
+  const call=await crm(t,async(url,init)=>{
+    const {calledMethod,methodProperties:p}=JSON.parse(init.body);
+    if(calledMethod==='searchSettlements')return Response.json({success:true,data:[{Addresses:[
+      {Present:'селище Королево, Закарпатська обл.',Ref:ref,DeliveryCity:other}]}]});
+    assert.equal(calledMethod,'getWarehouses');
+    assert.equal(p.SettlementRef,ref);
+    if(p.FindByString)assert.equal(p.FindByString,'Центральна');
+    if(p.WarehouseId)assert.equal(p.WarehouseId,'2');
+    return Response.json({success:true,data:[
+      {SettlementRef:other,Number:'2',Description:'Інше місто'},
+      {SettlementRef:ref,Number:'1',Description:'№1 Центральна'},
+      {SettlementRef:ref,Number:'2',Description:'№2 Центральна'}]});
+  });
+  const {refs}=await call('settlements?q='+encodeURIComponent('Королево'));
+  assert.deepEqual(refs,[ref]);
+  const path='branches?ref='+refs[0];
+  assert.deepEqual((await call(path)).branches,['№1 Центральна','№2 Центральна']);
+  assert.deepEqual((await call(path+'&q=2')).branches,['№2 Центральна']);
+  assert.equal((await call(path+'&q='+encodeURIComponent('Центральна'))).branches.length,2);
+  await call('branches?ref=bad','GET',undefined,400);
+  const noKey=await crm(t);
+  await noKey(path,'GET',undefined,503);
+});
+
+test('Пошук населених пунктів відрізняє однойменні села й не передає ключ браузеру',async t=>{
+  const names=['с. Іванівка, Чернігівська обл.','с. Іванівка, Одеська обл.'];
+  let calls=0;
+  const call=await crm(t,async(url,init)=>{
+    calls++;
+    const q=JSON.parse(init.body);
+    assert.equal(q.calledMethod,'searchSettlements');
+    assert.equal(q.modelName,'Address');
+    assert.equal(q.methodProperties.CityName,'Іван');
+    assert.equal(q.apiKey,'test-key-only');
+    if(calls===2)return Response.json({success:true,data:[]});
+    if(calls===3)return Response.json({success:false,errors:[q.apiKey]});
+    return Response.json({success:true,data:[{Addresses:[...names,names[0]].map(Present=>({Present,Ref:q.apiKey}))}]});
+  });
+  await call('settlements?q=a','GET',undefined,400);
+  const path='settlements?q='+encodeURIComponent('Іван');
+  assert.deepEqual((await call(path)).cities,names);
+  assert.deepEqual((await call(path)).cities,[]);
+  await call(path,'GET',undefined,503);
+  assert.equal(calls,3);
+  const noKey=await crm(t);
+  await noKey(path,'GET',undefined,503);
+});
+
 test('Отримувач зберігається окремо від покупця й коментаря, швидка зміна статусу його не стирає',async t=>{
   const call=await crm(t);
   const recipient={recipient_name:'Тест Отримувач',recipient_city:'Київ',recipient_phone:'067 111 22 33',recipient_branch:'№ 8'};
@@ -302,4 +352,38 @@ test('ТТН без ключа, номер не знайдено, автомат
   const disabled=createTracker(store,'',async()=>{sent.push('unexpected');},()=>{},false);
   await assert.rejects(()=>disabled.refresh(active),{status:503});
   await disabled.sweep();assert.equal(sent.length,3);
+});
+
+test('Виплата дропера стосується отриманої посилки, не змінює прибуток і скидається з новою ТТН',async t=>{
+  const call=await crm(t,async(url,init)=>{
+    const n=JSON.parse(init.body).methodProperties.Documents[0].DocumentNumber;
+    return Response.json({success:true,data:[{Number:n,StatusCode:'9',Status:'Відправлення отримано'}]});
+  });
+  const data={...landing(),total:1300,unit_cost:650,status:'completed',notes:'Тест',dropper_paid_at:'2025-01-01'};
+  const pending=(await call('leads','POST',data,201)).lead;
+  await call('leads/'+pending.id+'/payout','POST',{version:pending.version,paid:true},409);
+  const {lead}=await call('leads','POST',{...data,ttn:'20400000000000'},201);
+  const path='leads/'+lead.id;
+  const mark=(version,paid,expected=200)=>call(path+'/payout','POST',{version,paid},expected);
+  const count=async outcome=>(await call('leads?scope=all&outcome='+outcome)).total;
+  assert.equal(lead.dropper_paid_at,null);
+  assert.equal(await count('unmarked'),1);
+  const before=await call('stats?scope=all');
+  const paid=(await mark(lead.version,true)).lead;
+  assert.ok(Date.parse(paid.dropper_paid_at));
+  assert.equal(paid.notes,lead.notes);
+  assert.equal(await count('paid'),1);
+  assert.equal(await count('unmarked'),0);
+  const after=await call('stats?scope=all');
+  assert.deepEqual(after.money,before.money);
+  assert.equal(after.rows.find(r=>r.outcome==='received').paid,1);
+  await mark(lead.version,false,409);
+  const reset=(await mark(paid.version,false)).lead;
+  assert.equal(reset.dropper_paid_at,null);
+  const again=(await mark(reset.version,true)).lead;
+  const change=(version,ttn)=>call(path,'PATCH',{version,ttn,status:'completed',notes:'Нове'});
+  const saved=(await change(again.version,lead.ttn)).lead;
+  assert.equal(saved.dropper_paid_at,again.dropper_paid_at);
+  assert.equal((await change(saved.version,'20400000000001')).lead.dropper_paid_at,null);
+  assert.equal(await count('paid'),0);
 });
