@@ -10,8 +10,8 @@ import {checklistUpdate} from './lib/checklist.mjs';
 import {splitAdSpend} from './public/ads.js';
 
 import {itemInput,snapshot,changes,margin} from './lib/catalog.mjs';
-import {manageSite,publicSite,siteForKey,syncSiteProducts} from './lib/sites.mjs';
-import {createTracker} from './lib/tracking.mjs';
+import {manageSite,publicSite,siteForKey,syncSiteProducts,siteOrigin,landingHealth} from './lib/sites.mjs';
+import {createTracker,receiptSender} from './lib/tracking.mjs';
 import {leadPageSize,outcomes,deliveryDetails,summarize} from './public/analytics.js';
 
 const base=path.dirname(fileURLToPath(import.meta.url));
@@ -56,6 +56,7 @@ export async function createCrmServer({env=process.env,store:given, demo=false, 
   // Notify signed-in tabs about writes. Data still comes from the regular authenticated routes.
   const streams=new Map();
   const catalogSyncs=new Map();
+  const healthChecks=new Map();
   function send(res,message){
     const session=streams.get(res);
     if(!demo && !(sessions.get(session)>Date.now())){
@@ -70,7 +71,7 @@ export async function createCrmServer({env=process.env,store:given, demo=false, 
     for(const res of streams.keys())send(res,'data: changed\n\n');
   }
   const storage=demo?'demo':env.SUPABASE_URL?'supabase':'sqlite';
-  const tracker=createTracker(store,env.NOVA_POSHTA_API_KEY,trackingFetch,notify,!demo);
+  const tracker=createTracker(store,env.NOVA_POSHTA_API_KEY,trackingFetch,notify,!demo,demo?null:receiptSender(env));
   async function checkNewNumber(lead,previous=null){
     if(!tracker.enabled||!lead.ttn||lead.ttn===previous)return lead;
     // A temporary carrier failure must not undo a stored order.
@@ -208,6 +209,14 @@ export async function createCrmServer({env=process.env,store:given, demo=false, 
         send(res,'retry: 3000\n\n');
         return;
       }
+      if(route==='/api/sites/health'&&method==='GET'){
+        const address=siteOrigin(url.searchParams.get('origin'));
+        if(address===expected||!await store.siteByOrigin(address))throw new AppError(404,'Лендінг не підключено.');
+        if(!healthChecks.has(address)){
+          healthChecks.set(address,landingHealth(address,siteFetch).finally(()=>healthChecks.delete(address)));
+        }
+        return json(res,200,{status:await healthChecks.get(address)});
+      }
       if(route==='/api/sites'&&method==='GET'){
         const sites=await store.sites();
         const links=sites.filter(s=>s.enabled&&s.product_id).map(({origin,product_id})=>({origin,product_id}));
@@ -285,6 +294,15 @@ export async function createCrmServer({env=process.env,store:given, demo=false, 
         return json(res,201,{lead:await checkNewNumber(lead)});
       }
       const match=route.match(/^\/api\/leads\/([^/]+)$/);
+      if(match&&uuid(match[1])&&method==='DELETE'){
+        const input=await body(req);
+        if(input?.confirmTest!==true||!Number.isSafeInteger(input.version)||input.version<1)
+          throw new AppError(400,'Підтвердьте видалення тестової заявки.');
+        if(!await store.deleteTestLead(match[1],input.version))
+          throw new AppError(409,'Заявку змінили або вже видалили. Оновіть список і перевірте картку.');
+        notify();
+        return json(res,200,{ok:true});
+      }
       if(match&&uuid(match[1])&&method==='GET'){
         const lead=await store.get(match[1]);
         if(!lead)throw new AppError(404,'Заявку не знайдено.');

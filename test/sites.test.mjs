@@ -4,7 +4,7 @@ import {once} from 'node:events';
 import {randomUUID} from 'node:crypto';
 import {createCrmServer} from '../server.mjs';
 import {createSiteLink, describeSite, forwardLead} from '../integrations/crm-forward.mjs';
-import {siteOrigin,siteSource} from '../lib/sites.mjs';
+import {siteOrigin,siteSource,landingHealth} from '../lib/sites.mjs';
 import {supabaseStore} from '../lib/store.mjs';
 
 const origin='https://demo-store.onrender.com';
@@ -12,6 +12,34 @@ const product={shop_name:'Дім плюс+',name:'Розкладачка'};
 const siteEnv={RENDER_EXTERNAL_URL:origin};
 const config={token:'123456:only_for_local_tests'};
 const make=(token=config.token)=>createSiteLink(siteEnv,{token},product);
+
+test('Landing readiness requires a usable form and a ready order endpoint, without posting',async()=>{
+  const page=(endpoint='/api/orders')=>new Response('<form data-order-endpoint="'+endpoint+'"></form>',{headers:{'Content-Type':'text/html'}});
+  const calls=[];
+  const probe=ready=>landingHealth(origin,async (url,options)=>{
+    calls.push([url,options.redirect,options.method||'GET']);
+    return url===origin+'/'?page():Response.json({ready});
+  });
+  assert.equal(await probe(true),'ready');
+  assert.deepEqual(calls,[[origin+'/','error','GET'],[origin+'/api/orders/status','error','GET']]);
+  assert.equal(await probe(false),'form');
+  assert.equal(await landingHealth(origin,async()=>page('')),'form');
+  assert.equal(await landingHealth(origin,async()=>new Response(null,{status:503})),'offline');
+  assert.equal(await landingHealth(origin,async()=>{throw Error();}),'offline');
+});
+
+test('CRM_URL normalizes Render origins and scopes pairing to both services',()=>{
+  const linkFor=(CRM_URL,RENDER_EXTERNAL_URL=origin)=>createSiteLink({CRM_URL,RENDER_EXTERNAL_URL},config,product);
+  const next='https://new-crm.onrender.com';
+  assert.equal(linkFor('  ').hub,make().hub);
+  assert.equal(linkFor(' '+next+'/ ').hub,next);
+  assert.equal(linkFor(next+'/').key,linkFor(next).key);
+  assert.notEqual(linkFor(next).key,make().key);
+  assert.notEqual(linkFor(next,'https://new-store.onrender.com').key,linkFor(next).key);
+  for(const invalid of [origin,'http://crm.onrender.com','https://other.example',next+'/api',next+'?x',next+'@other.onrender.com']){
+    assert.throws(()=>linkFor(invalid),/CRM_URL/);
+  }
+});
 
 test('Only an exact Render service origin or /index.html is allowed',()=>{
   assert.equal(siteOrigin(origin+'/index.html'),origin);
@@ -55,9 +83,12 @@ test('Admin pairing, scoped intake, deduplication, pause, resume and key rotatio
   const cred=()=>({Authorization:'Bearer '+link.key});
   const checkState=async()=> (await (await req('site-status',null,cred())).json()).state;
   assert.equal((await req('sites')).status,401);
+  const health='sites/health?origin='+encodeURIComponent(origin);
+  assert.equal((await req(health)).status,401);
   assert.equal((await req('sites',{action:'connect',url:origin})).status,401);
   const login=await req('login',{username:env.CRM_USERNAME,password:env.CRM_PASSWORD});
   const auth={Cookie:login.headers.get('set-cookie').split(';')[0]};
+  assert.equal((await req(health,null,auth)).status,404);
   const action=(key,version,url=origin)=>req('sites',{url,version,action:key,name:'Магазин'},auth);
   assert.equal((await action('connect',0,'https://localhost')).status,400);
   assert.equal(calls,0);
@@ -70,6 +101,7 @@ test('Admin pairing, scoped intake, deduplication, pause, resume and key rotatio
   assert.equal(result.status,200);
   const {site}=await result.json();
   assert.deepEqual(site,{name:'Магазин',source:siteSource(origin),origin,version:1,enabled:true});
+  assert.deepEqual(await (await req(health,null,auth)).json(),{status:'offline'});
   const duplicate=await action('connect');
   assert.equal(duplicate.status,409);
   assert.equal((await duplicate.json()).code,'SITE_EXISTS');

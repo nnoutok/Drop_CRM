@@ -76,6 +76,9 @@
       if(method==='PUT')trackingMinutes=input.minutes;
       return response({minutes:trackingMinutes});
     }
+    if(url.pathname==='/api/sites/health'){
+      return response({status:url.searchParams.get('origin')==='https://demo-garden.onrender.com'?'form':'ready'});
+    }
     if(url.pathname==='/api/sites'){
       if(method==='GET')return response({sites,links:sites.filter(s=>s.enabled&&s.product_id).map(({origin,product_id})=>({origin,product_id}))});
       const match=/^https:\/\/([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\.onrender\.com(?:\/(?:index\.html)?)?$/i.exec(input.url);
@@ -157,6 +160,12 @@
       const date=new Date().toISOString(),l={...input,product:product?.name||input.product,product_id:product?.id||null,return_fee:product?.return_fee??refusalFee,
         sale_total:input.total??(product?.sale_price!=null?product.sale_price*input.quantity:null),unit_cost:input.unit_cost??product?.cost_price??null,id:'demo-'+Date.now(),source:'manual',landing:'Вручну',created_at:date,created_day:dayOf(new Date(date)),version:1,utm:{}};
       leads.unshift(l);return response({lead:l},201);
+    }
+    if(url.pathname.startsWith('/api/leads/')&&method==='DELETE'){
+      const i=leads.findIndex(x=>x.id===url.pathname.split('/').at(-1));
+      if(!input.confirmTest||i<0||leads[i].version!==input.version)return response({message:'Оновіть заявку.'},409);
+      leads.splice(i,1);
+      return response({ok:true});
     }
     if(url.pathname.startsWith('/api/leads/')&&method==='PATCH'){
       const l=leads.find(x=>x.id===url.pathname.split('/').at(-1));

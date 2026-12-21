@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import { createCrmServer } from '../server.mjs';
-import { createTracker } from '../lib/tracking.mjs';
+import { createTracker, receiptSender } from '../lib/tracking.mjs';
 import { sqliteStore } from '../lib/store.mjs';
 import { intake } from '../lib/domain.mjs';
 import { snapshot, margin } from '../lib/catalog.mjs';
@@ -34,6 +34,87 @@ async function crm(t,trackingFetch,withKey=true){
 const contact={name:'Тест CRM',phone:'0670000000'};
 const product={name:'Товар 1',sale_price:1000,cost_price:600};
 const landing=()=>({...contact,source:'shop',landing:'Для дому',product:'товар   1',request_id:randomUUID()});
+
+test('Старі отримані ТТН не надсилаються ні автоматично, ні вручну, навіть при зміні коду отримання',async t=>{
+  const store=await sqliteStore(':memory:');t.after(()=>store.close());
+  const ttn='20400000001234';
+  const lead=await store.insert(await snapshot(store,intake(landing()),{ttn}));
+  await store.setTracking(lead.id,ttn,{delivery_status:'Відправлення отримано',delivery_code:'10',next_check:null});
+  const messages=[];
+  let calls=0;
+  const track=createTracker(store,'',async()=>{
+    calls++;
+    return Response.json({success:true,data:[{Number:ttn,StatusCode:'11',Status:'Відправлення отримано'}]});
+  },
+    ()=>{},true,async l=>{messages.push(l);return true;});
+  await track.sweep();await track.flush();
+  assert.equal(calls,0);
+  assert.equal((await store.get(lead.id)).delivery_code,'10');
+  await track.refresh(await store.get(lead.id));await track.flush();
+  assert.equal(calls,1);
+  assert.equal(messages.length,0);
+  assert.equal((await store.get(lead.id)).delivery_code,'11');
+});
+
+test('У змішаній черзі старі отримані ТТН не входять до запиту, нові отримання зупиняють перевірки',async t=>{
+  const store=await sqliteStore(':memory:');t.after(()=>store.close());
+  const codes=['9','10','11','106',null],pending=[],calls=[];
+  for(const [i,code] of codes.entries()){
+    const old=await store.insert(await snapshot(store,intake(landing()),{ttn:'2040000000000'+i}));
+    await store.setTracking(old.id,old.ttn,{delivery_status:'Відправлення отримано',delivery_code:code,next_check:null});
+    const lead=await store.insert(await snapshot(store,intake(landing()),{ttn:'2040000000001'+i}));
+    pending.push(lead);
+  }
+  const tracker=createTracker(store,'',async(url,options)=>{
+    calls.push(JSON.parse(options.body).methodProperties.Documents.map(d=>d.DocumentNumber).sort());
+    return Response.json({success:true,data:pending.map((l,i)=>({Number:l.ttn,StatusCode:codes[i],Status:'Відправлення отримано'}))});
+  });
+  await tracker.sweep();
+  await tracker.sweep(5);
+  assert.deepEqual(calls,[pending.map(l=>l.ttn)]);
+  assert.deepEqual(await store.due('2100-01-01T00:00:00.000Z'),[]);
+  const offline=createTracker(store,'',async()=>{throw Error('offline');});
+  const result=await offline.refresh(await store.get(pending[0].id));
+  assert.ok(result.tracking_error);
+  assert.ok(result.next_check.startsWith('9999'));
+});
+
+test('Отримання після прибуття у відділення дає одне повідомлення на ТТН без контактів покупця',async t=>{
+  const store=await sqliteStore(':memory:');t.after(()=>store.close());
+  const ttn='20400000001234',messages=[];
+  const lead=await store.insert(await snapshot(store,intake(landing()),{ttn}));
+  const alert=receiptSender({TELEGRAM_BOT_TOKEN:'1:fake',TELEGRAM_CHAT_ID:'-100123',TELEGRAM_MESSAGE_THREAD_ID:'42'},async(url,opts)=>{
+    messages.push(JSON.parse(opts.body));return Response.json({ok:true,result:{message_id:1}});
+  });
+  let code='7';
+  const make=()=>createTracker(store,'',async()=>Response.json({success:true,data:[{Number:ttn,StatusCode:code,Status:code==='7'?'Прибуло у відділення':'Відправлення отримано'}]}),()=>{},true,alert);
+  const track=make();
+  await track.sweep();await track.flush();assert.equal(messages.length,0);
+  code='9';
+  await track.refresh(await store.get(lead.id));await track.flush();
+  assert.equal(messages.length,1);
+  assert.equal(messages[0].chat_id,'-100123');
+  assert.equal(messages[0].message_thread_id,42);
+  assert.match(messages[0].text,/Відправлення отримано.*[\s\S]*1234/);
+  assert.ok(!messages[0].text.includes(lead.phone)&&!messages[0].text.includes(lead.name));
+  await store.insert(await snapshot(store,intake(landing()),{ttn}));
+  const again=make();await again.sweep();await again.flush();
+  assert.equal(messages.length,1);
+});
+
+test('Помилка Telegram не скасовує отримання, повідомлення можна повторити після паузи',async t=>{
+  const store=await sqliteStore(':memory:');t.after(()=>store.close());
+  const ttn='20400000001234';
+  const lead=await store.insert(await snapshot(store,intake(landing()),{ttn}));
+  const track=createTracker(store,'',async()=>Response.json({success:true,data:[{Number:ttn,StatusCode:'9',Status:'Отримано'}]}),()=>{},true,async()=>false);
+  await track.sweep();await track.flush();
+  assert.equal((await store.get(lead.id)).delivery_code,'9');
+  assert.equal(await store.claimReceipt(Date.now()),undefined);
+  const job=await store.claimReceipt(Date.now()+301000);
+  assert.equal(job.ttn,ttn);
+  await store.finishReceipt(job);
+  assert.equal(await store.claimReceipt(Date.now()+700000),undefined);
+});
 
 test('Інтервал Нової пошти зберігається для CRM і перевіряється сервером',async t=>{
   const call=await crm(t);

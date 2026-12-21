@@ -27,7 +27,7 @@ create index if not exists landing_crm_day_idx on public.landing_crm_leads(creat
 create index if not exists landing_crm_source_idx on public.landing_crm_leads(source, created_day);
 alter table public.landing_crm_leads enable row level security;
 revoke all on public.landing_crm_leads from anon, authenticated;
-grant select, insert, update on public.landing_crm_leads to service_role;
+grant select, insert, update, delete on public.landing_crm_leads to service_role;
 -- Catalog prices are current defaults. Each lead keeps the cost at sale.
 create table if not exists public.landing_crm_products (
   id uuid primary key,

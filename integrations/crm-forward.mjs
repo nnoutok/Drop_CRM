@@ -1,14 +1,18 @@
 // Node only. The site never accepts a CRM address, token or callback URL from a visitor.
 import { createHash, hkdfSync } from 'node:crypto';
-const hub = 'https://drop-crm-9rx0.onrender.com';
+const defaultHub = 'https://drop-crm-9rx0.onrender.com';
 const renderURL = /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.onrender\.com\/?$/i;
 
 export function createSiteLink(env, config, product) {
+  const configured = env.CRM_URL?.trim() || defaultHub;
+  if (!renderURL.test(configured)) throw Error('CRM_URL must be an HTTPS origin on onrender.com without a path.');
+  const hub = new URL(configured).origin;
   const manualURL = env.LANDING_CRM_URL?.trim().replace(/\/$/, '');
   if (manualURL && manualURL !== hub) return {mode:'manual'};
   const url = env.RENDER_EXTERNAL_URL?.trim();
   if (!config || product.shop_name !== 'Дім плюс+' || !renderURL.test(url)) return {mode:'preview'};
   const origin = new URL(url).origin;
+  if (origin === hub) throw Error('CRM_URL must point to the CRM, not the landing page.');
   // Only a domain-separated, site-specific key goes to the pinned CRM, never the Telegram credential.
   const bytes = hkdfSync('sha256', config.token, 'landing-crm/site/v1', JSON.stringify([origin,hub]), 32);
   const key = 'site1_' + Buffer.from(bytes).toString('base64url');

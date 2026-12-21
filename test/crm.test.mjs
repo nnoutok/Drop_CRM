@@ -59,6 +59,18 @@ test('Вхід, приймання, повтори, статуси, експор
   assert.equal(manual.status,201);assert.equal((await manual.json()).lead.status,'completed');
   const csv=await (await call('/api/export','GET',undefined,auth)).text();assert.ok(csv.includes("'=1+1"));
   assert.equal((await call('/api/leads?to=bad','GET',undefined,auth)).status,400);
+  const remove=(body,headers=auth)=>call('/api/leads/'+id,'DELETE',body,headers);
+  const confirmation={version:2,confirmTest:true};
+  assert.equal((await remove(confirmation,{})).status,401);
+  assert.equal((await remove(confirmation,{...auth,Origin:'https://other.example'})).status,403);
+  assert.equal((await remove({version:2})).status,400);
+  assert.equal((await remove({...confirmation,version:1})).status,409);
+  assert.equal((await remove(confirmation)).status,200);
+  assert.equal((await remove(confirmation)).status,409);
+  assert.equal((await call('/api/leads/'+id,'GET',undefined,auth)).status,404);
+  assert.equal((await (await call('/api/leads?scope=all','GET',undefined,auth)).json()).total,1);
+  assert.equal((await (await call('/api/stats?scope=all','GET',undefined,auth)).json()).rows.some(r=>r.source===payload.source),false);
+  assert.ok(!(await (await call('/api/export','GET',undefined,auth)).text()).includes(payload.name));
   await call('/api/logout','POST',{},auth);assert.equal((await call('/api/leads','GET',undefined,auth)).status,401);
 });
 test('Серверний адаптер не надсилає без конфігурації та перевіряє підтвердження',async()=>{

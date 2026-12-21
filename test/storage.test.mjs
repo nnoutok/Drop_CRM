@@ -3,6 +3,20 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {createTracker} from '../lib/tracking.mjs';
 import {supabaseStore} from '../lib/store.mjs';
+
+test('Видалення тестової заявки Supabase обмежено конкретним ID і версією',async()=>{
+  const id=randomUUID();
+  const store=supabaseStore({SUPABASE_URL:'https://crm.example',SUPABASE_SECRET_KEY:'sb_secret_example'},async(url,options)=>{
+    const u=new URL(url);
+    assert.equal(options.method,'DELETE');
+    assert.equal(u.pathname,'/rest/v1/landing_crm_leads');
+    assert.equal(u.searchParams.get('id'),'eq.'+id);
+    assert.equal(options.headers.Prefer,'return=representation');
+    return Response.json(u.searchParams.get('version')==='eq.3'?[{id}]:[]);
+  });
+  assert.equal(await store.deleteTestLead(id,2),false);
+  assert.equal(await store.deleteTestLead(id,3),true);
+});
 import {createCrmServer} from '../server.mjs';
 
 test('Supabase без return_fee приймає заявки та зберігає фільтри і версію під час повторного запиту',async()=>{
