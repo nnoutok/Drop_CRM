@@ -1,6 +1,6 @@
 // Node only. The site never accepts a CRM address, token or callback URL from a visitor.
 import { createHash, hkdfSync } from 'node:crypto';
-const hub = 'https://drop-crm.onrender.com';
+const hub = 'https://drop-crm-9rx0.onrender.com';
 const renderURL = /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.onrender\.com\/?$/i;
 
 export function createSiteLink(env, config, product) {
