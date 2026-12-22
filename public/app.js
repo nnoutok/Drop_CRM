@@ -429,8 +429,10 @@ const infoIcon='<svg width="25" height="25" viewBox="0 0 24 24" fill="currentCol
     '<circle cx="13.5" cy="6.8" r="1.9"/><path d="M8.5 11.2Q10.3 9 12.4 9C14.1 9 14.7 10 14.1 12L12.7 16.3Q12.3 18 15.1 15.6L15.6 16.2Q13.5 19.1 11 19.1C9.2 19.1 8.7 18 9.3 16L10.7 11.7Q11.1 10.1 9 11.8Z"/></svg>';
 const screenInfo=$('#screen-info'),screenHint=$('#screen-hint');
 screenInfo.innerHTML=infoIcon;
+const commentTip=['Коментар','Збережіть коментар у картці. Наведіть курсор на значок повідомлення ліворуч від олівця або торкніться його на телефоні. Після отримання посилки значок зникне, а текст залишиться в картці.'];
 const screenTips={
   new:[
+    commentTip,
     ['Пошук і створення','Заявки з підключених лендінгів з’являються автоматично. Шукайте за ім’ям, телефоном або товаром. Для замовлення з іншого джерела натисніть «Нова заявка».'],
     ['Контакти','Натисніть номер для дзвінка або значок поруч, щоб скопіювати його. Олівець відкриває картку з товаром, джерелом, рекламними мітками та коментарем.'],
     ['Дані отримувача','Покупець і отримувач можуть бути різними людьми. Виберіть населений пункт зі списку, потім знайдіть відділення за номером чи адресою. Зміна міста очищає відділення. Якщо довідник недоступний, введіть адресу вручну.'],
@@ -439,6 +441,7 @@ const screenTips={
     ['Тестові заявки','Дія «Видалити як тестову» доступна для кожної збереженої заявки. Після підтвердження запис назавжди зникне зі списків і звітів. Повідомлення в Telegram залишиться.']
   ],
   completed:[
+    commentTip,
     ['Знайти замовлення','Шукайте за ім’ям, телефоном або товаром. У фільтрах оберіть дати надходження заявок, статус доставки чи виплати. «Усі» показує також замовлення без підтвердженого статусу.'],
     ['Додати ТТН','Натисніть «Немає ТТН» або олівець. Введіть 14 цифр і збережіть. У картці можна перевірити статус вручну. Заміна номера скине позначку виплати.'],
     ['Доставка','«У дорозі» охоплює й створені накладні. «Прибуло у відділення» означає, що клієнт ще не забрав посилку. Продаж зараховується після підтвердження отримання.'],
@@ -463,6 +466,7 @@ const screenTips={
     ['Історія витрат','Натисніть годинник, щоб переглянути витрати товару за датами й зміни сум. Колонка «Витрати за весь час» охоплює всі дати. Реклама зменшує чистий прибуток.']
   ],
   analytics:[
+    ['Динаміка заявок','Висота стовпчика та число над ним показують усі заявки за датою надходження. Зелена частина показує, скільки з них мають статус «Замовив», навіть без ТТН. Якщо замовили 8 із 10, зеленим буде 80% стовпчика. Для дуже малої частки число стоїть під стовпчиком. За період понад 31 день заявки згруповано за кілька днів.'],
     ['Період','Зліва — минулий місяць, справа — поточний до сьогодні. Повторне натискання знімає вибір місяця. У фільтрі можна задати власні дати й статус. Заявки відбираються за датою надходження, реклама — за датою витрат.'],
     ['Виплачено й не виплачено','Вгорі показані всі отримані посилки за період незалежно від фільтра статусів. З галочкою — виплачено, без неї — не виплачено. Сума кожної групи дорівнює маржі її посилок до витрат на рекламу й повернення.'],
     ['Як рахується маржа','Від суми продажу віднімається закупівля за штуку, помножена на кількість. Наприклад, 2 499 грн за одну штуку мінус 1 930 грн закупівлі дають 569 грн маржі.'],
@@ -488,6 +492,7 @@ const screenTips={
     ['Резервна перевірка','Це частота додаткового оновлення даних у відкритій CRM. Вона не змінює розклад запитів до Нової пошти.']
   ],
   report:[
+    commentTip,
     ['Вибірка з аналітики','Тут зібрані заявки за вибраним результатом та періодом. Дата відповідає надходженню заявки. Лічильник показує кількість знайдених записів.'],
     ['Перевірка заявки','Пошук працює за ім’ям, телефоном або товаром. Олівець відкриває картку з цінами, даними отримувача й ТТН.'],
     ['Після редагування','Якщо змінити статус, заявка може зникнути з цієї вибірки. Щоб переглянути оновлені підсумки, поверніться до «Аналітики».']
@@ -542,13 +547,21 @@ function recipientControl(lead){
   if(state.queue!=='new'||fromReport||!recipientFields.some(key=>lead[key]?.trim()))return '';
   return '<button type="button" class="recipient-info" data-recipient="'+escape(lead.id)+'" aria-label="Дані отримувача — '+escape(lead.name)+'">'+infoIcon+'</button>';
 }
-function showRecipient(button){
-  const lead=state.leads.find(l=>l.id===button.dataset.recipient);
-  if(!lead||state.queue!=='new'||fromReport)return;
+function commentControl(lead){
+  if(!lead.notes?.trim()||outcomeFor(lead)==='received')return '';
+  return '<button type="button" class="comment-info" data-comment="'+escape(lead.id)+'" aria-label="Коментар — '+escape(lead.name)+'">'+
+    '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+
+    '<path d="M6 3h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-9l-6 4V6a3 3 0 0 1 3-3Z M7.5 8.5h9 M7.5 12.5h6"/></svg></button>';
+}
+function showRowInfo(button){
+  const comment=button.hasAttribute('data-comment');
+  const lead=state.leads.find(l=>l.id===(button.dataset.comment||button.dataset.recipient));
+  if(!lead)return;
   hideRecipient();
   recipientButton=button;
-  const labels=['ПІБ','Місто отримувача','Телефон отримувача','Відділення Нової пошти'];
-  recipientFields.forEach((key,i)=>{
+  const labels=comment?['Коментар · '+lead.name]:['ПІБ','Місто отримувача','Телефон отримувача','Відділення Нової пошти'];
+  const keys=comment?['notes']:recipientFields;
+  keys.forEach((key,i)=>{
     if(!lead[key]?.trim())return;
     const label=document.createElement('small'),value=document.createElement('div');
     label.textContent=labels[i];
@@ -556,8 +569,11 @@ function showRecipient(button){
     recipientPopup.append(label,value);
   });
   recipientPopup.hidden=false;
+  recipientPopup.scrollTop=0;
   button.setAttribute('aria-describedby',recipientPopup.id);
-  const rect=button.getBoundingClientRect(),box=recipientPopup.getBoundingClientRect();
+  const rect=button.getBoundingClientRect();
+  recipientPopup.style.maxHeight=Math.max(rect.top,innerHeight-rect.bottom)-18+'px';
+  const box=recipientPopup.getBoundingClientRect();
   const left=Math.max(10,Math.min(rect.left+rect.width/2-box.width/2,document.documentElement.clientWidth-box.width-10));
   const top=rect.bottom+box.height+18<=innerHeight?rect.bottom+8:Math.max(10,rect.top-box.height-8);
   recipientPopup.style.left=left+'px';
@@ -589,16 +605,16 @@ function renderRows(leads){
       '<button type="button" class="copy-phone" title="Копіювати номер телефону" aria-label="Копіювати номер телефону">'+phoneIcon+'</button></small></td>'+
       '<td><strong>'+escape(productById(l.product_id)?.name||l.product)+'</strong>'+details+(completed?'':deliveryLine(l))+'</td>'+
       amountCell(l)+'<td>'+escape(date)+'</td>'+
-      '<td><div class="row-actions">'+(completed?payoutControl(l):recipientControl(l))+'<button type="button" class="secondary edit-lead" data-id="'+escape(l.id)+'" title="Редагувати" '+
+      '<td><div class="row-actions">'+(completed?payoutControl(l):recipientControl(l))+commentControl(l)+'<button type="button" class="secondary edit-lead" data-id="'+escape(l.id)+'" title="Редагувати" '+
       'aria-label="Редагувати заявку — '+escape(l.name)+'" aria-haspopup="dialog"'+(moving.has(l.id)?' disabled':'')+'>'+editIcon+'</button>'+quickAction(l)+'</div></td>'+
       (completed?deliveryCell(l):'')+'</tr>';
   }).join('');
-  for(const button of document.querySelectorAll('#rows .recipient-info')){
-    button.onpointerenter=e=>{if(e.pointerType==='mouse')showRecipient(button);};
+  for(const button of document.querySelectorAll('#rows .recipient-info,#rows .comment-info')){
+    button.onpointerenter=e=>{if(e.pointerType==='mouse')showRowInfo(button);};
     button.onpointerleave=e=>{if(e.pointerType==='mouse')delayRecipientClose();};
-    button.onfocus=()=>{if(button.matches(':focus-visible'))showRecipient(button);};
+    button.onfocus=()=>{if(button.matches(':focus-visible'))showRowInfo(button);};
     button.onblur=()=>{if(recipientButton===button)hideRecipient();};
-    button.onclick=()=>recipientButton===button?hideRecipient():showRecipient(button);
+    button.onclick=()=>recipientButton===button?hideRecipient():showRowInfo(button);
   }
   $('#empty').hidden=leads.length>0;
 }
@@ -659,33 +675,50 @@ function renderAnalytics(all,fullReport){
   $('#m-processing').textContent=totals.processing;
   renderOutcomes(totals);
   renderSummary(totals,money.ads);
-  const byDay=new Map(),bySource=new Map();
-  rows.forEach(r=>{byDay.set(r.day,(byDay.get(r.day)||0)+Number(r.total));bySource.set(r.landing,(bySource.get(r.landing)||0)+Number(r.total));});
-  const first=range?.from||[...byDay.keys()].sort()[0]||today(),last=range?.to||today();
+  const bySource=new Map();
+  const first=range?.from||rows.map(r=>r.day).sort()[0]||today(),last=range?.to||today();
   const periodText=range?(first===last?stamp(first):stamp(first)+' – '+stamp(last)):'за весь час';
   $('#sources-period').textContent=range?periodText:'Заявки за весь час';
   const span=Math.max(1,Math.round((Date.parse(last)-Date.parse(first))/86400000)+1);
-  const step=Math.max(1,Math.ceil(span/30)),buckets=[];
+  const step=Math.max(1,Math.ceil(span/31)),buckets=[];
   for(let i=0;i<span;i+=step){
     const day=new Date(Date.parse(first)+i*86400000).toISOString().slice(0,10);
     const end=new Date(Date.parse(first)+Math.min(i+step-1,span-1)*86400000).toISOString().slice(0,10);
-    buckets.push({label:day===end?stamp(day):stamp(day)+' – '+stamp(end),total:0});
+    buckets.push({label:day===end?stamp(day):stamp(day)+' – '+stamp(end),total:0,confirmed:0});
   }
-  for(const [day,count] of byDay){
-    const index=Math.floor((Date.parse(day)-Date.parse(first))/86400000/step);
-    buckets[Math.min(buckets.length-1,index)].total+=count;
+  let total=0,confirmed=0;
+  for(const row of rows){
+    const count=Number(row.total);
+    bySource.set(row.landing,(bySource.get(row.landing)||0)+count);
+    const index=Math.floor((Date.parse(row.day)-Date.parse(first))/86400000/step);
+    const bucket=buckets[Math.min(buckets.length-1,index)];
+    bucket.total+=count;
+    total+=count;
+    if(row.status==='completed'){
+      bucket.confirmed+=count;
+      confirmed+=count;
+    }
   }
+  $('#chart-total').textContent=numbers.format(total);
+  $('#chart-confirmed').textContent=numbers.format(confirmed);
   const max=Math.max(1,...buckets.map(b=>b.total));
-  const dateLabel=day=>escape(day.split('-').reverse().join('.'));
-  $('#chart').innerHTML='<div class="chart-plot" role="group" aria-label="Динаміка заявок '+escape(periodText)+'">'+
-    (byDay.size?'<div class="chart-bars">'+buckets.map(b=>
-      '<div class="chart-column" title="'+escape(b.label)+': '+b.total+'">'+
-      (b.total?'<strong>'+b.total+'</strong>':'')+'<div class="chart-bar"></div></div>'
-    ).join('')+'</div>':'<p class="empty">За цей період заявок немає.</p>')+
-    '<div class="chart-dates"><span>'+dateLabel(first)+'</span>'+
-    (first===last?'':'<span>'+dateLabel(last)+'</span>')+'</div></div>';
-  $('#chart').querySelectorAll('.chart-bar').forEach((bar,i)=>{
-    bar.style.height=95*buckets[i].total/max+'px';
+  const chart=$('#chart');
+  chart.innerHTML='<div class="chart-plot" role="group" aria-label="Динаміка заявок '+escape(periodText)+'">'+
+    (total?'<div class="chart-bars">'+buckets.map(b=>{
+      const label=escape(b.label)+' · Заявки '+b.total+' · Підтверджені '+b.confirmed;
+      const small=b.confirmed>0&&95*b.confirmed/max<18;
+      return '<div class="chart-column" role="img" aria-label="'+label+'" title="'+label+'">'+
+        (b.total?'<strong>'+b.total+'</strong>':'')+
+        '<div class="chart-bar"><div class="chart-confirmed">'+
+        (b.confirmed&&!small?b.confirmed:'')+'</div></div>'+
+        (small?'<small>'+b.confirmed+'</small>':'')+'</div>';
+    }).join('')+'</div>':'<p class="empty">За цей період заявок немає.</p>')+
+    '<div class="chart-dates"><span>'+stamp(first)+'</span>'+
+    (first===last?'':'<span>'+stamp(last)+'</span>')+'</div></div>';
+  chart.querySelectorAll('.chart-bar').forEach((bar,i)=>{
+    const {total,confirmed}=buckets[i];
+    bar.style.height=95*total/max+'px';
+    bar.firstElementChild.style.height=(total?100*confirmed/total:0)+'%';
   });
   $('#sources-summary').innerHTML=[...bySource].sort((a,b)=>b[1]-a[1]).map(([name,total])=>'<div class="source-line"><span>'+escape(name)+'</span><strong>'+total+'</strong></div>').join('')||'<p class="empty">Поки немає заявок.</p>';
 }

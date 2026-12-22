@@ -204,7 +204,14 @@
       <details class="outcome-help"><summary>Як рахуються відсотки</summary><p class="scope" id="outcome-info">«У процесі» враховує замовлення від створення накладної до видачі посилки. Нові заявки, заявки в роботі та замовлення з групи «Без підтвердження» до відсотків не входять.</p></details>
     </article>
   <section class="insights">
-    <article class="card insight"><h2>Динаміка заявок</h2><p>За датою надходження</p><div id="chart" class="chart"></div></article>
+    <article class="card insight">
+      <div class="chart-heading">
+        <h2>Динаміка заявок</h2>
+        <div class="chart-key">Усього <b id="chart-total">—</b> · <span>з них підтверджено <b id="chart-confirmed">—</b></span></div>
+      </div>
+      <p>За датою надходження</p>
+      <div id="chart" class="chart"></div>
+    </article>
     <article class="card insight"><h2>За лендінгами</h2><p id="sources-period">Заявки за весь час</p><div id="sources-summary"></div></article>
   </section>
     <article class="card insight"><h2>Продажі за товарами</h2><div id="sales-report"></div></article>
