@@ -421,11 +421,20 @@ dialog label{grid-template-columns:minmax(0,1fr)}
 #lead-list .row-actions :is(.edit-lead,.recipient-info,.comment-info):is(:hover,:focus-visible,[aria-describedby]){
   background:var(--soft);border-color:#b1c9f9
 }
-#recipient-popup div{white-space:pre-wrap}
-#recipient-popup{overscroll-behavior:contain}
-#recipient-popup{position:fixed;z-index:1000;width:min(320px,calc(100vw - 28px));max-height:calc(100dvh - 24px);overflow:auto;overflow-wrap:anywhere;background:white;border:1px solid #dbe2ed;border-radius:15px;box-shadow:0 8px 30px #15284326;padding:16px 18px;font-size:15px;font-weight:600;line-height:1.4;color:#1c2940}
-#recipient-popup small{display:block;font-size:12px;color:var(--muted);margin-bottom:2px;font-weight:500}
-#recipient-popup div+small{margin-top:10px}
+:is(#recipient-popup,#comment-popup) div{white-space:pre-wrap}
+:is(#recipient-popup,#comment-popup){overscroll-behavior:contain}
+:is(#recipient-popup,#comment-popup){position:fixed;z-index:1000;width:min(320px,calc(100vw - 28px));max-height:calc(100dvh - 24px);overflow:auto;overflow-wrap:anywhere;background:white;border:1px solid #dbe2ed;border-radius:15px;box-shadow:0 8px 30px #15284326;padding:16px 18px;font-size:15px;font-weight:600;line-height:1.4;color:#1c2940}
+:is(#recipient-popup,#comment-popup) small{display:block;font-size:12px;color:var(--muted);margin-bottom:2px;font-weight:500}
+#recipient-popup{inset:auto;margin:0;width:min(364px,calc(100vw - 28px));max-width:calc(100vw - 28px)}
+#recipient-popup::backdrop{background:transparent}
+#recipient-popup div{display:flex;align-items:center;gap:6px;min-height:30px}
+#recipient-popup div+small{margin-top:9px}
+#recipient-popup button{display:grid;place-items:center;width:32px;height:32px;flex:none;padding:0;border:0;border-radius:8px;background:var(--soft);color:var(--blue)}
+#recipient-popup button:hover{background:#e1ebff}
+#recipient-popup button.copied{color:#137347;background:#eaf8f1}
+#recipient-popup .recipient-close{position:sticky;top:0;float:right;margin:-9px -10px 0 6px;font-size:23px;background:white;color:var(--muted)}
+#recipient-popup .recipient-close:hover{background:var(--soft);color:var(--ink)}
+@media(pointer:coarse){#recipient-popup button{width:40px;height:40px}}
 @media(max-width:960px){
   #lead-list .row-actions :is(.edit-lead,.recipient-info,.comment-info){width:44px;height:44px;flex-basis:44px}
 }

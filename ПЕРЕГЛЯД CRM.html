@@ -428,11 +428,20 @@ dialog label{grid-template-columns:minmax(0,1fr)}
 #lead-list .row-actions :is(.edit-lead,.recipient-info,.comment-info):is(:hover,:focus-visible,[aria-describedby]){
   background:var(--soft);border-color:#b1c9f9
 }
-#recipient-popup div{white-space:pre-wrap}
-#recipient-popup{overscroll-behavior:contain}
-#recipient-popup{position:fixed;z-index:1000;width:min(320px,calc(100vw - 28px));max-height:calc(100dvh - 24px);overflow:auto;overflow-wrap:anywhere;background:white;border:1px solid #dbe2ed;border-radius:15px;box-shadow:0 8px 30px #15284326;padding:16px 18px;font-size:15px;font-weight:600;line-height:1.4;color:#1c2940}
-#recipient-popup small{display:block;font-size:12px;color:var(--muted);margin-bottom:2px;font-weight:500}
-#recipient-popup div+small{margin-top:10px}
+:is(#recipient-popup,#comment-popup) div{white-space:pre-wrap}
+:is(#recipient-popup,#comment-popup){overscroll-behavior:contain}
+:is(#recipient-popup,#comment-popup){position:fixed;z-index:1000;width:min(320px,calc(100vw - 28px));max-height:calc(100dvh - 24px);overflow:auto;overflow-wrap:anywhere;background:white;border:1px solid #dbe2ed;border-radius:15px;box-shadow:0 8px 30px #15284326;padding:16px 18px;font-size:15px;font-weight:600;line-height:1.4;color:#1c2940}
+:is(#recipient-popup,#comment-popup) small{display:block;font-size:12px;color:var(--muted);margin-bottom:2px;font-weight:500}
+#recipient-popup{inset:auto;margin:0;width:min(364px,calc(100vw - 28px));max-width:calc(100vw - 28px)}
+#recipient-popup::backdrop{background:transparent}
+#recipient-popup div{display:flex;align-items:center;gap:6px;min-height:30px}
+#recipient-popup div+small{margin-top:9px}
+#recipient-popup button{display:grid;place-items:center;width:32px;height:32px;flex:none;padding:0;border:0;border-radius:8px;background:var(--soft);color:var(--blue)}
+#recipient-popup button:hover{background:#e1ebff}
+#recipient-popup button.copied{color:#137347;background:#eaf8f1}
+#recipient-popup .recipient-close{position:sticky;top:0;float:right;margin:-9px -10px 0 6px;font-size:23px;background:white;color:var(--muted)}
+#recipient-popup .recipient-close:hover{background:var(--soft);color:var(--ink)}
+@media(pointer:coarse){#recipient-popup button{width:40px;height:40px}}
 @media(max-width:960px){
   #lead-list .row-actions :is(.edit-lead,.recipient-info,.comment-info){width:44px;height:44px;flex-basis:44px}
 }
@@ -2652,7 +2661,8 @@ siteList.addEventListener('click',e=>{
 });
 function showLogin(){
   hideScreenHint();
-  hideRecipient();
+  hideComment();
+  recipientPopup.close();
   retrySequence++;clearTimeout(retryTimer);retryTimer=null;retryRunning=false;$('#retry-bar').hidden=true;
   ads.reset();
   checklistController?.dispose();checklistController=null;
@@ -2722,42 +2732,45 @@ function formatPhone(phone){
   const prefix=local&&number.length<9?'0':'+380 ';
   return (prefix+number.replace(/^(\d{0,2})(\d{0,3})(\d{0,2})(\d{0,2})$/,'$1 $2 $3 $4')).trim();
 }
-const phoneIcon='<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h1"/></svg>';
+const copyIcon='<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h1"/></svg>';
 async function copyPhone(button){
   const link=button.previousElementSibling;
   const phone=link.getAttribute('href').slice(4).replace(/\s/g,'');
-  const title='Копіювати номер телефону';
+  return copyValue(button,link,phone);
+}
+async function copyValue(button,source,text){
+  const title=button.dataset.copyTitle??=button.title;
   try{
-    await navigator.clipboard.writeText(phone);
+    await navigator.clipboard.writeText(text);
     button.classList.add('copied');
     button.textContent='✓';
     button.title='Скопійовано';
   }catch{
-    window.getSelection().selectAllChildren(link);
+    window.getSelection().selectAllChildren(source);
     button.textContent='!';
-    button.title='Скопіюйте виділений номер вручну';
+    button.title='Скопіюйте виділений текст вручну';
   }
   button.setAttribute('aria-label',button.title);
   clearTimeout(button.restoreTimer);
   button.restoreTimer=setTimeout(()=>{
     button.classList.remove('copied');
-    button.innerHTML=phoneIcon;
+    button.innerHTML=copyIcon;
     button.title=title;
     button.setAttribute('aria-label',title);
   },1600);
 }
-const recipientPopup=document.createElement('div');
-recipientPopup.id='recipient-popup';
-recipientPopup.hidden=true;
-recipientPopup.setAttribute('role','tooltip');
-document.body.append(recipientPopup);
-let recipientButton,recipientTimer;
-function hideRecipient(){
-  clearTimeout(recipientTimer);
-  recipientButton?.removeAttribute('aria-describedby');
-  recipientButton=null;
-  recipientPopup.hidden=true;
-  recipientPopup.replaceChildren();
+const commentPopup=document.createElement('div');
+commentPopup.id='comment-popup';
+commentPopup.hidden=true;
+commentPopup.setAttribute('role','tooltip');
+document.body.append(commentPopup);
+let commentButton,commentTimer;
+function hideComment(){
+  clearTimeout(commentTimer);
+  commentButton?.removeAttribute('aria-describedby');
+  commentButton=null;
+  commentPopup.hidden=true;
+  commentPopup.replaceChildren();
 }
 const infoIcon='<svg width="25" height="25" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'+
     '<circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.5"/>'+
@@ -2771,7 +2784,7 @@ const screenTips={
     ['Пошук і створення','Заявки з підключених лендінгів з’являються автоматично. Шукайте за ім’ям, телефоном або товаром. Для замовлення з іншого джерела натисніть «Нова заявка».'],
     ['Контакти','Натисніть номер для дзвінка або значок поруч, щоб скопіювати його. Олівець відкриває картку з товаром, джерелом, рекламними мітками та коментарем.'],
     ['Дані отримувача','Покупець і отримувач можуть бути різними людьми. Виберіть населений пункт зі списку, потім знайдіть відділення за номером чи адресою. Зміна міста очищає відділення. Якщо довідник недоступний, введіть адресу вручну.'],
-    ['Швидкий перегляд','Після збереження хоча б одного поля отримувача біля олівця з’явиться ⓘ. Наведіть на неї, щоб переглянути заповнені дані.'],
+    ['Швидкий перегляд','Після збереження хоча б одного поля отримувача біля олівця з’явиться ⓘ. Натисніть ⓘ, щоб відкрити дані. Значок копіювання поруч із кожним значенням копіює лише його, телефон — без пробілів. Галочка підтверджує копіювання. Закрити вікно можна лише хрестиком ×.'],
     ['Після дзвінка','«Замовив» переносить заявку в «Замовлення». «Не замовив» залишає її в аналітиці без витрат на повернення. Якщо рішення ще немає, виберіть у картці «У роботі».'],
     ['Тестові заявки','Дія «Видалити як тестову» доступна для кожної збереженої заявки. Після підтвердження запис назавжди зникне зі списків і звітів. Повідомлення в Telegram залишиться.']
   ],
@@ -2880,7 +2893,7 @@ window.addEventListener('resize',hideScreenHint);
 window.addEventListener('scroll',hideScreenHint);
 function recipientControl(lead){
   if(state.queue!=='new'||fromReport||!recipientFields.some(key=>lead[key]?.trim()))return '';
-  return '<button type="button" class="recipient-info" data-recipient="'+escape(lead.id)+'" aria-label="Дані отримувача — '+escape(lead.name)+'">'+infoIcon+'</button>';
+  return '<button type="button" class="recipient-info" aria-haspopup="dialog" aria-controls="recipient-popup" data-recipient="'+escape(lead.id)+'" aria-label="Дані отримувача — '+escape(lead.name)+'">'+infoIcon+'</button>';
 }
 function commentControl(lead){
   if(!lead.notes?.trim()||outcomeFor(lead)==='received')return '';
@@ -2888,43 +2901,84 @@ function commentControl(lead){
     '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+
     '<path d="M6 3h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-9l-6 4V6a3 3 0 0 1 3-3Z M7.5 8.5h9 M7.5 12.5h6"/></svg></button>';
 }
-function showRowInfo(button){
-  const comment=button.hasAttribute('data-comment');
-  const lead=state.leads.find(l=>l.id===(button.dataset.comment||button.dataset.recipient));
-  if(!lead)return;
-  hideRecipient();
-  recipientButton=button;
-  const labels=comment?['Коментар · '+lead.name]:['ПІБ','Місто отримувача','Телефон отримувача','Відділення Нової пошти'];
-  const keys=comment?['notes']:recipientFields;
-  keys.forEach((key,i)=>{
-    if(!lead[key]?.trim())return;
-    const label=document.createElement('small'),value=document.createElement('div');
-    label.textContent=labels[i];
-    value.textContent=key==='recipient_phone'?formatPhone(lead[key]):lead[key];
-    recipientPopup.append(label,value);
-  });
-  recipientPopup.hidden=false;
-  recipientPopup.scrollTop=0;
-  button.setAttribute('aria-describedby',recipientPopup.id);
-  const rect=button.getBoundingClientRect();
-  recipientPopup.style.maxHeight=Math.max(rect.top,innerHeight-rect.bottom)-18+'px';
+const recipientPopup=document.createElement('dialog');
+recipientPopup.id='recipient-popup';
+recipientPopup.setAttribute('aria-label','Дані отримувача');
+recipientPopup.setAttribute('closedby','none');
+recipientPopup.oncancel=e=>e.preventDefault();
+recipientPopup.onclose=()=>{if(!recipientPopup.open)recipientPopup.replaceChildren();};
+window.addEventListener('resize',()=>{
+  if(!recipientPopup.open)return;
   const box=recipientPopup.getBoundingClientRect();
+  recipientPopup.style.left=Math.max(10,Math.min(box.left,document.documentElement.clientWidth-box.width-10))+'px';
+  recipientPopup.style.top=Math.max(10,Math.min(box.top,innerHeight-box.height-10))+'px';
+});
+document.body.append(recipientPopup);
+function showRecipient(button){
+  const lead=state.leads.find(l=>l.id===button.dataset.recipient);
+  if(!lead)return;
+  hideComment();
+  const close=document.createElement('button');
+  close.type='button';
+  close.className='recipient-close';
+  close.setAttribute('aria-label','Закрити дані отримувача');
+  close.textContent='×';
+  close.onclick=()=>recipientPopup.close();
+  recipientPopup.replaceChildren(close);
+  const labels=['ПІБ','Місто отримувача','Телефон отримувача','Відділення Нової пошти'];
+  recipientFields.forEach((key,i)=>{
+    const text=lead[key]?.trim();
+    if(!text)return;
+    const label=document.createElement('small'),row=document.createElement('div');
+    const value=document.createElement('span'),copy=document.createElement('button');
+    label.textContent=labels[i];
+    value.textContent=key==='recipient_phone'?formatPhone(text):text;
+    copy.type='button';
+    copy.title='Копіювати — '+labels[i];
+    copy.setAttribute('aria-label',copy.title);
+    copy.innerHTML=copyIcon;
+    copy.onclick=()=>copyValue(copy,value,key==='recipient_phone'?text.replace(/\s/g,''):text);
+    row.append(value,copy);
+    recipientPopup.append(label,row);
+  });
+  recipientPopup.showModal();
+  positionRowPopup(button,recipientPopup);
+}
+function showComment(button){
+  const lead=state.leads.find(l=>l.id===button.dataset.comment);
+  if(!lead)return;
+  hideComment();
+  commentButton=button;
+  const label=document.createElement('small'),value=document.createElement('div');
+  label.textContent='Коментар · '+lead.name;
+  value.textContent=lead.notes;
+  commentPopup.replaceChildren(label,value);
+  commentPopup.hidden=false;
+  commentPopup.scrollTop=0;
+  button.setAttribute('aria-describedby',commentPopup.id);
+  positionRowPopup(button,commentPopup);
+}
+function positionRowPopup(button,popup){
+  const rect=button.getBoundingClientRect();
+  const space=Math.max(rect.top,innerHeight-rect.bottom)-18;
+  if(popup===commentPopup)popup.style.maxHeight=space+'px';
+  const box=popup.getBoundingClientRect();
   const left=Math.max(10,Math.min(rect.left+rect.width/2-box.width/2,document.documentElement.clientWidth-box.width-10));
   const top=rect.bottom+box.height+18<=innerHeight?rect.bottom+8:Math.max(10,rect.top-box.height-8);
-  recipientPopup.style.left=left+'px';
-  recipientPopup.style.top=top+'px';
+  popup.style.left=left+'px';
+  popup.style.top=top+'px';
 }
-function delayRecipientClose(){recipientTimer=setTimeout(hideRecipient,200);}
-recipientPopup.onpointerenter=()=>clearTimeout(recipientTimer);
-recipientPopup.onpointerleave=delayRecipientClose;
+function delayCommentClose(){commentTimer=setTimeout(hideComment,200);}
+commentPopup.onpointerenter=()=>clearTimeout(commentTimer);
+commentPopup.onpointerleave=delayCommentClose;
 document.addEventListener('pointerdown',e=>{
-  if(recipientButton&&!recipientButton.contains(e.target)&&!recipientPopup.contains(e.target))hideRecipient();
+  if(commentButton&&!commentButton.contains(e.target)&&!commentPopup.contains(e.target))hideComment();
 },true);
-document.addEventListener('keydown',e=>{if(e.key==='Escape')hideRecipient();});
-window.addEventListener('resize',hideRecipient);
-window.addEventListener('scroll',e=>{if(recipientButton&&e.target!==recipientPopup)hideRecipient();},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hideComment();});
+window.addEventListener('resize',hideComment);
+window.addEventListener('scroll',e=>{if(commentButton&&e.target!==commentPopup)hideComment();},true);
 function renderRows(leads){
-  hideRecipient();
+  hideComment();
   resetPayoutClicks();
   state.leads=leads;
   const completed=['completed','received','transit','pending','post_refused'].includes(state.queue)||Object.hasOwn(outcomeLabels,state.queue);
@@ -2937,19 +2991,20 @@ function renderRows(leads){
     const date=new Date(l.created_at).toLocaleString('uk-UA',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
     const details=showLanding?'<small>'+escape(l.landing)+' · '+l.quantity+' шт.</small>':'';
     return '<tr><td><strong>'+escape(l.name)+'</strong><small class="contact-phone"><a data-number="'+escape(formatPhone(l.phone))+'" href="tel:'+escape(l.phone)+'">'+escape(formatPhone(l.phone))+'</a>'+
-      '<button type="button" class="copy-phone" title="Копіювати номер телефону" aria-label="Копіювати номер телефону">'+phoneIcon+'</button></small></td>'+
+      '<button type="button" class="copy-phone" title="Копіювати номер телефону" aria-label="Копіювати номер телефону">'+copyIcon+'</button></small></td>'+
       '<td><strong>'+escape(productById(l.product_id)?.name||l.product)+'</strong>'+details+(completed?'':deliveryLine(l))+'</td>'+
       amountCell(l)+'<td>'+escape(date)+'</td>'+
       '<td><div class="row-actions">'+(completed?payoutControl(l):recipientControl(l))+commentControl(l)+'<button type="button" class="secondary edit-lead" data-id="'+escape(l.id)+'" title="Редагувати" '+
       'aria-label="Редагувати заявку — '+escape(l.name)+'" aria-haspopup="dialog"'+(moving.has(l.id)?' disabled':'')+'>'+editIcon+'</button>'+quickAction(l)+'</div></td>'+
       (completed?deliveryCell(l):'')+'</tr>';
   }).join('');
-  for(const button of document.querySelectorAll('#rows .recipient-info,#rows .comment-info')){
-    button.onpointerenter=e=>{if(e.pointerType==='mouse')showRowInfo(button);};
-    button.onpointerleave=e=>{if(e.pointerType==='mouse')delayRecipientClose();};
-    button.onfocus=()=>{if(button.matches(':focus-visible'))showRowInfo(button);};
-    button.onblur=()=>{if(recipientButton===button)hideRecipient();};
-    button.onclick=()=>recipientButton===button?hideRecipient():showRowInfo(button);
+  for(const button of document.querySelectorAll('#rows .recipient-info'))button.onclick=()=>showRecipient(button);
+  for(const button of document.querySelectorAll('#rows .comment-info')){
+    button.onpointerenter=e=>{if(e.pointerType==='mouse')showComment(button);};
+    button.onpointerleave=e=>{if(e.pointerType==='mouse')delayCommentClose();};
+    button.onfocus=()=>{if(button.matches(':focus-visible'))showComment(button);};
+    button.onblur=()=>{if(commentButton===button)hideComment();};
+    button.onclick=()=>commentButton===button?hideComment():showComment(button);
   }
   $('#empty').hidden=leads.length>0;
 }
@@ -3218,7 +3273,7 @@ function menu(open){
 }
 $('#menu-toggle').onclick=()=>menu(!side.classList.contains('expanded'));
 function selectView(view){
-  if(view!==state.view)hideRecipient();
+  if(view!==state.view)hideComment();
   state.view=view;
   if(view!=='orders'||state.queue!=='completed')$('#retry-bar').hidden=true;
   if(view==='checklist')checklistController?.refresh();
