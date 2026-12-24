@@ -373,6 +373,9 @@ test('Виплата дропера стосується отриманої по
   assert.ok(Date.parse(paid.dropper_paid_at));
   assert.equal(paid.notes,lead.notes);
   assert.equal(await count('paid'),1);
+  const visible=()=>call('leads?scope=all&status=completed&hidePaid=1');
+  assert.deepEqual((await visible()).leads.map(row=>row.id),[pending.id]);
+  assert.equal((await count('received&hidePaid=1')),0);
   assert.equal(await count('unmarked'),0);
   const after=await call('stats?scope=all');
   assert.deepEqual(after.money,before.money);
@@ -380,6 +383,7 @@ test('Виплата дропера стосується отриманої по
   await mark(lead.version,false,409);
   const reset=(await mark(paid.version,false)).lead;
   assert.equal(reset.dropper_paid_at,null);
+  assert.equal((await visible()).total,2);
   const again=(await mark(reset.version,true)).lead;
   const change=(version,ttn)=>call(path,'PATCH',{version,ttn,status:'completed',notes:'Нове'});
   const saved=(await change(again.version,lead.ttn)).lead;

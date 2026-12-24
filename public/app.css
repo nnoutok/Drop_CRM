@@ -558,6 +558,13 @@ dialog label{grid-template-columns:minmax(0,1fr)}
 .heading-tools:has(#pick-dates:not([hidden])):has(#order-tools:not([hidden])){max-width:568px}
 .heading-info{display:flex;align-items:center;gap:5px 10px;flex-wrap:wrap;margin-top:4px}
 .heading-info #sync{margin-top:0}
+.heading-tools:has(#received-toggle:not([hidden])):has(#order-tools:not([hidden])){max-width:690px}
+#received-toggle{display:flex;align-items:center;gap:8px;cursor:pointer;color:#354f75;font-size:14px;font-weight:600}
+#show-received{width:18px;height:18px;margin:0;accent-color:var(--blue);cursor:pointer}
+@media(max-width:600px){
+  .heading-tools:has(#received-toggle:not([hidden])){flex-wrap:wrap}
+  #received-toggle{flex-basis:100%;min-height:32px}
+}
 #pick-dates{position:relative;padding:0;flex:none;width:46px;height:46px;color:#354f75}
 #pick-dates.active{background:var(--soft);color:#1b52bd;border-color:#abc6ff}
 #pick-dates.active::after{content:"";position:absolute;top:6px;right:6px;width:7px;height:7px;border:2px solid var(--soft);background:var(--blue);border-radius:50%}

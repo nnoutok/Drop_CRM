@@ -565,6 +565,13 @@ dialog label{grid-template-columns:minmax(0,1fr)}
 .heading-tools:has(#pick-dates:not([hidden])):has(#order-tools:not([hidden])){max-width:568px}
 .heading-info{display:flex;align-items:center;gap:5px 10px;flex-wrap:wrap;margin-top:4px}
 .heading-info #sync{margin-top:0}
+.heading-tools:has(#received-toggle:not([hidden])):has(#order-tools:not([hidden])){max-width:690px}
+#received-toggle{display:flex;align-items:center;gap:8px;cursor:pointer;color:#354f75;font-size:14px;font-weight:600}
+#show-received{width:18px;height:18px;margin:0;accent-color:var(--blue);cursor:pointer}
+@media(max-width:600px){
+  .heading-tools:has(#received-toggle:not([hidden])){flex-wrap:wrap}
+  #received-toggle{flex-basis:100%;min-height:32px}
+}
 #pick-dates{position:relative;padding:0;flex:none;width:46px;height:46px;color:#354f75}
 #pick-dates.active{background:var(--soft);color:#1b52bd;border-color:#abc6ff}
 #pick-dates.active::after{content:"";position:absolute;top:6px;right:6px;width:7px;height:7px;border:2px solid var(--soft);background:var(--blue);border-radius:50%}
@@ -1027,6 +1034,7 @@ html{scrollbar-gutter:stable}
         <span id="tracking-status" role="status"></span>
         <span id="prefs-status" role="status"></span>
       </div>
+      <label id="received-toggle" hidden title="Показати також отримані й оплачені замовлення"><input type="checkbox" id="show-received" autocomplete="off">Отримано</label>
       <button id="pick-dates" class="secondary" type="button" aria-controls="date-dialog" aria-haspopup="dialog" aria-label="Фільтри" title="Фільтри" hidden>
         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M3 4h18v2l-7 8v5l-4 2v-7L3 6z"/></svg>
       </button>
@@ -2307,6 +2315,7 @@ export function initAds({api,state,today,stamp,cash,escape,load}){
     if(url.pathname==='/api/leads'&&method==='GET'){
       const q=(p.get('q')||'').toLowerCase();
       const filtered=leads.filter(l=>l.created_day>=p.get('from')&&l.created_day<=p.get('to')&&(!p.get('source')||l.source===p.get('source'))&&
+        (p.get('hidePaid')!=='1'||!matchesOutcome(l,'paid'))&&
         (!p.get('outcome')||matchesOutcome(l,p.get('outcome')))&&
         (!p.get('status')||l.status===p.get('status'))&&[l.name,l.phone,l.product,l.landing].join(' ').toLowerCase().includes(q));
       const offset=(Number(p.get('page')||1)-1)*leadPageSize;
@@ -2361,6 +2370,7 @@ let period={key:'all'},fromReport=false,statsRows=[],orderOutcome='',draftOutcom
 let analyticsOutcome='';
 const isPayoutFilter=key=>key==='paid'||key==='unmarked';
 const outcomeLabels={paid:'Виплачено',unmarked:'Не виплачено',received:'Відправлення отримано',post_refused:'Відмова від отримання',declined:'Відмова від отримання',on_way:'У дорозі',at_branch:'Прибуло у відділення',unclaimed:'Не забрали',other_return:'Інші повернення',review:'Потребують перевірки'};
+const showReceived=$('#show-received');
 const canFilterOutcome=()=>state.view==='orders'&&state.queue==='completed'&&!fromReport;
 const monthBar=$('#analytics-months');
 const monthFormat=new Intl.DateTimeFormat('uk-UA',{month:'long',timeZone:'UTC'});
@@ -2400,6 +2410,7 @@ function query(){
   if(state.view!=='orders')return null;
   const dates=state.queue==='completed'||fromReport?selectedDates():null;
   const selection=canFilterOutcome()&&orderOutcome?{outcome:orderOutcome}:{[fromReport?'outcome':'status']:state.queue};
+  if(canFilterOutcome()&&!showReceived.checked)selection.hidePaid='1';
   const query=$('#search').value.trim();
   const q=/^\+380[\d\s]+$/.test(query)?query.replace(/\s/g,''):query;
   return new URLSearchParams({...(dates||{scope:'all'}),...selection,q,page:String(state.page)});
@@ -2410,6 +2421,7 @@ function showPeriod(){
   const canFilter=analytics||(orders&&(state.queue==='completed'||fromReport));
   const dates=selectedDates(),filter=$('#pick-dates'),clear=$('#clear-period');
   $('.heading-tools').hidden=!orders&&!analytics&&state.view!=='settings';
+  $('#received-toggle').hidden=!canFilterOutcome();
   filter.hidden=!canFilter;
   const outcome=analytics?analyticsOutcome:canFilterOutcome()?orderOutcome:'';
   filter.classList.toggle('active',!!dates||!!outcome);
@@ -2426,7 +2438,10 @@ function applyFilters(key,from,to,outcome=''){
   if(dateDialog.open)dateDialog.close();
   period={key,from,to};
   if(state.view==='analytics')analyticsOutcome=outcome;
-  if(canFilterOutcome())orderOutcome=outcome;
+  if(canFilterOutcome()){
+    orderOutcome=outcome;
+    if(outcome==='paid')showReceived.checked=true;
+  }
   showPeriod();
   renderAnalytics(statsRows);
   if(state.view==='orders')selectQueue(state.queue);
@@ -2677,6 +2692,7 @@ function showLogin(){
   if(quickTtn.open)quickTtn.close();
   period={key:'all'};fromReport=false;statsRows=[];orderOutcome='';analyticsOutcome='';
   ++importSequence;productLinks=[];importButton.disabled=false;importStatus.textContent='';
+  showReceived.checked=false;
   form.reset();productForm.reset();$('#search').value='';$('#find-product').value='';state.queue='new';state.page=1;
   $('#sales-report').replaceChildren();$('#products').replaceChildren();$('#lead-info').replaceChildren();
   state.editing=null;state.productEditing=null;menu(false);
@@ -2791,6 +2807,7 @@ const screenTips={
   completed:[
     commentTip,
     ['Знайти замовлення','Шукайте за ім’ям, телефоном або товаром. У фільтрах оберіть дати надходження заявок, статус доставки чи виплати. «Усі» показує також замовлення без підтвердженого статусу.'],
+    ['Отримано','За замовчуванням список приховує лише отримані посилки з позначкою «Оплачено». Увімкніть «Отримано» біля фільтрів, щоб побачити їх разом з іншими замовленнями. Фільтр «Виплачено» вмикає цю галочку автоматично. Якщо зняти її, цей фільтр скинеться.'],
     ['Додати ТТН','Натисніть «Немає ТТН» або олівець. Введіть 14 цифр і збережіть. У картці можна перевірити статус вручну. Заміна номера скине позначку виплати.'],
     ['Доставка','«У дорозі» охоплює й створені накладні. «Прибуло у відділення» означає, що клієнт ще не забрав посилку. Продаж зараховується після підтвердження отримання.'],
     ['Відмови','Відмови, незабрані відправлення й повернення входять до одного фільтра. CRM віднімає вартість повернення один раз за посилку. Суперечливі статуси потребують перевірки.'],
@@ -3117,7 +3134,7 @@ let lists=new Map();
 function resetLists(){lists=new Map();}
 async function warmQueue(status){
   const cache=lists;
-  const p=new URLSearchParams({scope:'all',status,q:'',page:'1'});
+  const p=new URLSearchParams({scope:'all',status,...(status==='completed'?{hidePaid:'1'}:{}),q:'',page:'1'});
   try{
     const list=await api('/api/leads?'+p);
     if(cache===lists&&!cache.has(status))cache.set(status,{key:p.toString(),list});
@@ -3255,6 +3272,11 @@ const compactSearch=window.matchMedia('(max-width:450px)');
 function sizeSearchLabel(){ $('#search').placeholder=compactSearch.matches?'Пошук':'Ім’я, телефон або товар'; }
 compactSearch.addEventListener('change',sizeSearchLabel);
 sizeSearchLabel();
+showReceived.onchange=()=>{
+  if(!showReceived.checked&&orderOutcome==='paid')orderOutcome='';
+  showPeriod();
+  selectQueue(state.queue);
+};
 let timer;$('#search').addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(()=>{state.page=1;load();},250);});
 $('#prev').addEventListener('click',()=>{if(state.page>1){state.page--;load();}});
 $('#next').addEventListener('click',()=>{if(state.page*leadPageSize<state.total){state.page++;load();}});
