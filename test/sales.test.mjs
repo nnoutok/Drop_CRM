@@ -391,3 +391,38 @@ test('Виплата дропера стосується отриманої по
   assert.equal((await change(saved.version,'20400000000001')).lead.dropper_paid_at,null);
   assert.equal(await count('paid'),0);
 });
+
+test('return settlement is separate from payout and reversible',async t=>{
+  const call=await crm(t,undefined,false);
+  const {lead}=await call('leads','POST',{...landing(),total:1300,status:'post_refused',notes:''},201);
+  const path='leads/'+lead.id;
+  const count=async outcome=>(await call('leads?scope=all&outcome='+outcome)).total;
+  const input={version:lead.version,paid:true};
+  assert.equal(await count('outstanding'),1);
+  await call(path+'/payout','POST',input,409);
+  const result=await call(path+'/return-settlement','POST',input);
+  assert.ok(result.lead.return_settled_at);
+  assert.equal(result.lead.dropper_paid_at,null);
+  assert.equal(await count('settled'),1);
+  assert.equal(await count('post_refused'),1);
+  assert.equal(await count('post_refused&hidePaid=1'),0);
+  assert.equal(await count('outstanding'),0);
+  await call(path+'/return-settlement','POST',input,409);
+  await call(path+'/return-settlement','POST',{version:result.lead.version,paid:false});
+  assert.equal(await count('outstanding'),1);
+  assert.equal(await count('post_refused&hidePaid=1'),1);
+});
+
+test('buyer history matches normalized phones across statuses and excludes current shipment',async t=>{
+  const call=await crm(t,undefined,false);
+  const add=async(status,phone)=>(await call('leads','POST',{...landing(),phone,total:1300,status,notes:''},201)).lead;
+  const old=await add('post_refused','0671234567');
+  await add('cancelled','0671234567');
+  await add('post_refused','0671234568');
+  const fresh=await add('new','+380 67 123 45 67');
+  const page=await call('leads?scope=all&status=new');
+  assert.equal(page.leads[0].id,fresh.id);
+  assert.deepEqual(page.leads[0].history,{received:0,declined:1,unclaimed:0,other_return:0});
+  assert.equal((await call('leads/'+old.id)).lead.history.declined,0);
+  assert.equal((await call('buyer-history','POST',{phone:'0671234567'})).declined,1);
+});

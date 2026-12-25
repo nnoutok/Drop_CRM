@@ -53,7 +53,19 @@ export function outcomeFor(lead){
   const detail=deliveryDetail(lead);
   return deliveryGroups[detail]||detail;
 }
+// Use the buyer's phone across all sources, including orders outside the current report.
+export function buyerHistory(lead,orders){
+  const counts={received:0,declined:0,unclaimed:0,other_return:0};
+  for(const order of orders){
+    if(order.phone!==lead.phone||order.id===lead.id||(lead.created_at&&Date.parse(order.created_at)>Date.parse(lead.created_at)))continue;
+    const detail=deliveryDetail(order);
+    if(Object.hasOwn(counts,detail))counts[detail]++;
+  }
+  return counts;
+}
 export function matchesOutcome(lead,filter){
+  if(filter==='closed')return matchesOutcome(lead,'paid')||matchesOutcome(lead,'settled');
+  if(filter==='settled'||filter==='outstanding')return outcomeFor(lead)==='post_refused'&&(lead.return_fee??refusalFee)>0&&!!lead.return_settled_at===(filter==='settled');
   if(filter==='paid'||filter==='unmarked')return outcomeFor(lead)==='received'&&Boolean(lead.dropper_paid_at)===(filter==='paid');
   return deliveryDetails.includes(filter)?deliveryDetail(lead)===filter:outcomeFor(lead)===filter;
 }
@@ -66,13 +78,14 @@ export function addStats(groups,leads){
     const detail=deliveryDetail(lead);
     const outcome=deliveryGroups[detail]||detail;
     const return_fee=lead.return_fee??refusalFee;
-    const key=JSON.stringify([day,source,landing,status,outcome,detail,product_id,product,return_fee,outcome==='received'&&!!lead.dropper_paid_at]);
+    const key=JSON.stringify([day,source,landing,status,outcome,detail,product_id,product,return_fee,outcome==='received'&&!!lead.dropper_paid_at,outcome==='post_refused'&&!!lead.return_settled_at]);
     let row=groups.get(key);
     if(!row){
       row={day,source,landing,status,outcome,detail,product_id,product,return_fee,total:0,units:0,sales:null,costs:null,profit:null,incomplete:0,missingSale:0};
       groups.set(key,row);
     }
     row.total++;
+    if(outcome==='post_refused'&&lead.return_settled_at)row.settled=true;
     if(outcome==='received'&&lead.dropper_paid_at)row.paid=(row.paid||0)+1;
     row.units+=quantity;
     if(sale_total!=null)row.sales=(row.sales??0)+sale_total;
@@ -96,6 +109,16 @@ export function payoutSummary(rows){
     else if(group.amount!==null)group.amount+=row.profit;
   }
   return {paid,unpaid};
+}
+export function returnBalance(rows,{paid,unpaid}){
+  let settled=0,outstanding=0;
+  for(const row of rows){
+    if(row.outcome!=='post_refused')continue;
+    if(row.settled)settled+=returnCost(row);
+    else outstanding+=returnCost(row);
+  }
+  return {settled,outstanding,net:paid.amount===null?null:paid.amount-settled,
+    due:unpaid.amount===null?null:unpaid.amount-outstanding};
 }
 function amounts(){
   return {received:0,units:0,sales:0,costs:0,profit:0,refusals:0,loss:0,incomplete:0,

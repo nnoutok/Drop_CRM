@@ -675,7 +675,6 @@ dialog label{grid-template-columns:minmax(0,1fr)}
 
 #analytics .financials small{font-size:16px;font-weight:700;line-height:1.25;color:var(--ink)}
 #analytics #summary-transit{color:#1949b6}
-#analytics #summary-refused{color:#b02530}
 #analytics #summary-cpl{color:#a7530a}
 #analytics #summary-received{color:#136f43}
 #summary-toggle{text-align:left;position:relative;padding-right:34px}
@@ -865,3 +864,11 @@ html{scrollbar-gutter:stable}
 @container (max-width:520px){
   #site-list:empty[aria-busy="true"]::before,#site-list:empty[aria-busy="true"]::after{height:168px}
 }
+
+.buyer-badges{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;white-space:normal}
+.buyer-badges span{display:inline-block;border-radius:6px;padding:3px 7px;font:650 12px/1.35 system-ui;overflow-wrap:anywhere}
+.buyer-risk{background:#fee4e2;color:#a51b13}
+.buyer-review{background:#fff1cf;color:#805100}
+.buyer-success{background:#dcf6e8;color:#105f3b}
+#buyer-history:empty,#ttn-history:empty{display:none}
+#buyer-history,#ttn-history{font-size:14px;margin-bottom:10px}

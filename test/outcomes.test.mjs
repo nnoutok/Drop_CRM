@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {createCrmServer} from '../server.mjs';
-import {addStats,deliveryDetail,outcomeFor,summarize,payoutSummary} from '../public/analytics.js';
+import {addStats,deliveryDetail,outcomeFor,summarize,payoutSummary,returnBalance} from '../public/analytics.js';
 import {supabaseStore} from '../lib/store.mjs';
 
 test('Виплати за отримані посилки залежать від галочки, реклама й повернення зменшують лише чистий прибуток',()=>{
@@ -212,4 +212,20 @@ test('Supabase розділяє статуси до підрахунку та ф
   const page=await store.list({...dates,outcome:'transit',offset:1,limit:1});
   assert.equal(page.total,2);
   assert.equal(page.leads[0].id,'3');
+});
+
+test('two deductions settle independently without charging profit twice',()=>{
+  const sales=Array.from({length:10},()=>({quantity:1,status:'completed',ttn:'123',delivery_code:'9',sale_total:1500,unit_cost:500}));
+  const returns=[{status:'post_refused',quantity:1},{status:'post_refused',quantity:1}];
+  const check=expected=>{
+    const rows=[...addStats(new Map(),sales.concat(returns)).values()];
+    assert.deepEqual(returnBalance(rows,payoutSummary(rows)),expected);
+    assert.equal(summarize(rows).money.profit,9500);
+  };
+  check({outstanding:500,settled:0,net:0,due:9500});
+  for(const sale of sales)sale.dropper_paid_at='2026-12-25';
+  returns[0].return_settled_at='2026-12-25';
+  check({outstanding:250,settled:250,net:9750,due:-250});
+  returns[1].return_settled_at='2026-12-25';
+  check({outstanding:0,settled:500,net:9500,due:0});
 });

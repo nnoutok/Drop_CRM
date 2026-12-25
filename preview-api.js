@@ -42,6 +42,10 @@
   });
   Object.assign(leads.find(l=>l.status==='new')||{},{notes:'Перетелефонувати 28 грудня о 12:00.',recipient_name:'Коваль Олена',recipient_phone:'+380670000000',
     recipient_city:'селище Королево, Берегівський р-н, Закарпатська обл.',recipient_branch:'Відділення №1: вул. Центральна, 118'});
+  for(const [i,detail] of ['unclaimed','received','declined'].entries()){
+    const previous=leads.find(l=>deliveryDetail(l)===detail);
+    if(previous)Object.assign(previous,{phone:leads[i].phone,name:leads[i].name});
+  }
   const response=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
   const sites=[
     {origin:'https://demo-shop.onrender.com',name:'Розкладачка',source:'demo-0',enabled:true,version:1,product_id:catalog[0].id,title:catalog[0].name,price:2499},
@@ -195,19 +199,21 @@
       const {totals,money}=summarize(rows,ads);
       return response({rows,totals,money,ads});
     }
+    if(url.pathname==='/api/buyer-history')return response(buyerHistory({phone:input.phone},leads));
     if(url.pathname==='/api/leads'&&method==='GET'){
       const q=(p.get('q')||'').toLowerCase();
       const filtered=leads.filter(l=>l.created_day>=p.get('from')&&l.created_day<=p.get('to')&&(!p.get('source')||l.source===p.get('source'))&&
-        (p.get('hidePaid')!=='1'||!matchesOutcome(l,'paid'))&&
+        (p.get('hidePaid')!=='1'||!matchesOutcome(l,'closed'))&&
         (!p.get('outcome')||matchesOutcome(l,p.get('outcome')))&&
         (!p.get('status')||l.status===p.get('status'))&&[l.name,l.phone,l.product,l.landing].join(' ').toLowerCase().includes(q));
       const offset=(Number(p.get('page')||1)-1)*leadPageSize;
-      return response({leads:filtered.slice(offset,offset+leadPageSize),total:filtered.length});
+      return response({leads:filtered.slice(offset,offset+leadPageSize).map(l=>({...l,history:buyerHistory(l,leads)})),total:filtered.length});
     }
-    if(url.pathname.endsWith('/payout')&&method==='POST'){
+    const settlement=url.pathname.endsWith('/return-settlement');
+    if((settlement||url.pathname.endsWith('/payout'))&&method==='POST'){
       const l=leads.find(l=>l.id===url.pathname.split('/').at(-2));
-      if(!l||l.version!==input.version||outcomeFor(l)!=='received')return response({message:'Оновіть заявку.'},409);
-      l.dropper_paid_at=input.paid?new Date().toISOString():null;
+      if(!l||l.version!==input.version||outcomeFor(l)!==(settlement?'post_refused':'received'))return response({message:'Оновіть заявку.'},409);
+      l[settlement?'return_settled_at':'dropper_paid_at']=input.paid?new Date().toISOString():null;
       l.version++;
       return response({lead:l});
     }
@@ -215,6 +221,7 @@
       const product=catalog.find(c=>input.product_id?c.id===input.product_id:normalize(c.name)===normalize(input.product));
       const date=new Date().toISOString(),l={...input,product:product?.name||input.product,product_id:product?.id||null,return_fee:product?.return_fee??refusalFee,
         sale_total:input.total??(product?.sale_price!=null?product.sale_price*input.quantity:null),unit_cost:input.unit_cost??product?.cost_price??null,id:'demo-'+Date.now(),source:'manual',landing:'Вручну',created_at:date,created_day:dayOf(new Date(date)),version:1,utm:{}};
+      l.phone='+380'+l.phone.replace(/\D/g,'').slice(-9);
       leads.unshift(l);return response({lead:l},201);
     }
     if(url.pathname.startsWith('/api/leads/')&&method==='DELETE'){
@@ -226,6 +233,7 @@
     if(url.pathname.startsWith('/api/leads/')&&method==='PATCH'){
       const l=leads.find(x=>x.id===url.pathname.split('/').at(-1));
       if(!l||l.version!==input.version)return response({message:'Оновіть заявку.'},409);
+      if(('ttn' in input&&input.ttn!==l.ttn)||('product_id' in input&&input.product_id!==l.product_id))l.return_settled_at=null;
       if('ttn' in input && input.ttn!==l.ttn)Object.assign(l,{dropper_paid_at:null,delivery_status:null,delivery_code:null,checked_at:null,tracking_error:null});
       if('product_id' in input&&input.product_id!==l.product_id)l.return_fee=catalog.find(p=>p.id===input.product_id)?.return_fee??refusalFee;
       Object.assign(l,input,{version:l.version+1});return response({lead:l});

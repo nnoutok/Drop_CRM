@@ -1,5 +1,5 @@
 import {initAds} from './ads.js';
-import {leadPageSize,outcomeFor,deliveryDetail,deliveryGroups,refusalFee,summarize,payoutSummary} from './analytics.js';
+import {leadPageSize,outcomeFor,deliveryDetail,deliveryGroups,refusalFee,summarize,payoutSummary,returnBalance} from './analytics.js';
 import {initChecklist} from './checklist.js';
 (() => {
 'use strict';
@@ -16,7 +16,7 @@ const stamp=s=>s.split('-').reverse().join('.');
 let period={key:'all'},fromReport=false,statsRows=[],orderOutcome='',draftOutcome='',draftPreset=null;
 let analyticsOutcome='';
 const isPayoutFilter=key=>key==='paid'||key==='unmarked';
-const outcomeLabels={paid:'Виплачено',unmarked:'Не виплачено',received:'Відправлення отримано',post_refused:'Відмова від отримання',declined:'Відмова від отримання',on_way:'У дорозі',at_branch:'Прибуло у відділення',unclaimed:'Не забрали',other_return:'Інші повернення',review:'Потребують перевірки'};
+const outcomeLabels={outstanding:'Повернення до погашення',settled:'Погашені повернення',paid:'Виплачено',unmarked:'Не виплачено',received:'Відправлення отримано',post_refused:'Відмова від отримання',declined:'Відмова від отримання',on_way:'У дорозі',at_branch:'Прибуло у відділення',unclaimed:'Не забрали',other_return:'Інші повернення',review:'Потребують перевірки'};
 const showReceived=$('#show-received');
 const canFilterOutcome=()=>state.view==='orders'&&state.queue==='completed'&&!fromReport;
 const monthBar=$('#analytics-months');
@@ -103,6 +103,13 @@ function markDraft(){
   const counts={'':0};
   for(const row of statsRows){
     if(range&&(row.day<range.from||row.day>range.to))continue;
+    if(canFilterOutcome()&&!showReceived.checked){
+      if(row.settled)continue;
+      if(row.paid){
+        counts.paid=(counts.paid||0)+row.paid;
+        continue;
+      }
+    }
     if(state.view==='analytics'||row.status==='completed')counts['']+=row.total;
     const key=deliveryFilter(row);
     counts[key]=(counts[key]||0)+row.total;
@@ -388,6 +395,13 @@ function quickAction(lead){
 }
 const editIcon='<svg aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'+
   '<path d="M14.8 5.2 18.6 9M3 21l4.8-1 12.6-12.6a2.7 2.7 0 0 0-3.8-3.8L4 16.2 3 21Z"/></svg>';
+function historyBadges(history){
+  if(!history)return '';
+  const items=[['declined','Відмови','risk'],['unclaimed','Не забрано','risk'],['other_return','Інші повернення','review'],['received','Отримано','success']];
+  const badges=items.filter(([key])=>history[key]>0).map(([key,label,tone])=>
+    '<span class="buyer-'+tone+'">'+label+' · '+numbers.format(history[key])+'</span>').join('');
+  return badges?'<div class="buyer-badges" title="Попередні посилки за телефоном покупця">'+badges+'</div>':'';
+}
 function formatPhone(phone){
   const raw=String(phone??''),digits=raw.replace(/[\s()+.-]/g,'');
   if(!/^(?:380|0)\d{0,9}$/.test(digits))return raw;
@@ -441,8 +455,12 @@ const infoIcon='<svg width="25" height="25" viewBox="0 0 24 24" fill="currentCol
 const screenInfo=$('#screen-info'),screenHint=$('#screen-hint');
 screenInfo.innerHTML=infoIcon;
 const commentTip=['Коментар','Збережіть коментар у картці. Наведіть курсор на значок повідомлення ліворуч від олівця або торкніться його на телефоні. Після отримання посилки значок зникне, а текст залишиться в картці.'];
+const settlementTip=['Погасити повернення','Коли дропер утримав гроші або ви повернули їх окремо, поставте галочку біля кожної відповідної відмови. Сума перейде в «Погашено». Щоб скасувати, натисніть галочку тричі. Заміна ТТН або товару скидає позначку.'];
+const historyTip=['Історія за телефоном','Під номером покупця видно, скільки посилок за попередніми заявками отримали, не забрали або відмовилися брати. Червона мітка попереджає про відмови й незабрані посилки. Інші повернення виділено окремо. Перед відправкою уточніть замовлення. Мітки не блокують дій. Історія охоплює всі лендінги й дати, незалежно від фільтрів.'];
 const screenTips={
   new:[
+    historyTip,
+    ['Ручна перевірка','У новій заявці введіть повний номер покупця. CRM перевірить його до збереження. Відмова під час дзвінка не вважається відмовою на пошті.'],
     commentTip,
     ['Пошук і створення','Заявки з підключених лендінгів з’являються автоматично. Шукайте за ім’ям, телефоном або товаром. Для замовлення з іншого джерела натисніть «Нова заявка».'],
     ['Контакти','Натисніть номер для дзвінка або значок поруч, щоб скопіювати його. Олівець відкриває картку з товаром, джерелом, рекламними мітками та коментарем.'],
@@ -452,9 +470,11 @@ const screenTips={
     ['Тестові заявки','Дія «Видалити як тестову» доступна для кожної збереженої заявки. Після підтвердження запис назавжди зникне зі списків і звітів. Повідомлення в Telegram залишиться.']
   ],
   completed:[
+    historyTip,
+    settlementTip,
     commentTip,
     ['Знайти замовлення','Шукайте за ім’ям, телефоном або товаром. У фільтрах оберіть дати надходження заявок, статус доставки чи виплати. «Усі» показує також замовлення без підтвердженого статусу.'],
-    ['Отримано','За замовчуванням список приховує лише отримані посилки з позначкою «Оплачено». Увімкніть «Отримано» біля фільтрів, щоб побачити їх разом з іншими замовленнями. Фільтр «Виплачено» вмикає цю галочку автоматично. Якщо зняти її, цей фільтр скинеться.'],
+    ['Отримано','Після позначення виплати або погашення повернення посилка зникає зі списку. Увімкніть «Отримано» біля фільтрів, щоб знову бачити оплачені замовлення й погашені повернення. Фільтр «Виплачено» вмикає цю галочку автоматично. Якщо зняти її, цей фільтр скинеться.'],
     ['Додати ТТН','Натисніть «Немає ТТН» або олівець. Введіть 14 цифр і збережіть. У картці можна перевірити статус вручну. Заміна номера скине позначку виплати.'],
     ['Доставка','«У дорозі» охоплює й створені накладні. «Прибуло у відділення» означає, що клієнт ще не забрав посилку. Продаж зараховується після підтвердження отримання.'],
     ['Відмови','Відмови, незабрані відправлення й повернення входять до одного фільтра. CRM віднімає вартість повернення один раз за посилку. Суперечливі статуси потребують перевірки.'],
@@ -482,6 +502,7 @@ const screenTips={
     ['Період','Зліва — минулий місяць, справа — поточний до сьогодні. Повторне натискання знімає вибір місяця. У фільтрі можна задати власні дати й статус. Заявки відбираються за датою надходження, реклама — за датою витрат.'],
     ['Виплачено й не виплачено','Вгорі показані всі отримані посилки за період незалежно від фільтра статусів. З галочкою — виплачено, без неї — не виплачено. Сума кожної групи дорівнює маржі її посилок до витрат на рекламу й повернення.'],
     ['Як рахується маржа','Від суми продажу віднімається закупівля за штуку, помножена на кількість. Наприклад, 2 499 грн за одну штуку мінус 1 930 грн закупівлі дають 569 грн маржі.'],
+    ['Борг дроперу','Картка показує лише непогашені витрати за відмови й повернення за вибраний період незалежно від фільтра статусів. Натисніть суму й поставте галочку біля кожної посилки, за яку вже розрахувалися. Борг зменшиться, прибуток не зміниться. Усі повернення доступні через «Заявки» → «Відмови й повернення».'],
     ['Чистий прибуток','Маржа отриманих посилок мінус витрати на рекламу та повернення. Без фільтра статусів це сума обох груп виплат мінус ці витрати. Галочки не змінюють прибутку.'],
     ['Фільтри','Статус звужує вибір заявок у звіті. Реклама залишається за весь вибраний період. Щоб звірити прибуток із двома сумами виплат, скиньте фільтр статусу.'],
     ['Маржа в процесі','Це очікувана маржа посилок у дорозі та у відділенні. До чистого прибутку вона потрапить після отримання. За відмову чи повернення віднімається один тариф за посилку.'],
@@ -504,7 +525,10 @@ const screenTips={
     ['Резервна перевірка','Це частота додаткового оновлення даних у відкритій CRM. Вона не змінює розклад запитів до Нової пошти.']
   ],
   report:[
+    historyTip,
+    settlementTip,
     commentTip,
+    ['Борг дроперу','Після погашення посилка зникає зі списку боргів. Щоб скасувати погашення, відкрийте в аналітиці «Заявки» → «Відмови й повернення» і тричі натисніть галочку.'],
     ['Вибірка з аналітики','Тут зібрані заявки за вибраним результатом та періодом. Дата відповідає надходженню заявки. Лічильник показує кількість знайдених записів.'],
     ['Перевірка заявки','Пошук працює за ім’ям, телефоном або товаром. Олівець відкриває картку з цінами, даними отримувача й ТТН.'],
     ['Після редагування','Якщо змінити статус, заявка може зникнути з цієї вибірки. Щоб переглянути оновлені підсумки, поверніться до «Аналітики».']
@@ -655,7 +679,7 @@ function renderRows(leads){
     const date=new Date(l.created_at).toLocaleString('uk-UA',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
     const details=showLanding?'<small>'+escape(l.landing)+' · '+l.quantity+' шт.</small>':'';
     return '<tr><td><strong>'+escape(l.name)+'</strong><small class="contact-phone"><a data-number="'+escape(formatPhone(l.phone))+'" href="tel:'+escape(l.phone)+'">'+escape(formatPhone(l.phone))+'</a>'+
-      '<button type="button" class="copy-phone" title="Копіювати номер телефону" aria-label="Копіювати номер телефону">'+copyIcon+'</button></small></td>'+
+      '<button type="button" class="copy-phone" title="Копіювати номер телефону" aria-label="Копіювати номер телефону">'+copyIcon+'</button></small>'+historyBadges(l.history)+'</td>'+
       '<td><strong>'+escape(productById(l.product_id)?.name||l.product)+'</strong>'+details+(completed?'':deliveryLine(l))+'</td>'+
       amountCell(l)+'<td>'+escape(date)+'</td>'+
       '<td><div class="row-actions">'+(completed?payoutControl(l):recipientControl(l))+commentControl(l)+'<button type="button" class="secondary edit-lead" data-id="'+escape(l.id)+'" title="Редагувати" '+
@@ -712,6 +736,9 @@ function renderAnalytics(all,fullReport){
   const range=selectedDates();
   const periodRows=range?all.filter(r=>r.day>=range.from&&r.day<=range.to):all;
   const payouts=payoutSummary(periodRows);
+  const debt=returnBalance(periodRows,payouts).outstanding;
+  $('#refusal-loss').textContent=cash(debt);
+  $('#refusal-loss').className=debt?'negative':'';
   for(const [key,group] of Object.entries(payouts)){
     $('#summary-'+key).textContent=numbers.format(group.count);
     const amount=$('#summary-'+key+'-amount');
@@ -1129,6 +1156,7 @@ function syncDialogs(latest,catalogChanged){
   }
   const current=state.editing;
   if(!current||!latest||latest.id!==current.id)return;
+  if(latest.history)$('#buyer-history').innerHTML=historyBadges(latest.history);
   if(latest.version>current.version){
     if(!leadDirty&&!productDialog.open&&!form.querySelector('.primary').disabled){
       fillLead(latest);
@@ -1146,7 +1174,8 @@ const amountCell=l=>{
   const outcome=outcomeFor(l);
   if(outcome==='post_refused'){
     const fee=l.return_fee??refusalFee;
-    return '<td class="amount">'+cash(l.sale_total)+'<small class="negative">'+outcomeLabels[deliveryDetail(l)]+' · '+(fee?'−':'')+cash(fee)+'</small></td>';
+    const label=fee?(l.return_settled_at?'Погашено':'До погашення'):outcomeLabels[deliveryDetail(l)];
+    return '<td class="amount">'+cash(l.sale_total)+'<small class="'+(l.return_settled_at?'positive':'negative')+'">'+label+' · '+(fee?'−':'')+cash(fee)+'</small></td>';
   }
   if(deliveryDetail(l)==='review')return '<td class="amount">'+cash(l.sale_total)+'<small>Потрібна перевірка</small></td>';
   if(outcome==='transit'||outcome==='pending')return '<td class="amount">'+cash(l.sale_total)+'<small>'+(outcome==='transit'?'У процесі':'Без підтвердження')+'</small></td>';
@@ -1176,6 +1205,11 @@ for(const input of document.querySelectorAll('input[name="ttn"]')){
   });
 }
 function payoutControl(l){
+  if(outcomeFor(l)==='post_refused'&&(l.return_fee??refusalFee)>0){
+    const settled=!!l.return_settled_at;
+    const title=(settled?'Погашено '+new Date(l.return_settled_at).toLocaleDateString('uk-UA',{timeZone:'Europe/Kyiv'})+'. Натисніть тричі, щоб скасувати':'Погасити повернення')+' · '+cash(l.return_fee??refusalFee);
+    return '<button type="button" class="payout" data-payout="'+escape(l.id)+'" aria-pressed="'+settled+'" aria-label="'+escape(title)+'" title="'+escape(title)+'"><span role="status"></span></button>';
+  }
   if(outcomeFor(l)!=='received')return '';
   const paid=!!l.dropper_paid_at,number=formatTTN(l.ttn);
   const marked=paid?' · Позначено '+new Date(l.dropper_paid_at).toLocaleDateString('uk-UA',{timeZone:'Europe/Kyiv'}):'';
@@ -1305,8 +1339,6 @@ const receivedCosts=a=>a.received&&!a.hasCosts?null:a.costs;
 const inTransit=a=>a.transit&&a.transit===a.missingMargin?null:a.transitMargin;
 function financialStats(money,groups,reviewCount){
   $('#in-transit').textContent=cash(inTransit(money));
-  $('#refusal-loss').textContent=money.loss?'−'+cash(money.loss):cash(0);
-  $('#refusal-loss').className=money.loss?'negative':'';
   const profit=profitAmount(money);
   $('#profit').textContent=cash(profit);
   $('#profit').className=tone(profit);
@@ -1689,7 +1721,27 @@ function bindPhone(input){
 }
 bindPhone(recipientPhone);
 bindPhone(f.phone);
+let historyTimer,historyRequest=0;
+f.phone.addEventListener('input',()=>{
+  const request=++historyRequest,box=$('#buyer-history');
+  clearTimeout(historyTimer);
+  box.replaceChildren();
+  const phone=formatPhone(f.phone.value).replace(/\s/g,'');
+  if(!/^\+380[1-9]\d{8}$/.test(phone))return;
+  box.textContent='Перевіряємо історію…';
+  historyTimer=setTimeout(async()=>{
+    try{
+      const history=await post('/api/buyer-history',{phone});
+      if(request===historyRequest)box.innerHTML=historyBadges(history)||'Немає отриманих або повернених посилок за цим номером.';
+    }catch{
+      if(request===historyRequest)box.textContent='Не вдалося перевірити історію номера.';
+    }
+  },300);
+});
 function fillLead(lead){
+  clearTimeout(historyTimer);
+  historyRequest++;
+  $('#buyer-history').innerHTML=historyBadges(lead?.history);
   citiesPicker.close();branchPicker.close();
   leadDirty=false;$('#lead-changed').hidden=true;$('#copy-result').textContent='';
   state.editing=lead;form.reset();$('#form-error').textContent='';$('#new-fields').disabled=Boolean(lead);
@@ -1717,6 +1769,7 @@ const ttnError=$('#quick-ttn-error'),ttnSave=ttnForm.querySelector('.primary');
 let ttnLead=null;
 function openTtn(lead){
   ttnLead=lead;
+  $('#ttn-history').innerHTML=historyBadges(lead.history);
   ttnForm.reset();
   ttnError.textContent='';
   $('#quick-ttn-order').textContent=lead.name+' · '+(productById(lead.product_id)?.name||lead.product);
@@ -1788,12 +1841,13 @@ $('#rows').addEventListener('click',async e=>{
   const lead=state.leads.find(l=>l.id===(button.dataset.id||button.dataset.change||button.dataset.ttn||button.dataset.payout));
   if(!lead||moving.has(lead.id))return;
   if(button.dataset.payout){
-    const paid=!lead.dropper_paid_at;
+    const settlement=outcomeFor(lead)==='post_refused';
+    const paid=settlement?!lead.return_settled_at:!lead.dropper_paid_at;
     if(!paid&&!confirmPayoutRemoval(button))return;
     moving.add(lead.id);button.disabled=true;
     try{
-      await post('/api/leads/'+lead.id+'/payout',{paid,version:lead.version});
-      if(state.loaded)showMoveMessage((paid?'Виплату позначено':'Позначку знято')+' · ТТН '+formatTTN(lead.ttn));
+      await post('/api/leads/'+lead.id+(settlement?'/return-settlement':'/payout'),{paid,version:lead.version});
+      if(state.loaded)showMoveMessage(settlement?(paid?'Погашено ':'Погашення скасовано · ')+cash(lead.return_fee??refusalFee):(paid?'Виплату позначено':'Позначку знято')+' · ТТН '+formatTTN(lead.ttn));
     }catch(err){
       if(err.status===409)await load();
       if(state.loaded){$('#page-error').textContent=err.message;$('#page-error').hidden=false;}
@@ -1864,6 +1918,8 @@ form.addEventListener('submit',async e=>{
   try{
     const common={status:f.status.value,notes:f.notes.value,product_id:f.product_id.value||null,unit_cost:decimal(f.unit_cost),ttn:ttnDigits(f.ttn.value)};
     for(const key of recipientFields)common[key]=f[key].value.trim();
+    if(state.editing?.return_settled_at&&((state.editing.ttn||'')!==(common.ttn||'')||state.editing.product_id!==common.product_id)&&
+      !confirm('Зміна ТТН або товару скине погашення повернення. Продовжити?'))return;
     if(state.editing?.dropper_paid_at&&state.editing.ttn!==common.ttn&&
       !confirm('Зміна ТТН зніме позначку про виплату дропера. Продовжити?'))return;
     let savedLead;
@@ -1906,7 +1962,6 @@ function renderSummary(totals,adCost){
   $('#summary-total').textContent=numbers.format(total);
   $('#summary-answered').textContent='Опрацьовано '+numbers.format(answered);
   $('#summary-transit').textContent=count(totals.transit,'замовлення','замовлення','замовлень');
-  $('#summary-refused').textContent=count(totals.post_refused,'відмова','відмови','відмов');
   $('#summary-received').textContent=count(totals.received,'викуп','викупи','викупів');
   $('#ads-cost').textContent=ads.error?'—':(adCost?'−':'')+cash(adCost);
   $('#summary-cpl').textContent=!ads.error&&total?cash(Math.round(adCost*100/total)/100)+'/заявка':'Ціна заявки —';

@@ -69,7 +69,7 @@
           <button type="button" data-month="previous"></button>
           <button type="button" data-month="current"></button>
         </div>
-        <div id="payout-summary" hidden role="group" aria-label="Виплати за отримані посилки за вибраний період" title="Маржа отриманих посилок із галочкою та без неї. Витрати на рекламу й повернення віднімаються лише в чистому прибутку.">
+        <div id="payout-summary" hidden role="group" aria-label="Виплати за отримані посилки за вибраний період" title="Маржа отриманих посилок із галочкою та без неї. Борг за повернення показано окремо.">
           <span>Виплачено <b id="summary-paid">—</b><strong id="summary-paid-amount">—</strong></span>
           <span>Не виплачено <b id="summary-unpaid">—</b><strong id="summary-unpaid-amount">—</strong></span>
         </div>
@@ -92,7 +92,7 @@
         <span id="tracking-status" role="status"></span>
         <span id="prefs-status" role="status"></span>
       </div>
-      <label id="received-toggle" hidden title="Показати також отримані й оплачені замовлення"><input type="checkbox" id="show-received" autocomplete="off">Отримано</label>
+      <label id="received-toggle" hidden title="Показати також оплачені замовлення й погашені повернення"><input type="checkbox" id="show-received" autocomplete="off">Отримано</label>
       <button id="pick-dates" class="secondary" type="button" aria-controls="date-dialog" aria-haspopup="dialog" aria-label="Фільтри" title="Фільтри" hidden>
         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M3 4h18v2l-7 8v5l-4 2v-7L3 6z"/></svg>
       </button>
@@ -166,7 +166,7 @@
         <span>Заявки</span><strong id="summary-total">—</strong><small id="summary-answered">—</small>
       </button>
       <button type="button" class="card transit-money" data-report="transit"><span>Маржа в процесі</span><strong id="in-transit">—</strong><small id="summary-transit"></small></button>
-      <button type="button" class="card" data-report="post_refused"><span>Відмова від отримання</span><strong id="refusal-loss">—</strong><small id="summary-refused"></small></button>
+      <button type="button" class="card" data-report="outstanding"><span>Борг дроперу</span><strong id="refusal-loss">—</strong><small>За відмови й повернення</small></button>
       <button type="button" class="card" id="summary-ads"><span>Реклама</span><strong id="ads-cost">—</strong><small id="summary-cpl"></small></button>
       <button type="button" class="card" data-report="received"><span>Чистий прибуток</span><strong id="profit">—</strong><small id="summary-received"></small></button>
     </div>
@@ -365,6 +365,7 @@
       <button type="button" class="ghost" id="quick-ttn-close" aria-label="Закрити">✕</button>
     </div>
     <p id="quick-ttn-order"></p>
+    <div id="ttn-history"></div>
     <div>
       <div class="ttn-heading">
         <label for="quick-ttn-number">ТТН Нової пошти</label>
@@ -388,6 +389,7 @@
       <label>Ім’я<input name="name" maxlength="80"></label>
       <label>Телефон<input name="phone" type="tel" placeholder="+380…" maxlength="24"></label>
     </fieldset>
+    <div id="buyer-history" role="status"></div>
     <div class="catalog-choice">
       <label>Товар із каталогу<select name="product_id"></select></label>
       <button id="inline-product" class="secondary" type="button">+ Товар</button>

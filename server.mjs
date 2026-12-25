@@ -4,7 +4,7 @@ import { randomBytes, randomUUID, scryptSync, timingSafeEqual, createHash } from
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawn } from 'node:child_process';
-import { AppError, statuses, uuid, text, intake, edit, range, day, csvCell } from './lib/domain.mjs';
+import { AppError, phone, statuses, uuid, text, intake, edit, range, day, csvCell } from './lib/domain.mjs';
 import { sqliteStore, supabaseStore } from './lib/store.mjs';
 import {checklistUpdate} from './lib/checklist.mjs';
 import {splitAdSpend} from './public/ads.js';
@@ -12,7 +12,7 @@ import {splitAdSpend} from './public/ads.js';
 import {itemInput,snapshot,changes,margin} from './lib/catalog.mjs';
 import {manageSite,publicSite,siteForKey,syncSiteProducts,siteOrigin,landingHealth} from './lib/sites.mjs';
 import {createTracker,receiptSender,searchSettlements,searchBranches} from './lib/tracking.mjs';
-import {leadPageSize,outcomeFor,outcomes,deliveryDetails,summarize} from './public/analytics.js';
+import {buyerHistory,leadPageSize,refusalFee,outcomeFor,outcomes,deliveryDetails,summarize} from './public/analytics.js';
 
 const base=path.dirname(fileURLToPath(import.meta.url));
 const files=new Map([
@@ -284,16 +284,24 @@ export async function createCrmServer({env=process.env,store:given, demo=false, 
         notify();
         return json(res,200,{ok:true});
       }
-      const payout=route.match(/^\/api\/leads\/([^/]+)\/payout$/);
+      if(route==='/api/buyer-history'&&method==='POST'){
+        const number=phone((await body(req)).phone);
+        return json(res,200,buyerHistory({phone:number},await store.phoneOrders([number])));
+      }
+      const payout=route.match(/^\/api\/leads\/([^/]+)\/(payout|return-settlement)$/);
       if(payout&&uuid(payout[1])&&method==='POST'){
         const {paid,version}=await body(req);
         if(typeof paid!=='boolean'||!Number.isSafeInteger(version))throw new AppError(400,'Перевірте дані виплати.');
         const current=await store.get(payout[1]);
         if(!current)throw new AppError(404,'Заявку не знайдено.');
         if(current.version!==version)throw new AppError(409,'Заявку вже змінено. Перевірте ТТН ще раз.');
-        if(outcomeFor(current)!=='received')throw new AppError(409,'Виплату можна позначити лише після отримання посилки.');
-        if(Boolean(current.dropper_paid_at)===paid)return json(res,200,{lead:current});
-        const lead=await store.update(current.id,{version,dropper_paid_at:paid?new Date().toISOString():null});
+        const settlement=payout[2]==='return-settlement';
+        if(settlement&&(outcomeFor(current)!=='post_refused'||!(current.return_fee??refusalFee)))
+          throw new AppError(409,'Погасити можна лише витрати на повернення.');
+        if(!settlement&&outcomeFor(current)!=='received')throw new AppError(409,'Виплату можна позначити лише після отримання посилки.');
+        const field=settlement?'return_settled_at':'dropper_paid_at';
+        if(Boolean(current[field])===paid)return json(res,200,{lead:current});
+        const lead=await store.update(current.id,{version,[field]:paid?new Date().toISOString():null});
         notify();
         return json(res,200,{lead});
       }
@@ -308,8 +316,13 @@ export async function createCrmServer({env=process.env,store:given, demo=false, 
         const page=Number(url.searchParams.get('page')||1);
         if(!Number.isSafeInteger(page)||page<1||page>10000)throw new AppError(400,'Некоректна сторінка.');
         const outcome=url.searchParams.get('outcome')||'';
-        if(outcome&&!['paid','unmarked'].includes(outcome)&&!outcomes.includes(outcome)&&!deliveryDetails.includes(outcome))throw new AppError(400,'Перевірте результат доставки.');
-        return json(res,200,await store.list({...filters(url.searchParams),outcome,hidePaid:url.searchParams.get('hidePaid')==='1',offset:(page-1)*leadPageSize,limit:leadPageSize}));
+        if(outcome&&!['paid','unmarked','settled','outstanding'].includes(outcome)&&!outcomes.includes(outcome)&&!deliveryDetails.includes(outcome))throw new AppError(400,'Перевірте результат доставки.');
+        const pageData=await store.list({...filters(url.searchParams),outcome,hidePaid:url.searchParams.get('hidePaid')==='1',offset:(page-1)*leadPageSize,limit:leadPageSize});
+        if(pageData.leads.length){
+          const orders=await store.phoneOrders([...new Set(pageData.leads.map(l=>l.phone))]);
+          for(const lead of pageData.leads)lead.history=buyerHistory(lead,orders);
+        }
+        return json(res,200,pageData);
       }
       if(route==='/api/stats'&&method==='GET'){
         const dates=range(url.searchParams);
@@ -342,12 +355,14 @@ export async function createCrmServer({env=process.env,store:given, demo=false, 
       if(match&&uuid(match[1])&&method==='GET'){
         const lead=await store.get(match[1]);
         if(!lead)throw new AppError(404,'Заявку не знайдено.');
+        lead.history=buyerHistory(lead,await store.phoneOrders([lead.phone]));
         return json(res,200,{lead});
       }
       if(match&&uuid(match[1])&&method==='PATCH'){
         const input=await body(req),baseEdit=edit(input),current=await store.get(match[1]);
         if(!current)throw new AppError(404,'Заявку не знайдено.');
         const patch=await changes(store,current,input);
+        if(current.return_settled_at&&(Object.hasOwn(patch,'ttn')||Object.hasOwn(patch,'product_id')))patch.return_settled_at=null;
         if(current.dropper_paid_at&&Object.hasOwn(patch,'ttn'))patch.dropper_paid_at=null;
         const lead=await store.update(match[1],{...baseEdit,...patch});
         notify();

@@ -27,6 +27,7 @@ create table if not exists public.landing_crm_leads (
 alter table public.landing_crm_leads drop constraint if exists landing_crm_leads_status_check;
 alter table public.landing_crm_leads add constraint landing_crm_leads_status_check
   check (status in ('new','processing','completed','cancelled','post_refused'));
+create index if not exists landing_crm_phone_idx on public.landing_crm_leads(phone);
 create index if not exists landing_crm_day_idx on public.landing_crm_leads(created_day desc, created_at desc);
 create index if not exists landing_crm_source_idx on public.landing_crm_leads(source, created_day);
 alter table public.landing_crm_leads enable row level security;
@@ -47,6 +48,7 @@ grant select, insert, update on public.landing_crm_products to service_role;
 alter table public.landing_crm_leads
   add column if not exists product_id uuid references public.landing_crm_products(id),
   add column if not exists unit_cost integer check(unit_cost between 0 and 100000000),
+  add column if not exists return_settled_at timestamptz,
   add column if not exists dropper_paid_at timestamptz,
   add column if not exists ttn text check(ttn ~ '^[0-9]{14}$'),
   add column if not exists delivery_status text,
