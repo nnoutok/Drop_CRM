@@ -56,8 +56,16 @@ function selectedDates(selection=period){
 function query(){
   if(state.view!=='orders')return null;
   const dates=state.queue==='completed'||fromReport?selectedDates():null;
-  const selection=canFilterOutcome()&&orderOutcome?{outcome:orderOutcome}:{[fromReport?'outcome':'status']:state.queue};
-  if(canFilterOutcome()&&!showReceived.checked)selection.hidePaid='1';
+  let selection={[fromReport?'outcome':'status']:state.queue};
+  if(canFilterOutcome()){
+    if(showReceived.checked){
+      const closedFilters={post_refused:'settled',received:'paid',paid:'paid'};
+      selection={outcome:closedFilters[orderOutcome]||'closed'};
+    }else{
+      if(orderOutcome)selection={outcome:orderOutcome};
+      selection.hidePaid='1';
+    }
+  }
   const query=$('#search').value.trim();
   const q=/^\+380[\d\s]+$/.test(query)?query.replace(/\s/g,''):query;
   return new URLSearchParams({...(dates||{scope:'all'}),...selection,q,page:String(state.page)});
@@ -88,6 +96,7 @@ function applyFilters(key,from,to,outcome=''){
   if(canFilterOutcome()){
     orderOutcome=outcome;
     if(outcome==='paid')showReceived.checked=true;
+    if(['unmarked','on_way','at_branch'].includes(outcome))showReceived.checked=false;
   }
   showPeriod();
   renderAnalytics(statsRows);
@@ -103,14 +112,16 @@ function markDraft(){
   const counts={'':0};
   for(const row of statsRows){
     if(range&&(row.day<range.from||row.day>range.to))continue;
-    if(canFilterOutcome()&&!showReceived.checked){
-      if(row.settled)continue;
-      if(row.paid){
-        counts.paid=(counts.paid||0)+row.paid;
+    if(canFilterOutcome()){
+      const closed=Boolean(row.paid||row.settled);
+      if(closed!==showReceived.checked){
+        // These filters switch modes automatically.
+        const key=row.paid?'paid':row.outcome==='received'?'unmarked':row.detail;
+        if(['paid','unmarked','on_way','at_branch'].includes(key))counts[key]=(counts[key]||0)+row.total;
         continue;
       }
     }
-    if(state.view==='analytics'||row.status==='completed')counts['']+=row.total;
+    if(state.view==='analytics'||row.status==='completed'||row.settled)counts['']+=row.total;
     const key=deliveryFilter(row);
     counts[key]=(counts[key]||0)+row.total;
     if(key==='received'){
@@ -474,7 +485,7 @@ const screenTips={
     settlementTip,
     commentTip,
     ['Знайти замовлення','Шукайте за ім’ям, телефоном або товаром. У фільтрах оберіть дати надходження заявок, статус доставки чи виплати. «Усі» показує також замовлення без підтвердженого статусу.'],
-    ['Отримано','Після позначення виплати або погашення повернення посилка зникає зі списку. Увімкніть «Отримано» біля фільтрів, щоб знову бачити оплачені замовлення й погашені повернення. Фільтр «Виплачено» вмикає цю галочку автоматично. Якщо зняти її, цей фільтр скинеться.'],
+    ['Отримано','Увімкніть «Отримано», щоб бачити лише оплачені замовлення й погашені повернення. Зніміть галочку, щоб повернутися до решти замовлень. «Виплачено» вмикає галочку, а «Не виплачено», «У дорозі» та «Прибуло у відділення» вимикають її. Фільтр відмов працює в обох списках.'],
     ['Додати ТТН','Натисніть «Немає ТТН» або олівець. Введіть 14 цифр і збережіть. У картці можна перевірити статус вручну. Заміна номера скине позначку виплати.'],
     ['Доставка','«У дорозі» охоплює й створені накладні. «Прибуло у відділення» означає, що клієнт ще не забрав посилку. Продаж зараховується після підтвердження отримання.'],
     ['Відмови','Відмови, незабрані відправлення й повернення входять до одного фільтра. CRM віднімає вартість повернення один раз за посилку. Суперечливі статуси потребують перевірки.'],
@@ -947,7 +958,7 @@ function sizeSearchLabel(){ $('#search').placeholder=compactSearch.matches?'По
 compactSearch.addEventListener('change',sizeSearchLabel);
 sizeSearchLabel();
 showReceived.onchange=()=>{
-  if(!showReceived.checked&&orderOutcome==='paid')orderOutcome='';
+  if(isPayoutFilter(orderOutcome)||['on_way','at_branch'].includes(orderOutcome))orderOutcome='';
   showPeriod();
   selectQueue(state.queue);
 };
@@ -1931,7 +1942,7 @@ form.addEventListener('submit',async e=>{
     if(created){
       $('#search').value='';
       fromReport=false;
-      if(common.status==='completed'){period={key:'all'};orderOutcome='';}
+      if(common.status==='completed'){period={key:'all'};orderOutcome='';showReceived.checked=false;}
       selectQueue(common.status);
     }else{
       if(changed&&common.status==='post_refused'){

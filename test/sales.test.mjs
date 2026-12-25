@@ -375,6 +375,7 @@ test('Виплата дропера стосується отриманої по
   assert.equal(await count('paid'),1);
   const visible=()=>call('leads?scope=all&status=completed&hidePaid=1');
   assert.deepEqual((await visible()).leads.map(row=>row.id),[pending.id]);
+  assert.deepEqual((await call('leads?scope=all&outcome=closed')).leads.map(row=>row.id),[lead.id]);
   assert.equal((await count('received&hidePaid=1')),0);
   assert.equal(await count('unmarked'),0);
   const after=await call('stats?scope=all');
@@ -404,6 +405,7 @@ test('return settlement is separate from payout and reversible',async t=>{
   assert.ok(result.lead.return_settled_at);
   assert.equal(result.lead.dropper_paid_at,null);
   assert.equal(await count('settled'),1);
+  assert.equal(await count('closed'),1);
   assert.equal(await count('post_refused'),1);
   assert.equal(await count('post_refused&hidePaid=1'),0);
   assert.equal(await count('outstanding'),0);
@@ -411,6 +413,7 @@ test('return settlement is separate from payout and reversible',async t=>{
   await call(path+'/return-settlement','POST',{version:result.lead.version,paid:false});
   assert.equal(await count('outstanding'),1);
   assert.equal(await count('post_refused&hidePaid=1'),1);
+  assert.equal(await count('closed'),0);
 });
 
 test('buyer history matches normalized phones across statuses and excludes current shipment',async t=>{

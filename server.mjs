@@ -316,7 +316,7 @@ export async function createCrmServer({env=process.env,store:given, demo=false, 
         const page=Number(url.searchParams.get('page')||1);
         if(!Number.isSafeInteger(page)||page<1||page>10000)throw new AppError(400,'Некоректна сторінка.');
         const outcome=url.searchParams.get('outcome')||'';
-        if(outcome&&!['paid','unmarked','settled','outstanding'].includes(outcome)&&!outcomes.includes(outcome)&&!deliveryDetails.includes(outcome))throw new AppError(400,'Перевірте результат доставки.');
+        if(outcome&&!['paid','unmarked','settled','outstanding','closed'].includes(outcome)&&!outcomes.includes(outcome)&&!deliveryDetails.includes(outcome))throw new AppError(400,'Перевірте результат доставки.');
         const pageData=await store.list({...filters(url.searchParams),outcome,hidePaid:url.searchParams.get('hidePaid')==='1',offset:(page-1)*leadPageSize,limit:leadPageSize});
         if(pageData.leads.length){
           const orders=await store.phoneOrders([...new Set(pageData.leads.map(l=>l.phone))]);
