@@ -523,6 +523,12 @@ dialog label{grid-template-columns:minmax(0,1fr)}
 #screen-hint p{margin:0 18px;padding:12px 0;color:#45546b}
 #screen-hint p+p{border-top:1px solid #edf1f6}
 #screen-hint b{display:block;margin-bottom:3px;color:#192943}
+#rows .lead-quantity{
+  display:inline-block;vertical-align:middle;white-space:nowrap;
+  margin:3px 0 3px 6px;padding:4px 9px;border-radius:8px;
+  background:#ffdb92;border:1px solid #efaa39;color:#6c3000;
+  font-size:16px;font-weight:800;line-height:1.2;font-variant-numeric:tabular-nums
+}
 @media(max-width:600px){.screen-title{gap:5px}}
 .heading:has(#analytics-months:not([hidden])) .heading-tools{align-self:flex-start}
 .title-row:has(#analytics-months:not([hidden])){flex-wrap:wrap;gap:8px 18px}

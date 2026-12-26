@@ -468,8 +468,10 @@ screenInfo.innerHTML=infoIcon;
 const commentTip=['Коментар','Збережіть коментар у картці. Наведіть курсор на значок повідомлення ліворуч від олівця або торкніться його на телефоні. Після отримання посилки значок зникне, а текст залишиться в картці.'];
 const settlementTip=['Погасити повернення','Коли дропер утримав гроші або ви повернули їх окремо, поставте галочку біля кожної відповідної відмови. Сума перейде в «Погашено». Щоб скасувати, натисніть галочку тричі. Заміна ТТН або товару скидає позначку.'];
 const historyTip=['Історія за телефоном','Під номером покупця видно, скільки посилок за попередніми заявками отримали, не забрали або відмовилися брати. Червона мітка попереджає про відмови й незабрані посилки. Інші повернення виділено окремо. Перед відправкою уточніть замовлення. Мітки не блокують дій. Історія охоплює всі лендінги й дати, незалежно від фільтрів.'];
+const quantityTip=['Кількість товару','Помаранчева мітка «2 шт.» біля назви означає, що в одній заявці замовили дві одиниці цього товару. Мітка показує точну кількість від двох штук. Перед відправкою звірте її з покупцем.'];
 const screenTips={
   new:[
+    quantityTip,
     historyTip,
     ['Ручна перевірка','У новій заявці введіть повний номер покупця. CRM перевірить його до збереження. Відмова під час дзвінка не вважається відмовою на пошті.'],
     commentTip,
@@ -481,6 +483,7 @@ const screenTips={
     ['Тестові заявки','Дія «Видалити як тестову» доступна для кожної збереженої заявки. Після підтвердження запис назавжди зникне зі списків і звітів. Повідомлення в Telegram залишиться.']
   ],
   completed:[
+    quantityTip,
     historyTip,
     settlementTip,
     commentTip,
@@ -536,6 +539,7 @@ const screenTips={
     ['Резервна перевірка','Це частота додаткового оновлення даних у відкритій CRM. Вона не змінює розклад запитів до Нової пошти.']
   ],
   report:[
+    quantityTip,
     historyTip,
     settlementTip,
     commentTip,
@@ -688,10 +692,12 @@ function renderRows(leads){
   $('#lead-list').classList.toggle('with-delivery',completed);
   $('#rows').innerHTML=leads.map(l=>{
     const date=new Date(l.created_at).toLocaleString('uk-UA',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
-    const details=showLanding?'<small>'+escape(l.landing)+' · '+l.quantity+' шт.</small>':'';
+    const multiple=l.quantity>1;
+    const quantity=multiple?'<span class="lead-quantity">'+escape(l.quantity)+' шт.</span>':'';
+    const details=showLanding?'<small>'+escape(l.landing)+(multiple?'':' · 1 шт.')+'</small>':'';
     return '<tr><td><strong>'+escape(l.name)+'</strong><small class="contact-phone"><a data-number="'+escape(formatPhone(l.phone))+'" href="tel:'+escape(l.phone)+'">'+escape(formatPhone(l.phone))+'</a>'+
       '<button type="button" class="copy-phone" title="Копіювати номер телефону" aria-label="Копіювати номер телефону">'+copyIcon+'</button></small>'+historyBadges(l.history)+'</td>'+
-      '<td><strong>'+escape(productById(l.product_id)?.name||l.product)+'</strong>'+details+(completed?'':deliveryLine(l))+'</td>'+
+      '<td><strong>'+escape(productById(l.product_id)?.name||l.product)+'</strong>'+quantity+details+(completed?'':deliveryLine(l))+'</td>'+
       amountCell(l)+'<td>'+escape(date)+'</td>'+
       '<td><div class="row-actions">'+(completed?payoutControl(l):recipientControl(l))+commentControl(l)+'<button type="button" class="secondary edit-lead" data-id="'+escape(l.id)+'" title="Редагувати" '+
       'aria-label="Редагувати заявку — '+escape(l.name)+'" aria-haspopup="dialog"'+(moving.has(l.id)?' disabled':'')+'>'+editIcon+'</button>'+quickAction(l)+'</div></td>'+
