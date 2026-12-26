@@ -878,3 +878,28 @@ html{scrollbar-gutter:stable}
 .buyer-success{background:#dcf6e8;color:#105f3b}
 #buyer-history:empty,#ttn-history:empty{display:none}
 #buyer-history,#ttn-history{font-size:14px;margin-bottom:10px}
+#calls-bar{margin-bottom:14px}
+#calls-toggle,#rows [data-call-open],.wait-days{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:#fff4dd;color:#8b4300;border:1px solid #f3cf90;border-radius:10px;font-weight:700;white-space:nowrap}
+#calls-toggle{padding:8px 13px}
+#calls-toggle{background:#fff0ef;color:#ad2424;border-color:#ffbdb8}
+#calls-toggle b{background:#ad2424;color:white;border-radius:20px;min-width:24px;padding:2px 7px}
+#rows [data-call-open],.wait-days{margin-top:4px;padding:5px 9px;font-size:13px;min-height:0;height:auto}
+#rows [data-call-open].urgent,.wait-days.urgent{background:#fff0ef;color:#ad2424;border-color:#ffbdb8}
+#calls-toggle.done,#rows [data-call-open].done{background:#e9f9ef;color:#12683e;border-color:#9bd9b8}
+#calls-toggle.done b{background:#12683e}
+#calls-toggle:hover,#rows [data-call-open]:hover{box-shadow:0 0 0 2px currentColor}
+#calls-error{color:#ab2424}
+#calls-panel{width:min(960px,calc(100% - 28px));padding:0 22px 10px}
+#calls-panel .dialog-head{position:sticky;top:0;background:white;padding:16px 0 10px;z-index:1}
+#calls-title{margin:0}
+#calls-panel p{margin:0 0 15px}
+#calls-message{color:#a22}
+#calls-panel p,.call-item small{color:#536681;font-size:14px}
+.call-item{display:grid;grid-template-columns:1fr 1.3fr 1fr auto;align-items:center;gap:12px;border-top:1px solid #dce5f0;padding:13px 0;overflow-wrap:anywhere}
+.call-item:focus-within{background:#f0f6ff}
+.call-item a,.call-item small{display:block;margin-top:4px}
+.call-actions{display:grid;gap:6px}
+.call-actions button{padding:8px 10px;font-size:14px;height:auto;min-height:36px}
+.call-actions [data-choice=done]{background:#147449;color:white}
+@media(max-width:550px){.call-actions{grid-column:1/-1;grid-template-columns:auto 1fr}.call-item>div:nth-child(3){grid-column:1/-1;display:flex;align-items:center;gap:8px}}
+@media(max-width:850px){.call-item{grid-template-columns:1fr 1fr;font-size:14px}#calls-panel{padding:0 12px}}

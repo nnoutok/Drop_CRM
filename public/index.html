@@ -99,7 +99,7 @@
       <div id="order-tools">
         <label class="lead-search">
           <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>
-          <input id="search" type="search" placeholder="Ім’я, телефон або товар" aria-label="Пошук заявок" maxlength="80">
+          <input id="search" type="search" placeholder="Ім’я, телефон, товар або ТТН" aria-label="Пошук за ім’ям, телефоном, товаром або ТТН" title="Введіть повну ТТН або її останні 4 цифри" maxlength="80">
         </label>
         <button id="add" class="primary">+ Нова заявка</button>
       </div>
@@ -271,6 +271,10 @@
     </section>
   </section>
   <div id="orders">
+  <div id="calls-bar" hidden>
+    <button type="button" id="calls-toggle" aria-controls="calls-panel" aria-haspopup="dialog"></button>
+    <span id="calls-error" role="status"></span>
+    </div>
   <div id="retry-bar" hidden>
     <button class="secondary" type="button" id="retry-errors" title="Оновити ТТН з помилками">Оновити</button>
     <span id="retry-progress" role="status"></span>
@@ -319,6 +323,14 @@
       <button class="primary" id="ad-apply" disabled>Розподілити</button>
     </div>
   </form>
+</dialog>
+<dialog id="calls-panel" aria-labelledby="calls-title">
+  <div class="dialog-head"><h2 id="calls-title">Передзвонити</h2>
+    <button id="calls-close" type="button" class="ghost" aria-label="Закрити нагадування" autofocus>✕</button>
+  </div>
+  <p>Посилки чекають у відділенні щонайменше два дні. Натисніть номер, щоб зателефонувати.</p>
+  <div id="calls-message" role="alert"></div>
+  <div id="calls-list"></div>
 </dialog>
 <dialog id="date-dialog" aria-labelledby="date-title">
   <form id="date-form">

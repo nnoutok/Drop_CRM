@@ -340,6 +340,7 @@ siteList.addEventListener('click',e=>{
   if(button)manageSite(button.dataset.action,siteItems[Number(button.dataset.site)]);
 });
 function showLogin(){
+  callSequence++;clearTimeout(callTimer);seenCalls.clear();calls=[];$('#calls-bar').hidden=true;callsMarkup='';$('#calls-list').replaceChildren();toggleCalls(false);
   hideScreenHint();
   hideComment();
   recipientPopup.close();
@@ -469,13 +470,15 @@ const commentTip=['Коментар','Збережіть коментар у к�
 const settlementTip=['Погасити повернення','Коли дропер утримав гроші або ви повернули їх окремо, поставте галочку біля кожної відповідної відмови. Сума перейде в «Погашено». Щоб скасувати, натисніть галочку тричі. Заміна ТТН або товару скидає позначку.'];
 const historyTip=['Історія за телефоном','Під номером покупця видно, скільки посилок за попередніми заявками отримали, не забрали або відмовилися брати. Червона мітка попереджає про відмови й незабрані посилки. Інші повернення виділено окремо. Перед відправкою уточніть замовлення. Мітки не блокують дій. Історія охоплює всі лендінги й дати, незалежно від фільтрів.'];
 const quantityTip=['Кількість товару','Помаранчева мітка «2 шт.» біля назви означає, що в одній заявці замовили дві одиниці цього товару. Мітка показує точну кількість від двох штук. Перед відправкою звірте її з покупцем.'];
+const callTip=['Передзвонити','При вході CRM показує посилки, які чекають від двох календарних днів після першого підтвердження прибуття за київським часом. Натисніть номер для дзвінка. «Зроблено» назавжди прибирає нагадування для цієї ТТН. «Нагадати через 2 години» повертає його, якщо посилка ще чекає. Хрестик закриває вікно без змін. Відкрийте список знову кнопкою «Передзвонити» або телефоном біля ТТН. Фільтри не обмежують список.'];
 const screenTips={
   new:[
+    callTip,
     quantityTip,
     historyTip,
     ['Ручна перевірка','У новій заявці введіть повний номер покупця. CRM перевірить його до збереження. Відмова під час дзвінка не вважається відмовою на пошті.'],
     commentTip,
-    ['Пошук і створення','Заявки з підключених лендінгів з’являються автоматично. Шукайте за ім’ям, телефоном або товаром. Для замовлення з іншого джерела натисніть «Нова заявка».'],
+    ['Пошук і створення','Заявки з підключених лендінгів з’являються автоматично. Шукайте за ім’ям, телефоном, товаром або ТТН. Введіть повний номер ТТН або останні 4 цифри. Пошук враховує вибрані фільтри. Для замовлення з іншого джерела натисніть «Нова заявка».'],
     ['Контакти','Натисніть номер для дзвінка або значок поруч, щоб скопіювати його. Олівець відкриває картку з товаром, джерелом, рекламними мітками та коментарем.'],
     ['Дані отримувача','Покупець і отримувач можуть бути різними людьми. Виберіть населений пункт зі списку, потім знайдіть відділення за номером чи адресою. Зміна міста очищає відділення. Якщо довідник недоступний, введіть адресу вручну.'],
     ['Швидкий перегляд','Після збереження хоча б одного поля отримувача біля олівця з’явиться ⓘ. Натисніть ⓘ, щоб відкрити дані. Значок копіювання поруч із кожним значенням копіює лише його, телефон — без пробілів. Галочка підтверджує копіювання. Закрити вікно можна лише хрестиком ×.'],
@@ -483,11 +486,12 @@ const screenTips={
     ['Тестові заявки','Дія «Видалити як тестову» доступна для кожної збереженої заявки. Після підтвердження запис назавжди зникне зі списків і звітів. Повідомлення в Telegram залишиться.']
   ],
   completed:[
+    callTip,
     quantityTip,
     historyTip,
     settlementTip,
     commentTip,
-    ['Знайти замовлення','Шукайте за ім’ям, телефоном або товаром. У фільтрах оберіть дати надходження заявок, статус доставки чи виплати. «Усі» показує також замовлення без підтвердженого статусу.'],
+    ['Знайти замовлення','Шукайте за ім’ям, телефоном, товаром або ТТН. Введіть повний номер ТТН або останні 4 цифри. Пошук враховує вибрані фільтри. У фільтрах оберіть дати надходження заявок, статус доставки чи виплати. «Усі» показує також замовлення без підтвердженого статусу.'],
     ['Отримано','Увімкніть «Отримано», щоб бачити лише оплачені замовлення й погашені повернення. Зніміть галочку, щоб повернутися до решти замовлень. «Виплачено» вмикає галочку, а «Не виплачено», «У дорозі» та «Прибуло у відділення» вимикають її. Фільтр відмов працює в обох списках.'],
     ['Додати ТТН','Натисніть «Немає ТТН» або олівець. Введіть 14 цифр і збережіть. У картці можна перевірити статус вручну. Заміна номера скине позначку виплати.'],
     ['Доставка','«У дорозі» охоплює й створені накладні. «Прибуло у відділення» означає, що клієнт ще не забрав посилку. Продаж зараховується після підтвердження отримання.'],
@@ -512,6 +516,7 @@ const screenTips={
     ['Історія витрат','Натисніть годинник, щоб переглянути витрати товару за датами й зміни сум. Колонка «Витрати за весь час» охоплює всі дати. Реклама зменшує чистий прибуток.']
   ],
   analytics:[
+    callTip,
     ['Динаміка заявок','Висота стовпчика та число над ним показують усі заявки за датою надходження. Зелена частина показує, скільки з них мають статус «Замовив», навіть без ТТН. Якщо замовили 8 із 10, зеленим буде 80% стовпчика. Для дуже малої частки число стоїть під стовпчиком. За період понад 31 день заявки згруповано за кілька днів.'],
     ['Період','Зліва — минулий місяць, справа — поточний до сьогодні. Повторне натискання знімає вибір місяця. У фільтрі можна задати власні дати й статус. Заявки відбираються за датою надходження, реклама — за датою витрат.'],
     ['Виплачено й не виплачено','Вгорі показані всі отримані посилки за період незалежно від фільтра статусів. З галочкою — виплачено, без неї — не виплачено. Сума кожної групи дорівнює маржі її посилок до витрат на рекламу й повернення.'],
@@ -539,13 +544,14 @@ const screenTips={
     ['Резервна перевірка','Це частота додаткового оновлення даних у відкритій CRM. Вона не змінює розклад запитів до Нової пошти.']
   ],
   report:[
+    callTip,
     quantityTip,
     historyTip,
     settlementTip,
     commentTip,
     ['Борг дроперу','Після погашення посилка зникає зі списку боргів. Щоб скасувати погашення, відкрийте в аналітиці «Заявки» → «Відмови й повернення» і тричі натисніть галочку.'],
     ['Вибірка з аналітики','Тут зібрані заявки за вибраним результатом та періодом. Дата відповідає надходженню заявки. Лічильник показує кількість знайдених записів.'],
-    ['Перевірка заявки','Пошук працює за ім’ям, телефоном або товаром. Олівець відкриває картку з цінами, даними отримувача й ТТН.'],
+    ['Перевірка заявки','Пошук працює за ім’ям, телефоном, товаром або ТТН. Введіть повний номер ТТН або останні 4 цифри. Пошук враховує вибрані фільтри. Олівець відкриває картку з цінами, даними отримувача й ТТН.'],
     ['Після редагування','Якщо змінити статус, заявка може зникнути з цієї вибірки. Щоб переглянути оновлені підсумки, поверніться до «Аналітики».']
   ]
 };
@@ -843,6 +849,92 @@ function displayList(list,p,redraw){
   $('#page-label').textContent='Сторінка '+state.page+' із '+pages;
   $('#prev').disabled=state.page<=1;$('#next').disabled=state.page>=pages;
 }
+const callIcon='<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 3h4l2 5-3 3a16 16 0 0 0 6 6l3-3 5 2v4c0 1-1 2-2 2C10 21 3 14 2 5q0-2 2-2Z"/></svg>';
+let callsMarkup='',calls=[],callSequence=0,callBusy=false;
+const callsPanel=$('#calls-panel'),callsButton=$('#calls-toggle');
+let callTimer;
+const seenCalls=new Set();
+const callKey=l=>[l.id,l.ttn,l.branch_since,l.snooze_until].join('/');
+function toggleCalls(open){
+  if(!open){callsPanel.close();return;}
+  if(!calls.length)return;
+  if(!callsPanel.open)callsPanel.showModal();
+  calls.forEach(l=>seenCalls.add(callKey(l)));
+}
+callsButton.onclick=()=>toggleCalls(true);
+$('#calls-close').onclick=()=>toggleCalls(false);
+function waitLabel(n){
+  return n+' '+({one:'день',few:'дні',many:'днів'}[summaryPlural.select(n)]);
+}
+function drawCalls(){
+  const count=calls.length;
+  $('#calls-bar').hidden=!count&&!$('#calls-error').textContent;
+  callsButton.hidden=!count;
+  callsButton.innerHTML=callIcon+' Передзвонити <b>'+count+'</b>';
+  $('#calls-title').textContent='Передзвонити · '+count;
+  if(!count)toggleCalls(false);
+  const markup=calls.map(l=>'<div class="call-item" data-call="'+escape(l.id)+'"><div><strong>'+escape(l.name)+'</strong>'+
+    '<a href="tel:'+escape(l.phone)+'">'+escape(formatPhone(l.phone))+'</a></div>'+
+    '<div>'+escape(l.product)+'<small>ТТН '+escape(l.ttn)+'</small></div>'+
+    '<div><b class="wait-days urgent">'+waitLabel(l.days)+'</b><small>З '+stamp(l.branch_since)+(l.tracking_error?' · статус не оновлено':'')+'</small></div>'+
+    '<div class="call-actions"><button type="button" data-choice="done">Зроблено</button>'+
+    '<button type="button" class="secondary" data-choice="later">Нагадати через 2 години</button></div></div>').join('');
+  if(!callBusy&&callsMarkup!==markup)$('#calls-list').innerHTML=callsMarkup=markup;
+  for(const button of document.querySelectorAll('#rows [data-call-open]')){
+    const lead=calls.find(l=>l.id===button.dataset.callOpen);
+    button.hidden=!lead;
+    if(!lead)continue;
+    button.classList.add('urgent');
+    button.innerHTML=callIcon+waitLabel(lead.days);
+  }
+}
+async function refreshCalls(){
+  if(!state.loaded||callBusy)return;
+  const seq=++callSequence;
+  try{
+    const data=await api('/api/callbacks');
+    if(seq!==callSequence)return;
+    clearTimeout(callTimer);
+    const now=Date.now();
+    calls=data.calls.filter(l=>!(Date.parse(l.snooze_until)>now));
+    const next=Math.min(...data.calls.map(l=>Date.parse(l.snooze_until)).filter(t=>t>now));
+    if(Number.isFinite(next))callTimer=setTimeout(refreshCalls,next-now+100);
+    $('#calls-error').textContent=$('#calls-message').textContent='';
+    drawCalls();
+    if(calls.some(l=>!seenCalls.has(callKey(l)))&&!document.hidden){
+      if(callsPanel.open||!document.querySelector('dialog[open]'))toggleCalls(true);
+      else document.querySelector('dialog[open]').addEventListener('close',refreshCalls,{once:true});
+    }
+  }catch(e){
+    if(seq!==callSequence)return;
+    $('#calls-error').textContent=$('#calls-message').textContent='Нагадування недоступні. '+e.message;
+    drawCalls();
+  }
+}
+$('#calls-list').onclick=async e=>{
+  const button=e.target.closest('[data-choice]');
+  if(!button||callBusy)return;
+  const lead=calls.find(l=>l.id===button.closest('[data-call]').dataset.call);
+  if(!lead)return;
+  const seq=++callSequence;
+  callBusy=true;button.disabled=true;
+  try{
+    await api('/api/callbacks',{method:'PUT',body:JSON.stringify({id:lead.id,ttn:lead.ttn,branch_since:lead.branch_since,previous:lead.snooze_until??null,action:button.dataset.choice})});
+    if(seq===callSequence)calls=calls.filter(l=>l.id!==lead.id);
+  }catch(err){
+    if(seq===callSequence)$('#calls-message').textContent=err.message;
+    return;
+  }finally{callBusy=false;button.disabled=false;}
+  drawCalls();void refreshCalls();
+};
+$('#rows').addEventListener('click',e=>{
+  const button=e.target.closest('[data-call-open]');
+  if(!button)return;
+  toggleCalls(true);
+  const row=[...$('#calls-list').children].find(el=>el.dataset.call===button.dataset.callOpen);
+  row?.querySelector('a').focus();
+  row?.scrollIntoView({block:'center'});
+});
 const retryButton=$('#retry-errors'),retryProgress=$('#retry-progress');
 let retrySequence=0,retryTimer,retryRunning=false;
 async function refreshErrors(start=false){
@@ -879,6 +971,7 @@ async function refreshErrors(start=false){
 retryButton.onclick=()=>refreshErrors(true);
 async function load(){
   if(!state.loaded)return;
+  void refreshCalls();
   if(state.view==='checklist')checklistController?.refresh();
   syncing=true;
   clearTimeout(pending);pending=null;
@@ -936,6 +1029,7 @@ async function load(){
     if(list){
       if(remember&&cache===lists)cache.set(status,{key,list});
       displayList(list,p,rowsChanged||!list.leads.length);
+      drawCalls();
     }else lastQuery=null;
     if(stats){
       ads.update(stats);
@@ -960,7 +1054,7 @@ $('#login-form').addEventListener('submit',async e=>{
 });
 $('#logout').addEventListener('click',async()=>{try{await post('/api/logout',{});showLogin();}catch(e){$('#page-error').textContent=e.message;$('#page-error').hidden=false;}});
 const compactSearch=window.matchMedia('(max-width:450px)');
-function sizeSearchLabel(){ $('#search').placeholder=compactSearch.matches?'Пошук':'Ім’я, телефон або товар'; }
+function sizeSearchLabel(){ $('#search').placeholder=compactSearch.matches?'Пошук · ТТН':'Ім’я, телефон, товар або ТТН'; }
 compactSearch.addEventListener('change',sizeSearchLabel);
 sizeSearchLabel();
 showReceived.onchange=()=>{
@@ -1274,7 +1368,8 @@ function deliveryCell(l){
     else if(outcome==='transit')style='transit';
   }
   const note=status&&error?'<small class="stale">Не вдалося оновити</small>':'';
-  return start+'<span class="parcel '+style+'">'+escape(label)+'</span>'+note+'</td>';
+  const callback=deliveryDetail(l)==='at_branch'?'<button type="button" hidden data-call-open="'+escape(l.id)+'" title="Передзвонити покупцю" aria-label="Передзвонити — '+escape(l.name)+'"></button>':'';
+  return start+'<span class="parcel '+style+'">'+escape(label)+'</span>'+note+callback+'</td>';
 }
 function deliveryLine(l){
   if(!validTTN(l.ttn))return '';

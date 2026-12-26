@@ -36,6 +36,7 @@
       else label='Відправлення отримано';
       const code=label==='У дорозі'?'5':label.startsWith('Прибуло')?'7':label.startsWith('Відправлення отримано')?'9':label.startsWith('Відмова')?'103':label.includes('зберігання')?'105':'102';
       const delivery=label?{ttn:String(20451618170000+i),delivery_status:label,delivery_code:code,checked_at:new Date(Math.min(now,date.getTime()+Math.min(age,8)*86400000)).toISOString()}:{};
+      if(delivery.delivery_code==='7')delivery.branch_since=new Date(todayUTC-(age-1)*86400000).toISOString().slice(0,10);
       leads.push({...delivery,id:'demo-'+i,source:'demo-'+index,landing,product,total,name,phone:'+380670000'+String(i).padStart(3,'0'),
         product_id:catalog[index].id,unit_cost:catalog[index].cost_price,sale_total:total,quantity,status,notes:'',utm:{},version:1,created_at:date.toISOString(),created_day:dayOf(date)});
     }
@@ -100,6 +101,15 @@
     if(url.pathname==='/api/tracking-interval'){
       if(method==='PUT')trackingMinutes=input.minutes;
       return response({minutes:trackingMinutes});
+    }
+    if(url.pathname==='/api/callbacks'){
+      const calls=branchCalls(leads,dayOf(new Date()));
+      if(method==='GET')return response({calls});
+      const lead=leads.find(l=>l.id===input.id&&l.ttn===input.ttn);
+      if(!lead)return response({message:'Статус посилки змінився.'},409);
+      lead.reminded_at=input.action==='done'?new Date().toISOString():null;
+      lead.snooze_until=input.action==='later'?new Date(Date.now()+7200000).toISOString():null;
+      return response({ok:true});
     }
     if(url.pathname==='/api/tracking-errors'){
       const pending=leads.filter(l=>l.status==='completed'&&l.ttn&&l.tracking_error);
@@ -205,7 +215,9 @@
       const filtered=leads.filter(l=>l.created_day>=p.get('from')&&l.created_day<=p.get('to')&&(!p.get('source')||l.source===p.get('source'))&&
         (p.get('hidePaid')!=='1'||!matchesOutcome(l,'closed'))&&
         (!p.get('outcome')||matchesOutcome(l,p.get('outcome')))&&
-        (!p.get('status')||l.status===p.get('status'))&&[l.name,l.phone,l.product,l.landing].join(' ').toLowerCase().includes(q));
+        (!p.get('status')||l.status===p.get('status'))&&
+        ([l.name,l.phone,l.product,l.landing].join(' ').toLowerCase().includes(q)||
+          (/^(?:\d{4}|\d{14})$/.test(q)&&l.ttn?.endsWith(q))));
       const offset=(Number(p.get('page')||1)-1)*leadPageSize;
       return response({leads:filtered.slice(offset,offset+leadPageSize).map(l=>({...l,history:buyerHistory(l,leads)})),total:filtered.length});
     }
@@ -234,7 +246,7 @@
       const l=leads.find(x=>x.id===url.pathname.split('/').at(-1));
       if(!l||l.version!==input.version)return response({message:'Оновіть заявку.'},409);
       if(('ttn' in input&&input.ttn!==l.ttn)||('product_id' in input&&input.product_id!==l.product_id))l.return_settled_at=null;
-      if('ttn' in input && input.ttn!==l.ttn)Object.assign(l,{dropper_paid_at:null,delivery_status:null,delivery_code:null,checked_at:null,tracking_error:null});
+      if('ttn' in input && input.ttn!==l.ttn)Object.assign(l,{branch_since:null,reminded_at:null,snooze_until:null,dropper_paid_at:null,delivery_status:null,delivery_code:null,checked_at:null,tracking_error:null});
       if('product_id' in input&&input.product_id!==l.product_id)l.return_fee=catalog.find(p=>p.id===input.product_id)?.return_fee??refusalFee;
       Object.assign(l,input,{version:l.version+1});return response({lead:l});
     }

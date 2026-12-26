@@ -12,7 +12,7 @@ import {splitAdSpend} from './public/ads.js';
 import {itemInput,snapshot,changes,margin} from './lib/catalog.mjs';
 import {manageSite,publicSite,siteForKey,syncSiteProducts,siteOrigin,landingHealth} from './lib/sites.mjs';
 import {createTracker,receiptSender,searchSettlements,searchBranches} from './lib/tracking.mjs';
-import {buyerHistory,leadPageSize,refusalFee,outcomeFor,outcomes,deliveryDetails,summarize} from './public/analytics.js';
+import {branchCalls,buyerHistory,leadPageSize,refusalFee,outcomeFor,outcomes,deliveryDetails,summarize} from './public/analytics.js';
 
 const base=path.dirname(fileURLToPath(import.meta.url));
 const files=new Map([
@@ -142,6 +142,20 @@ export async function createCrmServer({env=process.env,store:given, demo=false, 
         const token=randomBytes(32).toString('hex');sessions.set(token,now+43200000);setCookie(token,43200);return json(res,200,{ok:true});
       }
       if(!authenticated)throw new AppError(401,'Увійдіть до CRM.');
+      if(route==='/api/callbacks'&&method==='GET'){
+        return json(res,200,{calls:branchCalls(await store.callbacks(),day())});
+      }
+      if(route==='/api/callbacks'&&method==='PUT'){
+        const v=await body(req);
+        if(!uuid(v?.id)||!['done','later'].includes(v.action))throw new AppError(400,'Перевірте замовлення.');
+        const lead=await store.get(v.id);
+        if(!lead||lead.ttn!==v.ttn||lead.branch_since!==v.branch_since||!branchCalls([lead],day()).length||
+          (lead.snooze_until??null)!==v.previous||Date.parse(lead.snooze_until)>Date.now()||
+          !await store.markCall(lead,v.action==='done'?new Date().toISOString():null,v.action==='later'?new Date(Date.now()+7200000).toISOString():null))
+          throw new AppError(409,'Статус посилки змінився. Оновіть список.');
+        notify();
+        return json(res,200,{ok:true});
+      }
       if(route==='/api/tracking-errors'&&(method==='GET'||method==='POST')){
         if(method==='POST')await body(req);
         return json(res,200,await tracker.errors(method==='POST'));

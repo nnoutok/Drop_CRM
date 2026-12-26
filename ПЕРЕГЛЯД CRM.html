@@ -885,6 +885,31 @@ html{scrollbar-gutter:stable}
 .buyer-success{background:#dcf6e8;color:#105f3b}
 #buyer-history:empty,#ttn-history:empty{display:none}
 #buyer-history,#ttn-history{font-size:14px;margin-bottom:10px}
+#calls-bar{margin-bottom:14px}
+#calls-toggle,#rows [data-call-open],.wait-days{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:#fff4dd;color:#8b4300;border:1px solid #f3cf90;border-radius:10px;font-weight:700;white-space:nowrap}
+#calls-toggle{padding:8px 13px}
+#calls-toggle{background:#fff0ef;color:#ad2424;border-color:#ffbdb8}
+#calls-toggle b{background:#ad2424;color:white;border-radius:20px;min-width:24px;padding:2px 7px}
+#rows [data-call-open],.wait-days{margin-top:4px;padding:5px 9px;font-size:13px;min-height:0;height:auto}
+#rows [data-call-open].urgent,.wait-days.urgent{background:#fff0ef;color:#ad2424;border-color:#ffbdb8}
+#calls-toggle.done,#rows [data-call-open].done{background:#e9f9ef;color:#12683e;border-color:#9bd9b8}
+#calls-toggle.done b{background:#12683e}
+#calls-toggle:hover,#rows [data-call-open]:hover{box-shadow:0 0 0 2px currentColor}
+#calls-error{color:#ab2424}
+#calls-panel{width:min(960px,calc(100% - 28px));padding:0 22px 10px}
+#calls-panel .dialog-head{position:sticky;top:0;background:white;padding:16px 0 10px;z-index:1}
+#calls-title{margin:0}
+#calls-panel p{margin:0 0 15px}
+#calls-message{color:#a22}
+#calls-panel p,.call-item small{color:#536681;font-size:14px}
+.call-item{display:grid;grid-template-columns:1fr 1.3fr 1fr auto;align-items:center;gap:12px;border-top:1px solid #dce5f0;padding:13px 0;overflow-wrap:anywhere}
+.call-item:focus-within{background:#f0f6ff}
+.call-item a,.call-item small{display:block;margin-top:4px}
+.call-actions{display:grid;gap:6px}
+.call-actions button{padding:8px 10px;font-size:14px;height:auto;min-height:36px}
+.call-actions [data-choice=done]{background:#147449;color:white}
+@media(max-width:550px){.call-actions{grid-column:1/-1;grid-template-columns:auto 1fr}.call-item>div:nth-child(3){grid-column:1/-1;display:flex;align-items:center;gap:8px}}
+@media(max-width:850px){.call-item{grid-template-columns:1fr 1fr;font-size:14px}#calls-panel{padding:0 12px}}
 </style>
 <style id="checklist-styles">#checklist,#checklist *{box-sizing:border-box}
 #checklist [hidden]{display:none!important}
@@ -1054,7 +1079,7 @@ html{scrollbar-gutter:stable}
       <div id="order-tools">
         <label class="lead-search">
           <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>
-          <input id="search" type="search" placeholder="Ім’я, телефон або товар" aria-label="Пошук заявок" maxlength="80">
+          <input id="search" type="search" placeholder="Ім’я, телефон, товар або ТТН" aria-label="Пошук за ім’ям, телефоном, товаром або ТТН" title="Введіть повну ТТН або її останні 4 цифри" maxlength="80">
         </label>
         <button id="add" class="primary">+ Нова заявка</button>
       </div>
@@ -1226,6 +1251,10 @@ html{scrollbar-gutter:stable}
     </section>
   </section>
   <div id="orders">
+  <div id="calls-bar" hidden>
+    <button type="button" id="calls-toggle" aria-controls="calls-panel" aria-haspopup="dialog"></button>
+    <span id="calls-error" role="status"></span>
+    </div>
   <div id="retry-bar" hidden>
     <button class="secondary" type="button" id="retry-errors" title="Оновити ТТН з помилками">Оновити</button>
     <span id="retry-progress" role="status"></span>
@@ -1274,6 +1303,14 @@ html{scrollbar-gutter:stable}
       <button class="primary" id="ad-apply" disabled>Розподілити</button>
     </div>
   </form>
+</dialog>
+<dialog id="calls-panel" aria-labelledby="calls-title">
+  <div class="dialog-head"><h2 id="calls-title">Передзвонити</h2>
+    <button id="calls-close" type="button" class="ghost" aria-label="Закрити нагадування" autofocus>✕</button>
+  </div>
+  <p>Посилки чекають у відділенні щонайменше два дні. Натисніть номер, щоб зателефонувати.</p>
+  <div id="calls-message" role="alert"></div>
+  <div id="calls-list"></div>
 </dialog>
 <dialog id="date-dialog" aria-labelledby="date-title">
   <form id="date-form">
@@ -1433,6 +1470,12 @@ html{scrollbar-gutter:stable}
 <script type="module">// Shared by the server, the date-filtered report and the offline preview.
 export const leadPageSize=20;
 export const refusalFee=250;
+export function branchCalls(leads,today){
+  return leads.filter(l=>!l.reminded_at&&l.status==='completed'&&l.branch_since&&deliveryDetail(l)==='at_branch')
+    .map(l=>({...l,days:(Date.parse(today)-Date.parse(l.branch_since))/86400000}))
+    .filter(l=>l.days>=2)
+    .sort((a,b)=>b.days-a.days||a.id.localeCompare(b.id));
+}
 export const outcomes=['new','processing','pending','transit','received','cancelled','post_refused'];
 export const deliveryDetails=['on_way','at_branch','declined','unclaimed','other_return','review'];
 const unclaimed=/не забра(?:в|ла|ли|но)|незатребуван|неявк[аи] (?:одержувача|отримувача)|(?:закінчи(?:вся|лись)|минув|сплив|завершився|закінчення|спливу) (?:термін[у]?|строк[у]?) зберігання|(?:термін|строк) зберігання (?:закінчився|сплив|минув|вичерпано)/;
@@ -2191,6 +2234,7 @@ export function initAds({api,state,today,stamp,cash,escape,load}){
       else label='Відправлення отримано';
       const code=label==='У дорозі'?'5':label.startsWith('Прибуло')?'7':label.startsWith('Відправлення отримано')?'9':label.startsWith('Відмова')?'103':label.includes('зберігання')?'105':'102';
       const delivery=label?{ttn:String(20451618170000+i),delivery_status:label,delivery_code:code,checked_at:new Date(Math.min(now,date.getTime()+Math.min(age,8)*86400000)).toISOString()}:{};
+      if(delivery.delivery_code==='7')delivery.branch_since=new Date(todayUTC-(age-1)*86400000).toISOString().slice(0,10);
       leads.push({...delivery,id:'demo-'+i,source:'demo-'+index,landing,product,total,name,phone:'+380670000'+String(i).padStart(3,'0'),
         product_id:catalog[index].id,unit_cost:catalog[index].cost_price,sale_total:total,quantity,status,notes:'',utm:{},version:1,created_at:date.toISOString(),created_day:dayOf(date)});
     }
@@ -2255,6 +2299,15 @@ export function initAds({api,state,today,stamp,cash,escape,load}){
     if(url.pathname==='/api/tracking-interval'){
       if(method==='PUT')trackingMinutes=input.minutes;
       return response({minutes:trackingMinutes});
+    }
+    if(url.pathname==='/api/callbacks'){
+      const calls=branchCalls(leads,dayOf(new Date()));
+      if(method==='GET')return response({calls});
+      const lead=leads.find(l=>l.id===input.id&&l.ttn===input.ttn);
+      if(!lead)return response({message:'Статус посилки змінився.'},409);
+      lead.reminded_at=input.action==='done'?new Date().toISOString():null;
+      lead.snooze_until=input.action==='later'?new Date(Date.now()+7200000).toISOString():null;
+      return response({ok:true});
     }
     if(url.pathname==='/api/tracking-errors'){
       const pending=leads.filter(l=>l.status==='completed'&&l.ttn&&l.tracking_error);
@@ -2360,7 +2413,9 @@ export function initAds({api,state,today,stamp,cash,escape,load}){
       const filtered=leads.filter(l=>l.created_day>=p.get('from')&&l.created_day<=p.get('to')&&(!p.get('source')||l.source===p.get('source'))&&
         (p.get('hidePaid')!=='1'||!matchesOutcome(l,'closed'))&&
         (!p.get('outcome')||matchesOutcome(l,p.get('outcome')))&&
-        (!p.get('status')||l.status===p.get('status'))&&[l.name,l.phone,l.product,l.landing].join(' ').toLowerCase().includes(q));
+        (!p.get('status')||l.status===p.get('status'))&&
+        ([l.name,l.phone,l.product,l.landing].join(' ').toLowerCase().includes(q)||
+          (/^(?:\d{4}|\d{14})$/.test(q)&&l.ttn?.endsWith(q))));
       const offset=(Number(p.get('page')||1)-1)*leadPageSize;
       return response({leads:filtered.slice(offset,offset+leadPageSize).map(l=>({...l,history:buyerHistory(l,leads)})),total:filtered.length});
     }
@@ -2389,7 +2444,7 @@ export function initAds({api,state,today,stamp,cash,escape,load}){
       const l=leads.find(x=>x.id===url.pathname.split('/').at(-1));
       if(!l||l.version!==input.version)return response({message:'Оновіть заявку.'},409);
       if(('ttn' in input&&input.ttn!==l.ttn)||('product_id' in input&&input.product_id!==l.product_id))l.return_settled_at=null;
-      if('ttn' in input && input.ttn!==l.ttn)Object.assign(l,{dropper_paid_at:null,delivery_status:null,delivery_code:null,checked_at:null,tracking_error:null});
+      if('ttn' in input && input.ttn!==l.ttn)Object.assign(l,{branch_since:null,reminded_at:null,snooze_until:null,dropper_paid_at:null,delivery_status:null,delivery_code:null,checked_at:null,tracking_error:null});
       if('product_id' in input&&input.product_id!==l.product_id)l.return_fee=catalog.find(p=>p.id===input.product_id)?.return_fee??refusalFee;
       Object.assign(l,input,{version:l.version+1});return response({lead:l});
     }
@@ -2739,6 +2794,7 @@ siteList.addEventListener('click',e=>{
   if(button)manageSite(button.dataset.action,siteItems[Number(button.dataset.site)]);
 });
 function showLogin(){
+  callSequence++;clearTimeout(callTimer);seenCalls.clear();calls=[];$('#calls-bar').hidden=true;callsMarkup='';$('#calls-list').replaceChildren();toggleCalls(false);
   hideScreenHint();
   hideComment();
   recipientPopup.close();
@@ -2868,13 +2924,15 @@ const commentTip=['Коментар','Збережіть коментар у к�
 const settlementTip=['Погасити повернення','Коли дропер утримав гроші або ви повернули їх окремо, поставте галочку біля кожної відповідної відмови. Сума перейде в «Погашено». Щоб скасувати, натисніть галочку тричі. Заміна ТТН або товару скидає позначку.'];
 const historyTip=['Історія за телефоном','Під номером покупця видно, скільки посилок за попередніми заявками отримали, не забрали або відмовилися брати. Червона мітка попереджає про відмови й незабрані посилки. Інші повернення виділено окремо. Перед відправкою уточніть замовлення. Мітки не блокують дій. Історія охоплює всі лендінги й дати, незалежно від фільтрів.'];
 const quantityTip=['Кількість товару','Помаранчева мітка «2 шт.» біля назви означає, що в одній заявці замовили дві одиниці цього товару. Мітка показує точну кількість від двох штук. Перед відправкою звірте її з покупцем.'];
+const callTip=['Передзвонити','При вході CRM показує посилки, які чекають від двох календарних днів після першого підтвердження прибуття за київським часом. Натисніть номер для дзвінка. «Зроблено» назавжди прибирає нагадування для цієї ТТН. «Нагадати через 2 години» повертає його, якщо посилка ще чекає. Хрестик закриває вікно без змін. Відкрийте список знову кнопкою «Передзвонити» або телефоном біля ТТН. Фільтри не обмежують список.'];
 const screenTips={
   new:[
+    callTip,
     quantityTip,
     historyTip,
     ['Ручна перевірка','У новій заявці введіть повний номер покупця. CRM перевірить його до збереження. Відмова під час дзвінка не вважається відмовою на пошті.'],
     commentTip,
-    ['Пошук і створення','Заявки з підключених лендінгів з’являються автоматично. Шукайте за ім’ям, телефоном або товаром. Для замовлення з іншого джерела натисніть «Нова заявка».'],
+    ['Пошук і створення','Заявки з підключених лендінгів з’являються автоматично. Шукайте за ім’ям, телефоном, товаром або ТТН. Введіть повний номер ТТН або останні 4 цифри. Пошук враховує вибрані фільтри. Для замовлення з іншого джерела натисніть «Нова заявка».'],
     ['Контакти','Натисніть номер для дзвінка або значок поруч, щоб скопіювати його. Олівець відкриває картку з товаром, джерелом, рекламними мітками та коментарем.'],
     ['Дані отримувача','Покупець і отримувач можуть бути різними людьми. Виберіть населений пункт зі списку, потім знайдіть відділення за номером чи адресою. Зміна міста очищає відділення. Якщо довідник недоступний, введіть адресу вручну.'],
     ['Швидкий перегляд','Після збереження хоча б одного поля отримувача біля олівця з’явиться ⓘ. Натисніть ⓘ, щоб відкрити дані. Значок копіювання поруч із кожним значенням копіює лише його, телефон — без пробілів. Галочка підтверджує копіювання. Закрити вікно можна лише хрестиком ×.'],
@@ -2882,11 +2940,12 @@ const screenTips={
     ['Тестові заявки','Дія «Видалити як тестову» доступна для кожної збереженої заявки. Після підтвердження запис назавжди зникне зі списків і звітів. Повідомлення в Telegram залишиться.']
   ],
   completed:[
+    callTip,
     quantityTip,
     historyTip,
     settlementTip,
     commentTip,
-    ['Знайти замовлення','Шукайте за ім’ям, телефоном або товаром. У фільтрах оберіть дати надходження заявок, статус доставки чи виплати. «Усі» показує також замовлення без підтвердженого статусу.'],
+    ['Знайти замовлення','Шукайте за ім’ям, телефоном, товаром або ТТН. Введіть повний номер ТТН або останні 4 цифри. Пошук враховує вибрані фільтри. У фільтрах оберіть дати надходження заявок, статус доставки чи виплати. «Усі» показує також замовлення без підтвердженого статусу.'],
     ['Отримано','Увімкніть «Отримано», щоб бачити лише оплачені замовлення й погашені повернення. Зніміть галочку, щоб повернутися до решти замовлень. «Виплачено» вмикає галочку, а «Не виплачено», «У дорозі» та «Прибуло у відділення» вимикають її. Фільтр відмов працює в обох списках.'],
     ['Додати ТТН','Натисніть «Немає ТТН» або олівець. Введіть 14 цифр і збережіть. У картці можна перевірити статус вручну. Заміна номера скине позначку виплати.'],
     ['Доставка','«У дорозі» охоплює й створені накладні. «Прибуло у відділення» означає, що клієнт ще не забрав посилку. Продаж зараховується після підтвердження отримання.'],
@@ -2911,6 +2970,7 @@ const screenTips={
     ['Історія витрат','Натисніть годинник, щоб переглянути витрати товару за датами й зміни сум. Колонка «Витрати за весь час» охоплює всі дати. Реклама зменшує чистий прибуток.']
   ],
   analytics:[
+    callTip,
     ['Динаміка заявок','Висота стовпчика та число над ним показують усі заявки за датою надходження. Зелена частина показує, скільки з них мають статус «Замовив», навіть без ТТН. Якщо замовили 8 із 10, зеленим буде 80% стовпчика. Для дуже малої частки число стоїть під стовпчиком. За період понад 31 день заявки згруповано за кілька днів.'],
     ['Період','Зліва — минулий місяць, справа — поточний до сьогодні. Повторне натискання знімає вибір місяця. У фільтрі можна задати власні дати й статус. Заявки відбираються за датою надходження, реклама — за датою витрат.'],
     ['Виплачено й не виплачено','Вгорі показані всі отримані посилки за період незалежно від фільтра статусів. З галочкою — виплачено, без неї — не виплачено. Сума кожної групи дорівнює маржі її посилок до витрат на рекламу й повернення.'],
@@ -2938,13 +2998,14 @@ const screenTips={
     ['Резервна перевірка','Це частота додаткового оновлення даних у відкритій CRM. Вона не змінює розклад запитів до Нової пошти.']
   ],
   report:[
+    callTip,
     quantityTip,
     historyTip,
     settlementTip,
     commentTip,
     ['Борг дроперу','Після погашення посилка зникає зі списку боргів. Щоб скасувати погашення, відкрийте в аналітиці «Заявки» → «Відмови й повернення» і тричі натисніть галочку.'],
     ['Вибірка з аналітики','Тут зібрані заявки за вибраним результатом та періодом. Дата відповідає надходженню заявки. Лічильник показує кількість знайдених записів.'],
-    ['Перевірка заявки','Пошук працює за ім’ям, телефоном або товаром. Олівець відкриває картку з цінами, даними отримувача й ТТН.'],
+    ['Перевірка заявки','Пошук працює за ім’ям, телефоном, товаром або ТТН. Введіть повний номер ТТН або останні 4 цифри. Пошук враховує вибрані фільтри. Олівець відкриває картку з цінами, даними отримувача й ТТН.'],
     ['Після редагування','Якщо змінити статус, заявка може зникнути з цієї вибірки. Щоб переглянути оновлені підсумки, поверніться до «Аналітики».']
   ]
 };
@@ -3242,6 +3303,92 @@ function displayList(list,p,redraw){
   $('#page-label').textContent='Сторінка '+state.page+' із '+pages;
   $('#prev').disabled=state.page<=1;$('#next').disabled=state.page>=pages;
 }
+const callIcon='<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 3h4l2 5-3 3a16 16 0 0 0 6 6l3-3 5 2v4c0 1-1 2-2 2C10 21 3 14 2 5q0-2 2-2Z"/></svg>';
+let callsMarkup='',calls=[],callSequence=0,callBusy=false;
+const callsPanel=$('#calls-panel'),callsButton=$('#calls-toggle');
+let callTimer;
+const seenCalls=new Set();
+const callKey=l=>[l.id,l.ttn,l.branch_since,l.snooze_until].join('/');
+function toggleCalls(open){
+  if(!open){callsPanel.close();return;}
+  if(!calls.length)return;
+  if(!callsPanel.open)callsPanel.showModal();
+  calls.forEach(l=>seenCalls.add(callKey(l)));
+}
+callsButton.onclick=()=>toggleCalls(true);
+$('#calls-close').onclick=()=>toggleCalls(false);
+function waitLabel(n){
+  return n+' '+({one:'день',few:'дні',many:'днів'}[summaryPlural.select(n)]);
+}
+function drawCalls(){
+  const count=calls.length;
+  $('#calls-bar').hidden=!count&&!$('#calls-error').textContent;
+  callsButton.hidden=!count;
+  callsButton.innerHTML=callIcon+' Передзвонити <b>'+count+'</b>';
+  $('#calls-title').textContent='Передзвонити · '+count;
+  if(!count)toggleCalls(false);
+  const markup=calls.map(l=>'<div class="call-item" data-call="'+escape(l.id)+'"><div><strong>'+escape(l.name)+'</strong>'+
+    '<a href="tel:'+escape(l.phone)+'">'+escape(formatPhone(l.phone))+'</a></div>'+
+    '<div>'+escape(l.product)+'<small>ТТН '+escape(l.ttn)+'</small></div>'+
+    '<div><b class="wait-days urgent">'+waitLabel(l.days)+'</b><small>З '+stamp(l.branch_since)+(l.tracking_error?' · статус не оновлено':'')+'</small></div>'+
+    '<div class="call-actions"><button type="button" data-choice="done">Зроблено</button>'+
+    '<button type="button" class="secondary" data-choice="later">Нагадати через 2 години</button></div></div>').join('');
+  if(!callBusy&&callsMarkup!==markup)$('#calls-list').innerHTML=callsMarkup=markup;
+  for(const button of document.querySelectorAll('#rows [data-call-open]')){
+    const lead=calls.find(l=>l.id===button.dataset.callOpen);
+    button.hidden=!lead;
+    if(!lead)continue;
+    button.classList.add('urgent');
+    button.innerHTML=callIcon+waitLabel(lead.days);
+  }
+}
+async function refreshCalls(){
+  if(!state.loaded||callBusy)return;
+  const seq=++callSequence;
+  try{
+    const data=await api('/api/callbacks');
+    if(seq!==callSequence)return;
+    clearTimeout(callTimer);
+    const now=Date.now();
+    calls=data.calls.filter(l=>!(Date.parse(l.snooze_until)>now));
+    const next=Math.min(...data.calls.map(l=>Date.parse(l.snooze_until)).filter(t=>t>now));
+    if(Number.isFinite(next))callTimer=setTimeout(refreshCalls,next-now+100);
+    $('#calls-error').textContent=$('#calls-message').textContent='';
+    drawCalls();
+    if(calls.some(l=>!seenCalls.has(callKey(l)))&&!document.hidden){
+      if(callsPanel.open||!document.querySelector('dialog[open]'))toggleCalls(true);
+      else document.querySelector('dialog[open]').addEventListener('close',refreshCalls,{once:true});
+    }
+  }catch(e){
+    if(seq!==callSequence)return;
+    $('#calls-error').textContent=$('#calls-message').textContent='Нагадування недоступні. '+e.message;
+    drawCalls();
+  }
+}
+$('#calls-list').onclick=async e=>{
+  const button=e.target.closest('[data-choice]');
+  if(!button||callBusy)return;
+  const lead=calls.find(l=>l.id===button.closest('[data-call]').dataset.call);
+  if(!lead)return;
+  const seq=++callSequence;
+  callBusy=true;button.disabled=true;
+  try{
+    await api('/api/callbacks',{method:'PUT',body:JSON.stringify({id:lead.id,ttn:lead.ttn,branch_since:lead.branch_since,previous:lead.snooze_until??null,action:button.dataset.choice})});
+    if(seq===callSequence)calls=calls.filter(l=>l.id!==lead.id);
+  }catch(err){
+    if(seq===callSequence)$('#calls-message').textContent=err.message;
+    return;
+  }finally{callBusy=false;button.disabled=false;}
+  drawCalls();void refreshCalls();
+};
+$('#rows').addEventListener('click',e=>{
+  const button=e.target.closest('[data-call-open]');
+  if(!button)return;
+  toggleCalls(true);
+  const row=[...$('#calls-list').children].find(el=>el.dataset.call===button.dataset.callOpen);
+  row?.querySelector('a').focus();
+  row?.scrollIntoView({block:'center'});
+});
 const retryButton=$('#retry-errors'),retryProgress=$('#retry-progress');
 let retrySequence=0,retryTimer,retryRunning=false;
 async function refreshErrors(start=false){
@@ -3278,6 +3425,7 @@ async function refreshErrors(start=false){
 retryButton.onclick=()=>refreshErrors(true);
 async function load(){
   if(!state.loaded)return;
+  void refreshCalls();
   if(state.view==='checklist')checklistController?.refresh();
   syncing=true;
   clearTimeout(pending);pending=null;
@@ -3335,6 +3483,7 @@ async function load(){
     if(list){
       if(remember&&cache===lists)cache.set(status,{key,list});
       displayList(list,p,rowsChanged||!list.leads.length);
+      drawCalls();
     }else lastQuery=null;
     if(stats){
       ads.update(stats);
@@ -3359,7 +3508,7 @@ $('#login-form').addEventListener('submit',async e=>{
 });
 $('#logout').addEventListener('click',async()=>{try{await post('/api/logout',{});showLogin();}catch(e){$('#page-error').textContent=e.message;$('#page-error').hidden=false;}});
 const compactSearch=window.matchMedia('(max-width:450px)');
-function sizeSearchLabel(){ $('#search').placeholder=compactSearch.matches?'Пошук':'Ім’я, телефон або товар'; }
+function sizeSearchLabel(){ $('#search').placeholder=compactSearch.matches?'Пошук · ТТН':'Ім’я, телефон, товар або ТТН'; }
 compactSearch.addEventListener('change',sizeSearchLabel);
 sizeSearchLabel();
 showReceived.onchange=()=>{
@@ -3673,7 +3822,8 @@ function deliveryCell(l){
     else if(outcome==='transit')style='transit';
   }
   const note=status&&error?'<small class="stale">Не вдалося оновити</small>':'';
-  return start+'<span class="parcel '+style+'">'+escape(label)+'</span>'+note+'</td>';
+  const callback=deliveryDetail(l)==='at_branch'?'<button type="button" hidden data-call-open="'+escape(l.id)+'" title="Передзвонити покупцю" aria-label="Передзвонити — '+escape(l.name)+'"></button>':'';
+  return start+'<span class="parcel '+style+'">'+escape(label)+'</span>'+note+callback+'</td>';
 }
 function deliveryLine(l){
   if(!validTTN(l.ttn))return '';

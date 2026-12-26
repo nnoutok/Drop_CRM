@@ -1,6 +1,12 @@
 // Shared by the server, the date-filtered report and the offline preview.
 export const leadPageSize=20;
 export const refusalFee=250;
+export function branchCalls(leads,today){
+  return leads.filter(l=>!l.reminded_at&&l.status==='completed'&&l.branch_since&&deliveryDetail(l)==='at_branch')
+    .map(l=>({...l,days:(Date.parse(today)-Date.parse(l.branch_since))/86400000}))
+    .filter(l=>l.days>=2)
+    .sort((a,b)=>b.days-a.days||a.id.localeCompare(b.id));
+}
 export const outcomes=['new','processing','pending','transit','received','cancelled','post_refused'];
 export const deliveryDetails=['on_way','at_branch','declined','unclaimed','other_return','review'];
 const unclaimed=/не забра(?:в|ла|ли|но)|незатребуван|неявк[аи] (?:одержувача|отримувача)|(?:закінчи(?:вся|лись)|минув|сплив|завершився|закінчення|спливу) (?:термін[у]?|строк[у]?) зберігання|(?:термін|строк) зберігання (?:закінчився|сплив|минув|вичерпано)/;

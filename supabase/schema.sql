@@ -54,6 +54,9 @@ alter table public.landing_crm_leads
   add column if not exists delivery_status text,
   add column if not exists delivery_code text,
   add column if not exists checked_at timestamptz,
+  add column if not exists branch_since date,
+  add column if not exists snooze_until timestamptz,
+  add column if not exists reminded_at timestamptz,
   add column if not exists tracking_error text,
   add column if not exists next_check timestamptz;
 do $$
