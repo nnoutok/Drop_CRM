@@ -910,6 +910,146 @@ html{scrollbar-gutter:stable}
 .call-actions [data-choice=done]{background:#147449;color:white}
 @media(max-width:550px){.call-actions{grid-column:1/-1;grid-template-columns:auto 1fr}.call-item>div:nth-child(3){grid-column:1/-1;display:flex;align-items:center;gap:8px}}
 @media(max-width:850px){.call-item{grid-template-columns:1fr 1fr;font-size:14px}#calls-panel{padding:0 12px}}
+
+#mobile-tabs{display:none}
+@media screen and (max-width:760px){
+  html{scrollbar-gutter:auto;scroll-padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+  .wrap{padding:10px 10px calc(86px + env(safe-area-inset-bottom))}
+  #workspace>.sidebar{display:none}
+  #mobile-tabs{position:fixed;z-index:90;inset:auto 0 0;background:white;border-top:1px solid #dce3ee;box-shadow:0 -5px 16px #1f33550a;display:grid;grid-template-columns:1fr 1.28fr 1fr 1fr .74fr;padding:5px 4px calc(5px + env(safe-area-inset-bottom))}
+  #mobile-tabs button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;height:55px;border:0;background:none;color:#526079;font-size:clamp(10px,2.95vw,13px);font-weight:600;padding:0;border-radius:12px}
+  #mobile-tabs button[aria-current]{background:#eaf1ff;color:#184ec7}
+  #mobile-tabs svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;fill:none}
+  #mobile-count{position:absolute;top:1px;left:calc(50% + 5px);background:#ce343b;color:white;border:1px solid white;border-radius:16px;font:700 10px/16px system-ui;min-width:18px;padding:0 3px}
+  body:has(#mobile-menu[open]){overflow:hidden}
+  #mobile-menu{margin:auto auto 0;width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:10px 16px calc(12px + env(safe-area-inset-bottom));max-height:90dvh}
+  #mobile-menu .dialog-head{margin:0 0 4px}
+  #mobile-menu .dialog-head button{height:44px;width:44px}
+  #mobile-menu .sidebar{padding:0;border:0;box-shadow:none;min-height:0}
+  #mobile-menu :is(.side-head,#new-tab,#completed-tab,#ads-tab,#analytics-tab){display:none}
+  #mobile-menu #side-nav{display:grid}
+  #mobile-menu .session{display:flex}
+  #mobile-menu .session:has(#account[hidden]){display:none}
+  .demo{font-size:12px;padding:6px 10px;margin-bottom:8px}
+  #workspace .heading{gap:7px;margin:0 0 10px}
+  .heading h1{font-size:21px;line-height:1.15}
+  #screen-info{min-width:38px;min-height:40px}
+  #order-tools,#workspace .heading-tools{gap:6px}
+  #search,#pick-dates,#add{height:44px}
+  #pick-dates{width:44px}
+  #workspace .heading-tools:has(#received-toggle:not([hidden])){flex-wrap:nowrap}
+  #received-toggle{flex:0 0 auto;min-height:44px;font-size:13px;gap:5px}
+  #order-tools{min-width:0}
+  #add{white-space:nowrap}
+  .heading-tools:has(#pick-dates:not([hidden])) #add{font-size:0;padding:0;width:44px;flex:none}
+  .heading-tools:has(#pick-dates:not([hidden])) #add::before{content:'+';font:500 26px/1 system-ui}
+  #lead-list{padding:0;background:transparent;border:none;box-shadow:none}
+  #lead-list #rows{display:grid;gap:8px}
+  #lead-list #rows tr{background:white;border:1px solid #dce3ee;border-radius:15px;padding:11px 12px;grid-template-columns:minmax(0,1fr) minmax(95px,37%);gap:5px 6px;align-items:center}
+  #lead-list #rows td{overflow-wrap:anywhere;font-size:14px;line-height:1.32}
+  #lead-list #rows tr td:is(:first-child,:nth-child(2)){padding-right:0;grid-column:1}
+  #lead-list #rows td:first-child strong{font-size:16px}
+  #lead-list #rows .contact-phone{margin:0;font-size:14px;gap:2px;max-width:100%}
+  #rows .contact-phone a{white-space:nowrap}
+  #rows .copy-phone{flex:none}
+  #lead-list #rows td:nth-child(2) strong{font-weight:550;color:#38465d}
+  #lead-list #rows td.amount{grid-area:2/2;font-size:15px;white-space:normal}
+  #lead-list #rows td.amount small{font-size:12px;margin:1px 0;white-space:normal}
+  #lead-list #rows td:nth-child(4){grid-area:3/2;text-align:right;font-size:12px;color:var(--muted)}
+  #lead-list #rows .delivery{grid-area:3/1;gap:4px}
+  #lead-list #rows .delivery-label{display:none}
+  #rows .delivery .parcel{font-size:12px;padding:5px 7px}
+  #rows .delivery .add-ttn{min-height:42px}
+  #lead-list.with-delivery #rows td:nth-child(5){grid-area:1/2;align-self:start}
+  #lead-list #rows .row-actions{gap:5px}
+  #orders{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  #lead-list{flex:1 0 100%;min-width:0}
+  #calls-bar,#retry-bar{margin:0;min-width:0}
+  #calls-toggle,#retry-errors{font-size:13px;min-height:44px;padding:7px 9px}
+  #retry-bar.idle #retry-progress{display:none}
+  #retry-bar.idle #retry-errors::after{content:'ТТН';margin-left:4px}
+  #orders .empty{padding:24px 12px;background:white;border-radius:14px}
+  #rows [data-call-open]{min-height:40px}
+  #calls-panel .call-actions button{min-height:44px;border-radius:9px}
+  #calls-panel .call-actions{gap:6px}
+  #calls-panel .call-item{padding-block:12px}
+  #lead-list.with-delivery #rows .row-actions{flex-wrap:wrap;justify-content:flex-end}
+  #lead-list.with-delivery #rows tr:has(.row-actions button:nth-child(3),.return) td:nth-child(5){grid-area:4/1/5/3;justify-self:stretch}
+  #lead-list:not(.with-delivery) #rows td:nth-child(4){grid-area:1/2;align-self:start}
+  #lead-list:not(.with-delivery) #rows td:nth-child(5){grid-area:3/1/4/3}
+  #lead-list #rows .row-actions button[data-change]{min-width:90px;font-size:13px;padding:6px}
+  #lead-list #rows .row-actions button.return{flex:1 1 130px}
+  .pagination{margin-top:10px}
+  .pagination button{min-height:44px}
+  .catalog-tools{display:grid;grid-template-columns:1fr 1.25fr;gap:6px}
+  #find-product{order:0;grid-column:1/-1;width:100%}
+  #add-product{grid-column:1/-1}
+  #products tr{gap:9px 6px;padding:12px}
+  #products td[data-label]::before{margin-bottom:1px}
+  #products tr td:first-child{padding-bottom:8px}
+  #analytics .financials{gap:7px}
+  #analytics .financials .card{padding:11px;gap:4px;min-width:0;font-size:13px;border-radius:14px}
+  #analytics .financials small{font-size:12px;font-weight:500;line-height:1.3}
+  #analytics .financials strong{font-size:19px}
+  #analytics-months button{min-height:40px}
+  #ads .ad-tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px}
+  #ads :is(.ad-nav,.ad-actions){grid-column:1/-1}
+  #ads .ad-presets button{font-size:13px;padding:6px;min-height:38px}
+  #ad-period{padding:8px;font-size:13px;min-height:44px}
+  #ads .ad-summary{gap:7px}
+  #ads .ad-summary .card,#ads .ad-row{padding:11px}
+  #ads .ad-summary strong{font-size:19px}
+  #refresh-tools select{min-height:44px;width:125px;font-size:15px}
+  #refresh-tools{gap:6px}
+  dialog:not(#mobile-menu){max-height:94dvh}
+}
+
+@media screen and (max-width:760px){
+  .main-area:has(#orders:not([hidden]) .inbox){
+    font-family:system-ui,sans-serif;
+    .demo{background:none;border:0;color:#596982;margin:0 0 4px;padding:0 2px;font-size:11px}
+    .heading h1{letter-spacing:-.6px;font-size:22px}
+    .heading-text{gap:0 8px}
+    #search,#add{border-radius:12px}
+    #calls-bar{width:100%}
+    #calls-toggle{width:100%;justify-content:flex-start;gap:9px;border:1px solid #f1dcc6;background:#fff7ed;color:#904214;font-weight:600;padding-inline:13px}
+    #calls-toggle b{margin-left:auto;background:#ffe5cc;color:#92420e}
+    #calls-toggle::after{content:'';width:7px;height:7px;transform:rotate(45deg);border:solid currentColor;border-width:1.5px 1.5px 0 0;margin-right:3px}
+  }
+  #lead-list.inbox #rows{
+    gap:11px;
+    tr{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto auto auto auto auto;gap:0 8px;padding:13px;border:1px solid #e0e6ef;box-shadow:0 2px 5px #112d5406;border-radius:17px}
+    td:first-child,td:nth-child(5),.row-actions{display:contents}
+    td:first-child>strong{grid-area:1/1;font-size:16px;line-height:1.3;letter-spacing:-.25px;overflow-wrap:anywhere}
+    td:nth-child(4){grid-area:1/2;color:#68778b;font-size:12px;align-self:center}
+    .contact-phone{grid-area:2/1/3/3;justify-self:start;min-height:42px;font-size:14px;gap:3px}
+    .contact-phone a{color:#2058b5;font-weight:500}
+    .buyer-badges{grid-area:3/1/4/3;margin:0 0 8px}
+    .buyer-badges span{display:inline-flex;align-items:center;gap:6px;font-weight:600;padding:4px 8px;border-radius:20px}
+    .buyer-badges span::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+    .buyer-risk{background:#fff0ed;color:#b23128}
+    .row-actions :is(.edit-lead,.comment-info,.recipient-info){grid-area:2/2;justify-self:end;border:0;background:transparent;color:#50627d;width:40px;height:42px;min-height:42px;margin-right:-6px}
+    .row-actions :is(.edit-lead,.comment-info,.recipient-info) svg{width:19px;height:19px}
+    .row-actions .comment-info,.row-actions .recipient-info{margin-right:34px;color:#255cc1}
+    .row-actions .recipient-info:has(+.comment-info){margin-right:74px}
+    tr::before{content:'';grid-area:4/1/5/3;align-self:start;border-top:1px solid #edf0f5}
+    td:nth-child(2),td.amount{grid-row:4;align-self:stretch;display:flex;align-items:center;flex-wrap:wrap;gap:2px 5px;padding-block:10px}
+    td:nth-child(2){grid-column:1}
+    td:nth-child(2) strong{color:#36465e;font-weight:550;font-size:14px}
+    td.amount{grid-column:2;max-width:none;justify-content:center;align-items:flex-end;flex-direction:column;font-size:16px;font-weight:700;line-height:1.2}
+    td.amount small{font-size:12px;margin:0}
+    .row-actions button[data-change]{grid-row:5;display:flex;align-items:center;justify-content:center;gap:7px;font-size:14px;font-weight:650;border:0;border-radius:11px;min-height:44px}
+    .row-actions .finish{grid-column:1;background:#e0f5ea;color:#10623e}
+    .row-actions .decline{grid-column:2;background:#fff0f0;color:#ae2e38}
+    .row-actions button[data-change]::before{content:'';width:16px;height:16px;background:currentColor;clip-path:polygon(4% 51%,14% 41%,39% 66%,85% 17%,95% 27%,39% 86%)}
+    .row-actions button[data-change].decline::before{clip-path:polygon(16% 25%,25% 16%,50% 41%,75% 16%,84% 25%,59% 50%,84% 75%,75% 84%,50% 59%,25% 84%,16% 75%,41% 50%)}
+    .row-actions button:active{filter:brightness(.92)}
+  }
+}
+@media screen and (max-width:350px){
+  #lead-list.inbox #rows tr{padding:10px}
+  #lead-list.inbox #rows .contact-phone{font-size:13px;gap:0}
+}
 </style>
 <style id="checklist-styles">#checklist,#checklist *{box-sizing:border-box}
 #checklist [hidden]{display:none!important}
@@ -1035,6 +1175,18 @@ html{scrollbar-gutter:stable}
     </nav>
     <div class="session"><span id="account" hidden><span id="username-label"></span> <button id="logout" class="ghost">Вийти</button></span></div>
   </aside>
+  <nav id="mobile-tabs" aria-label="Швидкий доступ">
+    <button type="button" data-tab="new">Заявки<span id="mobile-count" hidden></span></button>
+    <button type="button" data-tab="completed">Замовлення</button>
+    <button type="button" data-tab="ads">Реклама</button>
+    <button type="button" data-tab="analytics">Аналітика</button>
+    <button type="button" id="mobile-more" aria-haspopup="dialog" aria-controls="mobile-menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Ще
+    </button>
+  </nav>
+  <dialog id="mobile-menu" aria-label="Інші розділи">
+    <div class="dialog-head"><h2>Ще</h2><button type="button" class="ghost" aria-label="Закрити меню" autofocus>✕</button></div>
+  </dialog>
   <div class="main-area">
   <div id="demo" class="demo" hidden>Демонстраційний режим · усі заявки вигадані, зміни тимчасові.</div>
   <div class="heading">
@@ -1081,7 +1233,7 @@ html{scrollbar-gutter:stable}
           <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>
           <input id="search" type="search" placeholder="Ім’я, телефон, товар або ТТН" aria-label="Пошук за ім’ям, телефоном, товаром або ТТН" title="Введіть повну ТТН або її останні 4 цифри" maxlength="80">
         </label>
-        <button id="add" class="primary">+ Нова заявка</button>
+        <button id="add" aria-label="Нова заявка" class="primary">+ Нова заявка</button>
       </div>
     </div>
     <div class="catalog-tools" hidden>
@@ -2929,10 +3081,12 @@ const historyTip=['Історія за телефоном','Під номеро�
 const quantityTip=['Кількість товару','Помаранчева мітка «2 шт.» біля назви означає, що в одній заявці замовили дві одиниці цього товару. Мітка показує точну кількість від двох штук. Перед відправкою звірте її з покупцем.'];
 const callTip=['Передзвонити','При вході CRM показує посилки, які чекають від двох календарних днів після першого підтвердження прибуття за київським часом. Натисніть номер для дзвінка. «Зроблено» назавжди прибирає нагадування для цієї ТТН. «Нагадати через 2 години» повертає його, якщо посилка ще чекає. Хрестик закриває вікно без змін. Відкрийте список знову кнопкою «Передзвонити» або телефоном біля ТТН. Фільтри не обмежують список.'];
 const screenTips={
+  mobile:['На телефоні','Переходьте між заявками, замовленнями, рекламою й аналітикою на нижній панелі. Цифра біля «Заявки» показує кількість нових заявок. У «Ще» відкриваються товари, чеклист і налаштування.'],
   new:[
     callTip,
     quantityTip,
     historyTip,
+    ['Картка на телефоні','Поруч із телефоном натисніть олівець для редагування. Якщо є дані отримувача або коментар, тут також з’являться ⓘ і значок повідомлення. Унизу картки виберіть «Замовив» або «Не замовив».'],
     ['Ручна перевірка','У новій заявці введіть повний номер покупця. CRM перевірить його до збереження. Відмова під час дзвінка не вважається відмовою на пошті.'],
     commentTip,
     ['Пошук і створення','Заявки з підключених лендінгів з’являються автоматично. Шукайте за ім’ям, телефоном, товаром або ТТН. Введіть повний номер ТТН або останні 4 цифри. Пошук враховує вибрані фільтри. Для замовлення з іншого джерела натисніть «Нова заявка».'],
@@ -2950,6 +3104,7 @@ const screenTips={
     commentTip,
     ['Знайти замовлення','Шукайте за ім’ям, телефоном, товаром або ТТН. Введіть повний номер ТТН або останні 4 цифри. Пошук враховує вибрані фільтри. У фільтрах оберіть дати надходження заявок, статус доставки чи виплати. «Усі» показує також замовлення без підтвердженого статусу.'],
     ['Отримано','Увімкніть «Отримано», щоб бачити лише оплачені замовлення й погашені повернення. Зніміть галочку, щоб повернутися до решти замовлень. «Виплачено» вмикає галочку, а «Не виплачено», «У дорозі» та «Прибуло у відділення» вимикають її. Фільтр відмов працює в обох списках.'],
+    ['Нова заявка','Для ручного створення заявки натисніть «+ Нова заявка». На вузькому екрані це кнопка «+» праворуч від пошуку.'],
     ['Додати ТТН','Натисніть «Немає ТТН» або олівець. Введіть 14 цифр і збережіть. У картці можна перевірити статус вручну. Заміна номера скине позначку виплати.'],
     ['Доставка','«У дорозі» охоплює й створені накладні. «Прибуло у відділення» означає, що клієнт ще не забрав посилку. Продаж зараховується після підтвердження отримання.'],
     ['Відмови','Відмови, незабрані відправлення й повернення входять до одного фільтра. CRM віднімає вартість повернення один раз за посилку. Суперечливі статуси потребують перевірки.'],
@@ -3159,6 +3314,7 @@ function renderRows(leads){
   $('#delivery-column').hidden=!completed;
   $('#delivery-column').previousElementSibling.textContent=['completed','received','paid','unmarked'].includes(state.queue)?'Оплачено':'Дії';
   $('#lead-list').classList.toggle('with-delivery',completed);
+  $('#lead-list').classList.toggle('inbox',state.queue==='new'&&!fromReport);
   $('#rows').innerHTML=leads.map(l=>{
     const date=new Date(l.created_at).toLocaleString('uk-UA',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
     const multiple=l.quantity>1;
@@ -3211,6 +3367,8 @@ function renderStats(all){
   const counts={new:0,completed:0};
   for(const row of all)if(Object.hasOwn(counts,row.status))counts[row.status]+=Number(row.total);
   $('#m-new').textContent=counts.new;
+  $('#mobile-count').hidden=!counts.new;
+  $('#mobile-count').textContent=counts.new>99?'99+':counts.new;
   $('#m-completed').textContent=counts.completed;
   const report=summarize(all,ads.rows());
   state.grouped=report.products;
@@ -3417,6 +3575,7 @@ async function refreshErrors(start=false){
     retryButton.hidden=!result.total;
     retryButton.disabled=retryRunning;
     retryButton.textContent=retryRunning?'Оновлюємо…':'Оновити';
+    $('#retry-bar').classList.toggle('idle',!retryRunning&&!finished);
     retryButton.title='Оновити ТТН з помилками ('+result.total+')';
     retryProgress.textContent=retryRunning?'Перевірено '+result.done+' з '+result.total:
       finished?(result.total?'Залишилося з помилками — '+result.total:'Усі ТТН оновлено.'):'За всі дати й сторінки';
@@ -3526,8 +3685,8 @@ showReceived.onchange=()=>{
   selectQueue(state.queue);
 };
 let timer;$('#search').addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(()=>{state.page=1;load();},250);});
-$('#prev').addEventListener('click',()=>{if(state.page>1){state.page--;load();}});
-$('#next').addEventListener('click',()=>{if(state.page*leadPageSize<state.total){state.page++;load();}});
+$('#prev').addEventListener('click',()=>{if(state.page>1){state.page--;load();if(phoneLayout.matches)window.scrollTo(0,0);}});
+$('#next').addEventListener('click',()=>{if(state.page*leadPageSize<state.total){state.page++;load();if(phoneLayout.matches)window.scrollTo(0,0);}});
 const dialog=$('#lead-dialog'),form=$('#lead-form'),f=form.elements;
 const cash=n=>n==null?'—':Number(n).toLocaleString('uk-UA')+' грн';
 const tone=n=>n==null?'':n<0?'negative':'positive';
@@ -3536,8 +3695,35 @@ const diff=(total,cost,n)=>total==null||cost==null||!n?null:total-cost*n;
 const productById=id=>state.products.find(p=>p.id===id);
 const productDialog=$('#product-dialog'),productForm=$('#product-form'),pf=productForm.elements;
 const side=$('.sidebar');
+const phoneLayout=matchMedia('(max-width:760px)');
+const mobileMenu=$('#mobile-menu'),mobileTabs=$('#mobile-tabs');
+for(const tab of mobileTabs.querySelectorAll('[data-tab]')){
+  const target=$('#'+tab.dataset.tab+'-tab');
+  tab.prepend(target.querySelector('svg').cloneNode(true));
+  tab.onclick=()=>target.click();
+}
+function closeMobileMenu(){
+  if(!mobileMenu.open)return;
+  mobileMenu.close();
+  mobileTabs.before(side);
+}
+$('#mobile-more').onclick=()=>{
+  mobileMenu.append(side);
+  mobileMenu.showModal();
+};
+mobileMenu.querySelector('button').onclick=closeMobileMenu;
+mobileMenu.oncancel=e=>{e.preventDefault();closeMobileMenu();};
+mobileMenu.onclick=e=>{
+  if(e.target===mobileMenu&&e.clientY<mobileMenu.getBoundingClientRect().top)closeMobileMenu();
+};
+phoneLayout.onchange=()=>{
+  closeMobileMenu();
+  delete screenHint.dataset.screen;
+  if(state.loaded)selectView(state.view);
+};
 let checklistController=null;
 function menu(open){
+  if(!open)closeMobileMenu();
   side.classList.toggle('expanded',open);
   $('#menu-toggle').setAttribute('aria-expanded',String(open));
 }
@@ -3565,9 +3751,16 @@ function selectView(view){
     screenHint.dataset.screen=tipKey;
     screenHint.dataset.title=title;
     screenInfo.setAttribute('aria-label','Як працює розділ «'+title+'»');
-    screenHint.innerHTML='<strong>'+escape(title)+'</strong>'+(screenTips[tipKey]||screenTips.report)
+    const tips=screenTips[tipKey]||screenTips.report;
+    screenHint.innerHTML='<strong>'+escape(title)+'</strong>'+(phoneLayout.matches?[screenTips.mobile,...tips]:tips)
       .map(([label,description])=>'<p><b>'+escape(label)+'</b>'+escape(description)+'</p>').join('');
     screenHint.scrollTop=0;
+  }
+  const selected=orders?(fromReport?'analytics':state.queue):view;
+  const activeTab=mobileTabs.querySelector('[data-tab="'+selected+'"]')||$('#mobile-more');
+  for(const tab of mobileTabs.querySelectorAll('button')){
+    if(tab===activeTab)tab.setAttribute('aria-current','page');
+    else tab.removeAttribute('aria-current');
   }
   for(const button of document.querySelectorAll('[data-view]')){
     const active=button.dataset.view===(orders?(fromReport?'analytics':state.queue):view);
