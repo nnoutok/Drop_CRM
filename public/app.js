@@ -435,7 +435,10 @@ async function copyValue(button,source,text){
     button.textContent='✓';
     button.title='Скопійовано';
   }catch{
-    window.getSelection().selectAllChildren(source);
+    const selection=window.getSelection(),node=source.firstChild;
+    const start=node?.nodeType===Node.TEXT_NODE?node.data.indexOf(text):-1;
+    if(start>=0)selection.setBaseAndExtent(node,start,node,start+text.length);
+    else selection.selectAllChildren(source);
     button.textContent='!';
     button.title='Скопіюйте виділений текст вручну';
   }
@@ -481,7 +484,7 @@ const screenTips={
     ['Пошук і створення','Заявки з підключених лендінгів з’являються автоматично. Шукайте за ім’ям, телефоном, товаром або ТТН. Введіть повний номер ТТН або останні 4 цифри. Пошук враховує вибрані фільтри. Для замовлення з іншого джерела натисніть «Нова заявка».'],
     ['Контакти','Натисніть номер для дзвінка або значок поруч, щоб скопіювати його. Олівець відкриває картку з товаром, джерелом, рекламними мітками та коментарем.'],
     ['Дані отримувача','Покупець і отримувач можуть бути різними людьми. Виберіть населений пункт зі списку, потім знайдіть відділення за номером чи адресою. Зміна міста очищає відділення. Якщо довідник недоступний, введіть адресу вручну.'],
-    ['Швидкий перегляд','Після збереження хоча б одного поля отримувача біля олівця з’явиться ⓘ. Натисніть ⓘ, щоб відкрити дані. Значок копіювання поруч із кожним значенням копіює лише його, телефон — без пробілів. Галочка підтверджує копіювання. Закрити вікно можна лише хрестиком ×.'],
+    ['Швидкий перегляд','Натисніть ⓘ біля олівця, щоб переглянути збережені дані отримувача. Значок копіювання біля міста копіює лише назву населеного пункту без позначки типу, району й області. Повна адреса залишається в картці. Телефон копіюється без пробілів. Галочка підтверджує копіювання. Закрийте вікно хрестиком ×.'],
     ['Після дзвінка','«Замовив» переносить заявку в «Замовлення». «Не замовив» залишає її в аналітиці без витрат на повернення. Якщо рішення ще немає, виберіть у картці «У роботі».'],
     ['Тестові заявки','Дія «Видалити як тестову» доступна для кожної збереженої заявки. Після підтвердження запис назавжди зникне зі списків і звітів. Повідомлення в Telegram залишиться.']
   ],
@@ -623,6 +626,11 @@ window.addEventListener('resize',()=>{
   recipientPopup.style.top=Math.max(10,Math.min(box.top,innerHeight-box.height-10))+'px';
 });
 document.body.append(recipientPopup);
+function settlementName(address){
+  const first=address.split(/[,;(]/,1)[0].trim();
+  const name=first.replace(/^(?:селище\s+міського\s+типу|населений\s+пункт|місто|село|селище|хутір|смт|с-ще|сщ|м|с)(?:\.\s*|\s+)/iu,'').trim();
+  return name||first||address;
+}
 function showRecipient(button){
   const lead=state.leads.find(l=>l.id===button.dataset.recipient);
   if(!lead)return;
@@ -643,10 +651,11 @@ function showRecipient(button){
     label.textContent=labels[i];
     value.textContent=key==='recipient_phone'?formatPhone(text):text;
     copy.type='button';
-    copy.title='Копіювати — '+labels[i];
+    const copied=key==='recipient_city'?settlementName(text):key==='recipient_phone'?text.replace(/\s/g,''):text;
+    copy.title=key==='recipient_city'?'Копіювати назву — '+copied:'Копіювати — '+labels[i];
     copy.setAttribute('aria-label',copy.title);
     copy.innerHTML=copyIcon;
-    copy.onclick=()=>copyValue(copy,value,key==='recipient_phone'?text.replace(/\s/g,''):text);
+    copy.onclick=()=>copyValue(copy,value,copied);
     row.append(value,copy);
     recipientPopup.append(label,row);
   });
