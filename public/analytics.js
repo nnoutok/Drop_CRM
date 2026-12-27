@@ -70,6 +70,7 @@ export function buyerHistory(lead,orders){
   return counts;
 }
 export function matchesOutcome(lead,filter){
+  if(filter==='warehouse')return lead.status==='completed'&&!lead.ttn;
   if(filter==='closed')return matchesOutcome(lead,'paid')||matchesOutcome(lead,'settled');
   if(filter==='settled'||filter==='outstanding')return outcomeFor(lead)==='post_refused'&&(lead.return_fee??refusalFee)>0&&!!lead.return_settled_at===(filter==='settled');
   if(filter==='paid'||filter==='unmarked')return outcomeFor(lead)==='received'&&Boolean(lead.dropper_paid_at)===(filter==='paid');
@@ -84,10 +85,12 @@ export function addStats(groups,leads){
     const detail=deliveryDetail(lead);
     const outcome=deliveryGroups[detail]||detail;
     const return_fee=lead.return_fee??refusalFee;
-    const key=JSON.stringify([day,source,landing,status,outcome,detail,product_id,product,return_fee,outcome==='received'&&!!lead.dropper_paid_at,outcome==='post_refused'&&!!lead.return_settled_at]);
+    const warehouse=matchesOutcome(lead,'warehouse');
+    const key=JSON.stringify([day,source,landing,status,outcome,detail,product_id,product,return_fee,warehouse,outcome==='received'&&!!lead.dropper_paid_at,outcome==='post_refused'&&!!lead.return_settled_at]);
     let row=groups.get(key);
     if(!row){
       row={day,source,landing,status,outcome,detail,product_id,product,return_fee,total:0,units:0,sales:null,costs:null,profit:null,incomplete:0,missingSale:0};
+      if(warehouse)row.warehouse=true;
       groups.set(key,row);
     }
     row.total++;
@@ -104,15 +107,22 @@ export function addStats(groups,leads){
 }
 
 const returnCost=row=>row.total*(row.return_fee??refusalFee);
+function addMargin(group,row){
+  group.count+=row.total;
+  if(row.incomplete||row.profit==null)group.amount=null;
+  else if(group.amount!==null)group.amount+=row.profit;
+}
+export function warehouseSummary(rows){
+  const group={count:0,amount:0};
+  for(const row of rows)if(row.warehouse)addMargin(group,row);
+  return group;
+}
 export function payoutSummary(rows){
   const paid={count:0,amount:0},unpaid={count:0,amount:0};
   for(const row of rows){
     if(row.outcome!=='received')continue;
     // addStats groups received shipments separately by payment status.
-    const group=row.paid?paid:unpaid;
-    group.count+=row.total;
-    if(row.incomplete||row.profit==null)group.amount=null;
-    else if(group.amount!==null)group.amount+=row.profit;
+    addMargin(row.paid?paid:unpaid,row);
   }
   return {paid,unpaid};
 }

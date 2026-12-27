@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {createCrmServer} from '../server.mjs';
-import {addStats,deliveryDetail,outcomeFor,summarize,payoutSummary,returnBalance} from '../public/analytics.js';
+import {addStats,deliveryDetail,outcomeFor,summarize,payoutSummary,warehouseSummary,returnBalance} from '../public/analytics.js';
 import {supabaseStore} from '../lib/store.mjs';
 
 test('Виплати за отримані посилки залежать від галочки, реклама й повернення зменшують лише чистий прибуток',()=>{
@@ -228,4 +228,18 @@ test('two deductions settle independently without charging profit twice',()=>{
   check({outstanding:250,settled:250,net:9750,due:-250});
   returns[1].return_settled_at='2026-12-25';
   check({outstanding:0,settled:500,net:9500,due:0});
+});
+
+test('Маржа на складі враховує тільки підтверджені замовлення без ТТН',()=>{
+  const order={status:'completed',quantity:2,sale_total:2000,unit_cost:600};
+  const orders=[order,{...order,ttn:'20400000000000'},...['new','processing','cancelled','post_refused'].map(status=>({...order,status}))];
+  const rows=()=>[...addStats(new Map(),orders).values()];
+  assert.deepEqual(warehouseSummary(rows()),{count:1,amount:800});
+  const profit=summarize(rows()).money.profit;
+  order.ttn='20400000000001';
+  assert.deepEqual(warehouseSummary(rows()),{count:0,amount:0});
+  assert.equal(summarize(rows()).money.profit,profit);
+  order.ttn=null;
+  order.unit_cost=null;
+  assert.deepEqual(warehouseSummary(rows()),{count:1,amount:null});
 });

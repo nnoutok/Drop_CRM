@@ -375,6 +375,7 @@ test('Виплата дропера стосується отриманої по
   assert.equal(await count('paid'),1);
   const visible=()=>call('leads?scope=all&status=completed&hidePaid=1');
   assert.deepEqual((await visible()).leads.map(row=>row.id),[pending.id]);
+  assert.deepEqual((await call('leads?scope=all&outcome=warehouse')).leads.map(row=>row.id),[pending.id]);
   assert.deepEqual((await call('leads?scope=all&outcome=closed')).leads.map(row=>row.id),[lead.id]);
   assert.equal((await count('received&hidePaid=1')),0);
   assert.equal(await count('unmarked'),0);

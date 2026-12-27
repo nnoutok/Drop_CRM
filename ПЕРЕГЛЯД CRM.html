@@ -540,21 +540,38 @@ dialog label{grid-template-columns:minmax(0,1fr)}
 .heading:has(#analytics-months:not([hidden])) .heading-tools{align-self:flex-start}
 .title-row:has(#analytics-months:not([hidden])){flex-wrap:wrap;gap:8px 18px}
 #payout-summary{display:flex;gap:8px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
-#payout-summary span{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:46px;padding:6px 12px;border:1px solid #a6e1c5;border-radius:13px;background:#eef9f3;color:#116946}
+#payout-summary :is(span,button){display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:46px;padding:6px 12px;border:1px solid #a6e1c5;border-radius:13px;background:#eef9f3;color:#116946}
+#payout-summary button{background:#eff4ff;border-color:#c4d6fa;color:#224daa;font:inherit;text-align:left}
+#payout-summary button:hover{background:#e0ebff;border-color:#8aaaf0}
 #payout-summary span+span{background:#fff7ed;border-color:#fed2a4;color:#994607}
 #payout-summary b{font-size:17px}
 #payout-summary strong{border-left:1px solid currentColor;padding-left:10px;font-size:16px;white-space:nowrap}
+@media(min-width:1101px){
+  .title-row:has(#analytics-months:not([hidden])){column-gap:10px}
+  #payout-summary :is(span,button){padding-inline:8px;gap:6px}
+  #payout-summary strong{padding-left:6px;font-size:15px}
+  #payout-summary b{font-size:16px}
+  .title-row #analytics-months button{padding-inline:8px}
+}
+@media(min-width:1101px) and (max-width:1499px){
+  #payout-summary{font-size:13px;gap:5px}
+  #payout-summary :is(span,button){padding-inline:6px;gap:5px}
+  #payout-summary strong{font-size:14px;padding-left:5px}
+  .title-row:has(#analytics-months:not([hidden])) h1{font-size:28px}
+}
 @media(max-width:1100px){
-  #payout-summary span{display:grid;grid-template-columns:1fr auto;gap:2px 6px}
+  #payout-summary :is(span,button){display:grid;grid-template-columns:1fr auto;gap:2px 6px}
   #payout-summary strong{grid-column:1/-1;border:0;padding:0}
 }
 #analytics-months{display:flex;gap:3px;padding:3px;border:1px solid #dbe2ed;border-radius:13px;background:white}
 #analytics-months button{border:0;border-radius:10px;padding:8px 14px;background:transparent;color:#44516a;font-size:14px;font-weight:600;height:38px}
 #analytics-months button:hover{background:var(--soft);color:var(--blue)}
 #analytics-months button[aria-pressed=true]{background:var(--blue);color:white}
-@media(max-width:600px){
-  #payout-summary{grid-column:1/-1;font-size:13px;gap:6px}
-  #payout-summary span{flex:1;gap:2px 5px;min-height:40px;padding:6px 8px}
+@media(max-width:680px){
+  #payout-summary{grid-column:1/-1;font-size:13px;gap:6px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #payout-summary button{grid-column:1/-1;grid-template-columns:1fr auto auto;min-height:44px}
+  #payout-summary button strong{grid-column:auto;padding-left:8px;border-left:1px solid currentColor}
+  #payout-summary :is(span,button){flex:1;gap:2px 5px;min-height:40px;padding:6px 8px}
   #payout-summary strong{font-size:14px;white-space:normal;overflow-wrap:anywhere}
   #payout-summary b{font-size:15px}
   #analytics-months button{padding:8px;font-size:13px}
@@ -1201,9 +1218,10 @@ html{scrollbar-gutter:stable}
           <button type="button" data-month="previous"></button>
           <button type="button" data-month="current"></button>
         </div>
-        <div id="payout-summary" hidden role="group" aria-label="Виплати за отримані посилки за вибраний період" title="Маржа отриманих посилок із галочкою та без неї. Борг за повернення показано окремо.">
+        <div id="payout-summary" hidden role="group" aria-label="Виплати й маржа на складі за вибраний період" title="Маржа отриманих посилок із галочкою та без неї. Борг за повернення показано окремо.">
           <span>Виплачено <b id="summary-paid">—</b><strong id="summary-paid-amount">—</strong></span>
           <span>Не виплачено <b id="summary-unpaid">—</b><strong id="summary-unpaid-amount">—</strong></span>
+          <button type="button" data-report="warehouse" title="Відкрити замовлення без ТТН за вибраний період">Маржа на складі <b id="summary-warehouse">—</b><strong id="summary-warehouse-amount">—</strong></button>
         </div>
       </div>
       <div class="heading-info">
@@ -1691,6 +1709,7 @@ export function buyerHistory(lead,orders){
   return counts;
 }
 export function matchesOutcome(lead,filter){
+  if(filter==='warehouse')return lead.status==='completed'&&!lead.ttn;
   if(filter==='closed')return matchesOutcome(lead,'paid')||matchesOutcome(lead,'settled');
   if(filter==='settled'||filter==='outstanding')return outcomeFor(lead)==='post_refused'&&(lead.return_fee??refusalFee)>0&&!!lead.return_settled_at===(filter==='settled');
   if(filter==='paid'||filter==='unmarked')return outcomeFor(lead)==='received'&&Boolean(lead.dropper_paid_at)===(filter==='paid');
@@ -1705,10 +1724,12 @@ export function addStats(groups,leads){
     const detail=deliveryDetail(lead);
     const outcome=deliveryGroups[detail]||detail;
     const return_fee=lead.return_fee??refusalFee;
-    const key=JSON.stringify([day,source,landing,status,outcome,detail,product_id,product,return_fee,outcome==='received'&&!!lead.dropper_paid_at,outcome==='post_refused'&&!!lead.return_settled_at]);
+    const warehouse=matchesOutcome(lead,'warehouse');
+    const key=JSON.stringify([day,source,landing,status,outcome,detail,product_id,product,return_fee,warehouse,outcome==='received'&&!!lead.dropper_paid_at,outcome==='post_refused'&&!!lead.return_settled_at]);
     let row=groups.get(key);
     if(!row){
       row={day,source,landing,status,outcome,detail,product_id,product,return_fee,total:0,units:0,sales:null,costs:null,profit:null,incomplete:0,missingSale:0};
+      if(warehouse)row.warehouse=true;
       groups.set(key,row);
     }
     row.total++;
@@ -1725,15 +1746,22 @@ export function addStats(groups,leads){
 }
 
 const returnCost=row=>row.total*(row.return_fee??refusalFee);
+function addMargin(group,row){
+  group.count+=row.total;
+  if(row.incomplete||row.profit==null)group.amount=null;
+  else if(group.amount!==null)group.amount+=row.profit;
+}
+export function warehouseSummary(rows){
+  const group={count:0,amount:0};
+  for(const row of rows)if(row.warehouse)addMargin(group,row);
+  return group;
+}
 export function payoutSummary(rows){
   const paid={count:0,amount:0},unpaid={count:0,amount:0};
   for(const row of rows){
     if(row.outcome!=='received')continue;
     // addStats groups received shipments separately by payment status.
-    const group=row.paid?paid:unpaid;
-    group.count+=row.total;
-    if(row.incomplete||row.profit==null)group.amount=null;
-    else if(group.amount!==null)group.amount+=row.profit;
+    addMargin(row.paid?paid:unpaid,row);
   }
   return {paid,unpaid};
 }
@@ -2622,7 +2650,7 @@ const stamp=s=>s.split('-').reverse().join('.');
 let period={key:'all'},fromReport=false,statsRows=[],orderOutcome='',draftOutcome='',draftPreset=null;
 let analyticsOutcome='';
 const isPayoutFilter=key=>key==='paid'||key==='unmarked';
-const outcomeLabels={outstanding:'Повернення до погашення',settled:'Погашені повернення',paid:'Виплачено',unmarked:'Не виплачено',received:'Відправлення отримано',post_refused:'Відмова від отримання',declined:'Відмова від отримання',on_way:'У дорозі',at_branch:'Прибуло у відділення',unclaimed:'Не забрали',other_return:'Інші повернення',review:'Потребують перевірки'};
+const outcomeLabels={warehouse:'На складі без ТТН',outstanding:'Повернення до погашення',settled:'Погашені повернення',paid:'Виплачено',unmarked:'Не виплачено',received:'Відправлення отримано',post_refused:'Відмова від отримання',declined:'Відмова від отримання',on_way:'У дорозі',at_branch:'Прибуло у відділення',unclaimed:'Не забрали',other_return:'Інші повернення',review:'Потребують перевірки'};
 const showReceived=$('#show-received');
 const canFilterOutcome=()=>state.view==='orders'&&state.queue==='completed'&&!fromReport;
 const monthBar=$('#analytics-months');
@@ -3092,7 +3120,7 @@ const screenTips={
     ['Пошук і створення','Заявки з підключених лендінгів з’являються автоматично. Шукайте за ім’ям, телефоном, товаром або ТТН. Введіть повний номер ТТН або останні 4 цифри. Пошук враховує вибрані фільтри. Для замовлення з іншого джерела натисніть «Нова заявка».'],
     ['Контакти','Натисніть номер для дзвінка або значок поруч, щоб скопіювати його. Олівець відкриває картку з товаром, джерелом, рекламними мітками та коментарем.'],
     ['Дані отримувача','Покупець і отримувач можуть бути різними людьми. Виберіть населений пункт зі списку, потім знайдіть відділення за номером чи адресою. Зміна міста очищає відділення. Якщо довідник недоступний, введіть адресу вручну.'],
-    ['Швидкий перегляд','Натисніть ⓘ біля олівця, щоб переглянути збережені дані отримувача. Значок копіювання біля міста копіює лише назву населеного пункту без позначки типу, району й області. Повна адреса залишається в картці. Телефон копіюється без пробілів. Галочка підтверджує копіювання. Закрийте вікно хрестиком ×.'],
+    ['Швидкий перегляд','Натисніть ⓘ біля олівця, щоб переглянути ПІБ, телефон, місто й відділення отримувача. Значок копіювання біля міста копіює лише назву населеного пункту без позначки типу, району й області. Повна адреса залишається в картці. Телефон копіюється без пробілів. Галочка підтверджує копіювання. Закрийте вікно хрестиком ×.'],
     ['Після дзвінка','«Замовив» переносить заявку в «Замовлення». «Не замовив» залишає її в аналітиці без витрат на повернення. Якщо рішення ще немає, виберіть у картці «У роботі».'],
     ['Тестові заявки','Дія «Видалити як тестову» доступна для кожної збереженої заявки. Після підтвердження запис назавжди зникне зі списків і звітів. Повідомлення в Telegram залишиться.']
   ],
@@ -3105,7 +3133,7 @@ const screenTips={
     ['Знайти замовлення','Шукайте за ім’ям, телефоном, товаром або ТТН. Введіть повний номер ТТН або останні 4 цифри. Пошук враховує вибрані фільтри. У фільтрах оберіть дати надходження заявок, статус доставки чи виплати. «Усі» показує також замовлення без підтвердженого статусу.'],
     ['Отримано','Увімкніть «Отримано», щоб бачити лише оплачені замовлення й погашені повернення. Зніміть галочку, щоб повернутися до решти замовлень. «Виплачено» вмикає галочку, а «Не виплачено», «У дорозі» та «Прибуло у відділення» вимикають її. Фільтр відмов працює в обох списках.'],
     ['Нова заявка','Для ручного створення заявки натисніть «+ Нова заявка». На вузькому екрані це кнопка «+» праворуч від пошуку.'],
-    ['Додати ТТН','Натисніть «Немає ТТН» або олівець. Введіть 14 цифр і збережіть. У картці можна перевірити статус вручну. Заміна номера скине позначку виплати.'],
+    ['Додати ТТН','Натисніть «Немає ТТН» або олівець. Введіть 14 цифр і збережіть. У картці можна перевірити статус вручну. Після збереження ТТН замовлення зникне з «Маржі на складі». Заміна номера скине позначку виплати.'],
     ['Доставка','«У дорозі» охоплює й створені накладні. «Прибуло у відділення» означає, що клієнт ще не забрав посилку. Продаж зараховується після підтвердження отримання.'],
     ['Відмови','Відмови, незабрані відправлення й повернення входять до одного фільтра. CRM віднімає вартість повернення один раз за посилку. Суперечливі статуси потребують перевірки.'],
     ['Помилки оновлення','Сервер перевіряє активні ТТН за розкладом. Після підтвердженого отримання автоматичні перевірки припиняються. «Оновити» повторює перевірку ТТН із помилками по черзі.'],
@@ -3136,6 +3164,7 @@ const screenTips={
     ['Борг дроперу','Картка показує лише непогашені витрати за відмови й повернення за вибраний період незалежно від фільтра статусів. Натисніть суму й поставте галочку біля кожної посилки, за яку вже розрахувалися. Борг зменшиться, прибуток не зміниться. Усі повернення доступні через «Заявки» → «Відмови й повернення».'],
     ['Чистий прибуток','Маржа отриманих посилок мінус витрати на рекламу та повернення. Без фільтра статусів це сума обох груп виплат мінус ці витрати. Галочки не змінюють прибутку.'],
     ['Фільтри','Статус звужує вибір заявок у звіті. Реклама залишається за весь вибраний період. Щоб звірити прибуток із двома сумами виплат, скиньте фільтр статусу.'],
+    ['Маржа на складі','Кількість замовлень зі статусом «Замовив» без ТТН за вибраний період і їхня очікувана маржа. Від суми продажів віднімається закупівля всіх одиниць. Фільтр статусу на блок не впливає. Якщо бракує цін, замість суми буде «—». Натисніть блок, щоб додати ТТН. Ця маржа ще не входить у чистий прибуток.'],
     ['Маржа в процесі','Це очікувана маржа посилок у дорозі та у відділенні. До чистого прибутку вона потрапить після отримання. За відмову чи повернення віднімається один тариф за посилку.'],
     ['Результати заявок','Натисніть «Заявки», щоб побачити розподіл. Частки рахуються серед отриманих, у процесі, тих, хто не замовив, і відмов на пошті. Нові, у роботі й без підтвердження показані окремо.'],
     ['Деталі звіту','Натисніть показник, щоб перейти до відповідного списку. Графік показує надходження заявок, джерела групуються за назвою лендінгу, а таблиця внизу розкладає результат за товарами.']
@@ -3162,6 +3191,7 @@ const screenTips={
     settlementTip,
     commentTip,
     ['Борг дроперу','Після погашення посилка зникає зі списку боргів. Щоб скасувати погашення, відкрийте в аналітиці «Заявки» → «Відмови й повернення» і тричі натисніть галочку.'],
+    ['На складі без ТТН','У списку «Маржа на складі» натисніть «Немає ТТН», введіть 14 цифр і збережіть. Замовлення зникне з цього списку, а після підтвердження руху його маржа увійде в «Маржу в процесі».'],
     ['Вибірка з аналітики','Тут зібрані заявки за вибраним результатом та періодом. Дата відповідає надходженню заявки. Лічильник показує кількість знайдених записів.'],
     ['Перевірка заявки','Пошук працює за ім’ям, телефоном, товаром або ТТН. Введіть повний номер ТТН або останні 4 цифри. Пошук враховує вибрані фільтри. Олівець відкриває картку з цінами, даними отримувача й ТТН.'],
     ['Після редагування','Якщо змінити статус, заявка може зникнути з цієї вибірки. Щоб переглянути оновлені підсумки, поверніться до «Аналітики».']
@@ -3251,17 +3281,17 @@ function showRecipient(button){
   close.textContent='×';
   close.onclick=()=>recipientPopup.close();
   recipientPopup.replaceChildren(close);
-  const labels=['ПІБ','Місто отримувача','Телефон отримувача','Відділення Нової пошти'];
-  recipientFields.forEach((key,i)=>{
+  const labels={recipient_name:'ПІБ',recipient_phone:'Телефон отримувача',recipient_city:'Місто отримувача',recipient_branch:'Відділення Нової пошти'};
+  Object.entries(labels).forEach(([key,title])=>{
     const text=lead[key]?.trim();
     if(!text)return;
     const label=document.createElement('small'),row=document.createElement('div');
     const value=document.createElement('span'),copy=document.createElement('button');
-    label.textContent=labels[i];
+    label.textContent=title;
     value.textContent=key==='recipient_phone'?formatPhone(text):text;
     copy.type='button';
     const copied=key==='recipient_city'?settlementName(text):key==='recipient_phone'?text.replace(/\s/g,''):text;
-    copy.title=key==='recipient_city'?'Копіювати назву — '+copied:'Копіювати — '+labels[i];
+    copy.title=key==='recipient_city'?'Копіювати назву — '+copied:'Копіювати — '+title;
     copy.setAttribute('aria-label',copy.title);
     copy.innerHTML=copyIcon;
     copy.onclick=()=>copyValue(copy,value,copied);
@@ -3383,7 +3413,7 @@ function renderAnalytics(all,fullReport){
   const debt=returnBalance(periodRows,payouts).outstanding;
   $('#refusal-loss').textContent=cash(debt);
   $('#refusal-loss').className=debt?'negative':'';
-  for(const [key,group] of Object.entries(payouts)){
+  for(const [key,group] of Object.entries({...payouts,warehouse:warehouseSummary(periodRows)})){
     $('#summary-'+key).textContent=numbers.format(group.count);
     const amount=$('#summary-'+key+'-amount');
     amount.textContent=cash(group.amount);
