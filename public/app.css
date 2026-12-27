@@ -434,6 +434,8 @@ dialog label{grid-template-columns:minmax(0,1fr)}
 #recipient-popup button.copied{color:#137347;background:#eaf8f1}
 #recipient-popup .recipient-close{position:sticky;top:0;float:right;margin:-9px -10px 0 6px;font-size:23px;background:white;color:var(--muted)}
 #recipient-popup .recipient-close:hover{background:var(--soft);color:var(--ink)}
+#recipient-popup .recipient-copy-all{position:sticky;top:0;float:right;margin:-9px 0 0 6px}
+#recipient-popup div{clear:both}
 @media(pointer:coarse){#recipient-popup button{width:40px;height:40px}}
 @media(max-width:960px){
   #lead-list .row-actions :is(.edit-lead,.recipient-info,.comment-info){width:44px;height:44px;flex-basis:44px}

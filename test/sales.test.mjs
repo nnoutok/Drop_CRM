@@ -61,18 +61,42 @@ test('Відділення фільтруються за ідентифікат�
   await noKey(path,'GET',undefined,503);
 });
 
+test('Запасний пошук зберігає район, область і Ref після збою або порожньої відповіді',async t=>{
+  const ref='11111111-2222-3333-4444-555555555555';
+  let attempts=0;
+  const call=await crm(t,async(url,init)=>{
+    const {calledMethod,methodProperties}=JSON.parse(init.body);
+    if(calledMethod==='searchSettlements'){
+      if(!attempts++)throw Error('timeout');
+      return Response.json({success:true,data:[{Addresses:[]}]});
+    }
+    assert.equal(calledMethod,'getSettlements');
+    assert.equal(methodProperties.FindByString,'Королево');
+    return Response.json({success:true,data:[{Ref:ref,Description:'Королево',SettlementTypeDescription:'селище',
+      RegionsDescription:'Берегівський',AreaDescription:'Закарпатська'}]});
+  });
+  for(let i=0;i<2;i++){
+    assert.deepEqual(await call('settlements?q='+encodeURIComponent('Королево')),
+      {cities:['селище Королево, Берегівський р-н, Закарпатська обл.'],refs:[ref]});
+  }
+});
+
 test('Пошук населених пунктів відрізняє однойменні села й не передає ключ браузеру',async t=>{
   const names=['с. Іванівка, Чернігівська обл.','с. Іванівка, Одеська обл.'];
   let calls=0;
   const call=await crm(t,async(url,init)=>{
     calls++;
     const q=JSON.parse(init.body);
+    if(q.calledMethod==='getSettlements'){
+      assert.equal(q.methodProperties.FindByString,'Іван');
+      return Response.json({success:true,data:[]});
+    }
     assert.equal(q.calledMethod,'searchSettlements');
     assert.equal(q.modelName,'Address');
     assert.equal(q.methodProperties.CityName,'Іван');
     assert.equal(q.apiKey,'test-key-only');
     if(calls===2)return Response.json({success:true,data:[]});
-    if(calls===3)return Response.json({success:false,errors:[q.apiKey]});
+    if(calls===4)return Response.json({success:false,errors:[q.apiKey]});
     return Response.json({success:true,data:[{Addresses:[...names,names[0]].map(Present=>({Present,Ref:q.apiKey}))}]});
   });
   await call('settlements?q=a','GET',undefined,400);
@@ -80,7 +104,7 @@ test('Пошук населених пунктів відрізняє одной
   assert.deepEqual((await call(path)).cities,names);
   assert.deepEqual((await call(path)).cities,[]);
   await call(path,'GET',undefined,503);
-  assert.equal(calls,3);
+  assert.equal(calls,5);
   const noKey=await crm(t);
   await noKey(path,'GET',undefined,503);
 });
