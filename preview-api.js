@@ -216,7 +216,7 @@
         (p.get('hidePaid')!=='1'||!matchesOutcome(l,'closed'))&&
         (!p.get('outcome')||matchesOutcome(l,p.get('outcome')))&&
         (!p.get('status')||l.status===p.get('status'))&&
-        ([l.name,l.phone,l.product,l.landing].join(' ').toLowerCase().includes(q)||
+        ([l.name,l.phone,l.product,l.landing].join(' ').toLowerCase().includes(q)||l.recipient_name?.toLowerCase().includes(q)||
           (/^(?:\d{4}|\d{14})$/.test(q)&&l.ttn?.endsWith(q))));
       const offset=(Number(p.get('page')||1)-1)*leadPageSize;
       return response({leads:filtered.slice(offset,offset+leadPageSize).map(l=>({...l,history:buyerHistory(l,leads)})),total:filtered.length});
@@ -243,8 +243,12 @@
       return response({ok:true});
     }
     if(url.pathname.startsWith('/api/leads/')&&method==='PATCH'){
+      if('quantity' in input&&(!Number.isSafeInteger(input.quantity)||input.quantity<1||input.quantity>999))
+        return response({message:'Вкажіть цілу кількість від 1 до 999 шт.'},400);
       const l=leads.find(x=>x.id===url.pathname.split('/').at(-1));
       if(!l||l.version!==input.version)return response({message:'Оновіть заявку.'},409);
+      if('quantity' in input&&!('sale_total' in input)&&l.sale_total!=null)
+        input.sale_total=Math.round(l.sale_total*input.quantity/l.quantity);
       if(('ttn' in input&&input.ttn!==l.ttn)||('product_id' in input&&input.product_id!==l.product_id))l.return_settled_at=null;
       if('ttn' in input && input.ttn!==l.ttn)Object.assign(l,{branch_since:null,reminded_at:null,snooze_until:null,dropper_paid_at:null,delivery_status:null,delivery_code:null,checked_at:null,tracking_error:null});
       if('product_id' in input&&input.product_id!==l.product_id)l.return_fee=catalog.find(p=>p.id===input.product_id)?.return_fee??refusalFee;

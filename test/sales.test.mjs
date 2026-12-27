@@ -103,6 +103,11 @@ test('Отримувач зберігається окремо від покуп
   const edited=(await call(path,'PATCH',{...change,recipient_city:'Львів',recipient_branch:'',version:saved.version})).lead;
   assert.equal(edited.recipient_city,'Львів');
   assert.equal(edited.recipient_branch,'');
+  const search=async q=>call('leads?scope=all&status=completed&hidePaid=1&q='+encodeURIComponent(q));
+  await call(path,'PATCH',{...change,version:edited.version,recipient_name:'Кульчицька Антоніна'});
+  assert.equal((await search('Отримувач')).total,0);
+  assert.deepEqual((await search('кУЛЬЧИЦ')).leads.map(l=>l.id),[lead.id]);
+  assert.equal((await search('Кульчицька')).total,1);
 });
 
 test('Масове оновлення перевіряє лише помилкові ТТН по черзі на всіх сторінках і продовжує після збою',async t=>{
@@ -429,4 +434,26 @@ test('buyer history matches normalized phones across statuses and excludes curre
   assert.deepEqual(page.leads[0].history,{received:0,declined:1,unclaimed:0,other_return:0});
   assert.equal((await call('leads/'+old.id)).lead.history.declined,0);
   assert.equal((await call('buyer-history','POST',{phone:'0671234567'})).declined,1);
+});
+
+test('Менеджер змінює кількість в одній заявці, повтор лендінгу не скидає її',async t=>{
+  const call=await crm(t,undefined,false);
+  const payload={...landing(),total:2499};
+  const {id}=await call('intake','POST',payload);
+  const path='leads/'+id;
+  const edit={version:1,status:'completed',notes:'',unit_cost:1930};
+  for(const quantity of [0,-1,1.5,1000,null,'2'])await call(path,'PATCH',{...edit,quantity},400);
+  const {lead}=await call(path,'PATCH',{...edit,quantity:2});
+  assert.equal(lead.sale_total,4998);
+  assert.equal(margin(lead),1138);
+  assert.equal((await call('intake','POST',payload)).id,id);
+  assert.equal((await call(path)).lead.quantity,2);
+  const rows=(await call('stats?scope=all')).rows;
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].units,2);
+  assert.equal(rows[0].total,1);
+  assert.equal(rows[0].costs,3860);
+  const discounted=await call(path,'PATCH',{...edit,version:lead.version,quantity:3,sale_total:7200});
+  assert.equal(discounted.lead.sale_total,7200);
+  assert.equal(margin(discounted.lead),1410);
 });

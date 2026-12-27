@@ -472,7 +472,7 @@ screenInfo.innerHTML=infoIcon;
 const commentTip=['Коментар','Збережіть коментар у картці. Наведіть курсор на значок повідомлення ліворуч від олівця або торкніться його на телефоні. Після отримання посилки значок зникне, а текст залишиться в картці.'];
 const settlementTip=['Погасити повернення','Коли дропер утримав гроші або ви повернули їх окремо, поставте галочку біля кожної відповідної відмови. Сума перейде в «Погашено». Щоб скасувати, натисніть галочку тричі. Заміна ТТН або товару скидає позначку.'];
 const historyTip=['Історія за телефоном','Під номером покупця видно, скільки посилок за попередніми заявками отримали, не забрали або відмовилися брати. Червона мітка попереджає про відмови й незабрані посилки. Інші повернення виділено окремо. Перед відправкою уточніть замовлення. Мітки не блокують дій. Історія охоплює всі лендінги й дати, незалежно від фільтрів.'];
-const quantityTip=['Кількість товару','Помаранчева мітка «2 шт.» біля назви означає, що в одній заявці замовили дві одиниці цього товару. Мітка показує точну кількість від двох штук. Перед відправкою звірте її з покупцем.'];
+const quantityTip=['Кількість товару','Натисніть олівець і змініть «Шт.» від 1 до 999. CRM перерахує продаж за ціною одиниці в заявці, закупівлю та різницю. За потреби виправте «Продаж, разом» і натисніть «Зберегти». Від двох одиниць біля товару з’явиться помаранчева мітка. Заявка залишиться одна.'];
 const callTip=['Передзвонити','При вході CRM показує посилки, які чекають від двох календарних днів після першого підтвердження прибуття за київським часом. Натисніть номер для дзвінка. «Зроблено» назавжди прибирає нагадування для цієї ТТН. «Нагадати через 2 години» повертає його, якщо посилка ще чекає. Хрестик закриває вікно без змін. Відкрийте список знову кнопкою «Передзвонити» або телефоном біля ТТН. Фільтри не обмежують список.'];
 const screenTips={
   mobile:['На телефоні','Переходьте між заявками, замовленнями, рекламою й аналітикою на нижній панелі. Цифра біля «Заявки» показує кількість нових заявок. У «Ще» відкриваються товари, чеклист і налаштування.'],
@@ -483,7 +483,7 @@ const screenTips={
     ['Картка на телефоні','Поруч із телефоном натисніть олівець для редагування. Якщо є дані отримувача або коментар, тут також з’являться ⓘ і значок повідомлення. Унизу картки виберіть «Замовив» або «Не замовив».'],
     ['Ручна перевірка','У новій заявці введіть повний номер покупця. CRM перевірить його до збереження. Відмова під час дзвінка не вважається відмовою на пошті.'],
     commentTip,
-    ['Пошук і створення','Заявки з підключених лендінгів з’являються автоматично. Шукайте за ім’ям, телефоном, товаром або ТТН. Введіть повний номер ТТН або останні 4 цифри. Пошук враховує вибрані фільтри. Для замовлення з іншого джерела натисніть «Нова заявка».'],
+    ['Пошук і створення','Заявки з підключених лендінгів з’являються автоматично. Шукайте за ім’ям, телефоном, товаром або ТТН. Введіть прізвище або його частину. CRM перевірить контакт покупця й поле «ПІБ отримувача» без урахування регістру. Для ТТН введіть повний номер або останні 4 цифри. Пошук враховує вибрані фільтри. Для замовлення з іншого джерела натисніть «Нова заявка».'],
     ['Контакти','Натисніть номер для дзвінка або значок поруч, щоб скопіювати його. Олівець відкриває картку з товаром, джерелом, рекламними мітками та коментарем.'],
     ['Дані отримувача','Покупець і отримувач можуть бути різними людьми. Виберіть населений пункт зі списку, потім знайдіть відділення за номером чи адресою. Зміна міста очищає відділення. Якщо довідник недоступний, введіть адресу вручну.'],
     ['Швидкий перегляд','Натисніть ⓘ біля олівця, щоб переглянути ПІБ, телефон, місто й відділення отримувача. Значок копіювання біля міста копіює лише назву населеного пункту без позначки типу, району й області. Повна адреса залишається в картці. Телефон копіюється без пробілів. Галочка підтверджує копіювання. Закрийте вікно хрестиком ×.'],
@@ -496,7 +496,7 @@ const screenTips={
     historyTip,
     settlementTip,
     commentTip,
-    ['Знайти замовлення','Шукайте за ім’ям, телефоном, товаром або ТТН. Введіть повний номер ТТН або останні 4 цифри. Пошук враховує вибрані фільтри. У фільтрах оберіть дати надходження заявок, статус доставки чи виплати. «Усі» показує також замовлення без підтвердженого статусу.'],
+    ['Знайти замовлення','Шукайте за ім’ям, телефоном, товаром або ТТН. Введіть прізвище або його частину. CRM перевірить контакт покупця й поле «ПІБ отримувача» без урахування регістру. Для ТТН введіть повний номер або останні 4 цифри. Пошук враховує вибрані фільтри. У фільтрах оберіть дати надходження заявок, статус доставки чи виплати. «Усі» показує також замовлення без підтвердженого статусу.'],
     ['Отримано','Увімкніть «Отримано», щоб бачити лише оплачені замовлення й погашені повернення. Зніміть галочку, щоб повернутися до решти замовлень. «Виплачено» вмикає галочку, а «Не виплачено», «У дорозі» та «Прибуло у відділення» вимикають її. Фільтр відмов працює в обох списках.'],
     ['Нова заявка','Для ручного створення заявки натисніть «+ Нова заявка». На вузькому екрані це кнопка «+» праворуч від пошуку.'],
     ['Додати ТТН','Натисніть «Немає ТТН» або олівець. Введіть 14 цифр і збережіть. У картці можна перевірити статус вручну. Після збереження ТТН замовлення зникне з «Маржі на складі». Заміна номера скине позначку виплати.'],
@@ -560,7 +560,7 @@ const screenTips={
     ['Борг дроперу','Після погашення посилка зникає зі списку боргів. Щоб скасувати погашення, відкрийте в аналітиці «Заявки» → «Відмови й повернення» і тричі натисніть галочку.'],
     ['На складі без ТТН','В аналітиці натисніть «Маржа на складі» біля виплат. У списку натисніть «Немає ТТН», введіть 14 цифр і збережіть. Замовлення зникне з цього списку, а після підтвердження руху його маржа увійде в «Маржу в процесі».'],
     ['Вибірка з аналітики','Тут зібрані заявки за вибраним результатом та періодом. Дата відповідає надходженню заявки. Лічильник показує кількість знайдених записів.'],
-    ['Перевірка заявки','Пошук працює за ім’ям, телефоном, товаром або ТТН. Введіть повний номер ТТН або останні 4 цифри. Пошук враховує вибрані фільтри. Олівець відкриває картку з цінами, даними отримувача й ТТН.'],
+    ['Перевірка заявки','Пошук працює за ім’ям, телефоном, товаром або ТТН. Введіть прізвище або його частину. CRM перевірить контакт покупця й поле «ПІБ отримувача» без урахування регістру. Для ТТН введіть повний номер або останні 4 цифри. Пошук враховує вибрані фільтри. Олівець відкриває картку з цінами, даними отримувача й ТТН.'],
     ['Після редагування','Якщо змінити статус, заявка може зникнути з цієї вибірки. Щоб переглянути оновлені підсумки, поверніться до «Аналітики».']
   ]
 };
@@ -712,13 +712,17 @@ function renderRows(leads){
   $('#delivery-column').previousElementSibling.textContent=['completed','received','paid','unmarked'].includes(state.queue)?'Оплачено':'Дії';
   $('#lead-list').classList.toggle('with-delivery',completed);
   $('#lead-list').classList.toggle('inbox',state.queue==='new'&&!fromReport);
+  const term=$('#search').value.trim().toLocaleLowerCase('uk');
   $('#rows').innerHTML=leads.map(l=>{
+    const match=term&&l.recipient_name?.toLocaleLowerCase('uk').includes(term)&&l.recipient_name!==l.name;
+    const history=historyBadges(l.history);
+    const extra=match?'<div class="recipient-match"><small>Отримувач · '+escape(l.recipient_name)+'</small>'+history+'</div>':history;
     const date=new Date(l.created_at).toLocaleString('uk-UA',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
     const multiple=l.quantity>1;
     const quantity=multiple?'<span class="lead-quantity">'+escape(l.quantity)+' шт.</span>':'';
     const details=showLanding?'<small>'+escape(l.landing)+(multiple?'':' · 1 шт.')+'</small>':'';
     return '<tr><td><strong>'+escape(l.name)+'</strong><small class="contact-phone"><a data-number="'+escape(formatPhone(l.phone))+'" href="tel:'+escape(l.phone)+'">'+escape(formatPhone(l.phone))+'</a>'+
-      '<button type="button" class="copy-phone" title="Копіювати номер телефону" aria-label="Копіювати номер телефону">'+copyIcon+'</button></small>'+historyBadges(l.history)+'</td>'+
+      '<button type="button" class="copy-phone" title="Копіювати номер телефону" aria-label="Копіювати номер телефону">'+copyIcon+'</button></small>'+extra+'</td>'+
       '<td><strong>'+escape(productById(l.product_id)?.name||l.product)+'</strong>'+quantity+details+(completed?'':deliveryLine(l))+'</td>'+
       amountCell(l)+'<td>'+escape(date)+'</td>'+
       '<td><div class="row-actions">'+(completed?payoutControl(l):recipientControl(l))+commentControl(l)+'<button type="button" class="secondary edit-lead" data-id="'+escape(l.id)+'" title="Редагувати" '+
@@ -1073,7 +1077,7 @@ $('#login-form').addEventListener('submit',async e=>{
 });
 $('#logout').addEventListener('click',async()=>{try{await post('/api/logout',{});showLogin();}catch(e){$('#page-error').textContent=e.message;$('#page-error').hidden=false;}});
 const compactSearch=window.matchMedia('(max-width:450px)');
-function sizeSearchLabel(){ $('#search').placeholder=compactSearch.matches?'Пошук · ТТН':'Ім’я, телефон, товар або ТТН'; }
+function sizeSearchLabel(){ $('#search').placeholder=compactSearch.matches?'ПІБ, ТТН':'ПІБ, телефон, товар або ТТН'; }
 compactSearch.addEventListener('change',sizeSearchLabel);
 sizeSearchLabel();
 showReceived.onchange=()=>{
@@ -1664,7 +1668,16 @@ function showProductFields(){
   f.product.required=custom;f.product.disabled=!custom;
   $('#inline-product').hidden=!!f.product_id.value;
 }
+let saleBasis=null;
+function rememberSale(){
+  const quantity=Number(f.quantity.value),total=decimal(f.total);
+  saleBasis=quantity>0&&total!=null?{total,quantity}:null;
+}
 function calculateOrder(){
+  if(state.editing){
+    const summary=$('#lead-info [data-order-total]');
+    if(summary)summary.textContent=(f.quantity.value||'—')+' шт.'+(f.total.value===''?'':' · '+cash(decimal(f.total)));
+  }
   showDifference($('#order-profit'),decimal(f.total),decimal(f.unit_cost),Number(f.quantity.value));
 }
 function chooseProduct(){
@@ -1672,15 +1685,21 @@ function chooseProduct(){
   const p=productById(f.product_id.value);
   f.unit_cost.value=p?.cost_price??'';
   if(!state.editing || f.total.value==='')f.total.value=p?.sale_price!=null?p.sale_price*Number(f.quantity.value):'';
+  rememberSale();
   calculateOrder();
 }
 f.product_id.onchange=chooseProduct;
 f.quantity.oninput=()=>{
   const item=productById(f.product_id.value);
-  if(item?.sale_price!=null)f.total.value=item.sale_price*Number(f.quantity.value);
+  const quantity=Number(f.quantity.value);
+  if(f.quantity.validity.valid){
+    if(saleBasis)f.total.value=Math.round(saleBasis.total*quantity/saleBasis.quantity);
+    else if(item?.sale_price!=null)f.total.value=item.sale_price*quantity;
+  }
   calculateOrder();
 };
-f.total.oninput=f.unit_cost.oninput=calculateOrder;
+f.total.oninput=()=>{rememberSale();calculateOrder();};
+f.unit_cost.oninput=calculateOrder;
 function shipping(){
   const l=state.editing,ttn=f.ttn.value.replace(/[\s-]/g,'');
   const saved=!!ttn && l?.ttn===ttn;
@@ -1912,15 +1931,17 @@ function fillLead(lead){
   $('#delete-test-lead').hidden=!lead;
   $('#new-fields').hidden=Boolean(lead);$('#lead-info').hidden=!lead;$('#dialog-title').textContent=lead?'Картка заявки':'Нова заявка';
   if(lead){
-    $('#lead-info').textContent=lead.name+' · '+formatPhone(lead.phone)+'\n'+lead.product+'\n'+lead.landing+' · '+lead.quantity+' шт.'+(lead.sale_total==null?'':' · '+Number(lead.sale_total).toLocaleString('uk-UA')+' грн')+
-      (Object.keys(lead.utm||{}).length?'\nUTM: '+Object.entries(lead.utm).map(([k,v])=>k+'='+v).join(' · '):'')+(lead.details?'\n'+lead.details:'');
+    const summary=document.createElement('span');
+    summary.dataset.orderTotal='';
+    $('#lead-info').replaceChildren(lead.name+' · '+formatPhone(lead.phone)+'\n'+lead.product+'\n'+lead.landing+' · ',summary,
+      (Object.keys(lead.utm||{}).length?'\nUTM: '+Object.entries(lead.utm).map(([k,v])=>k+'='+v).join(' · '):'')+(lead.details?'\n'+lead.details:''));
     f.status.value=lead.status;f.notes.value=lead.notes;
   }
   for(const k of ['name','phone'])f[k].required=!lead;
-  f.quantity.disabled=!!lead;f.quantity.value=lead?.quantity??1;
+  f.quantity.value=lead?.quantity??1;
   f.total.value=lead?.sale_total??'';f.unit_cost.value=lead?.unit_cost??'';
   f.ttn.value=formatTTN(lead?.ttn||'');
-  fillProducts(lead?.product_id||'');calculateOrder();shipping();
+  fillProducts(lead?.product_id||'');rememberSale();calculateOrder();shipping();
 }
 function openLead(lead=null){
   fillLead(lead);
@@ -2078,7 +2099,7 @@ form.addEventListener('submit',async e=>{
   if(deleteTestLead.disabled){e.preventDefault();return;}
   e.preventDefault();const button=form.querySelector('button.primary');button.disabled=true;$('#form-error').textContent='';
   try{
-    const common={status:f.status.value,notes:f.notes.value,product_id:f.product_id.value||null,unit_cost:decimal(f.unit_cost),ttn:ttnDigits(f.ttn.value)};
+    const common={status:f.status.value,notes:f.notes.value,quantity:Number(f.quantity.value),product_id:f.product_id.value||null,unit_cost:decimal(f.unit_cost),ttn:ttnDigits(f.ttn.value)};
     for(const key of recipientFields)common[key]=f[key].value.trim();
     if(state.editing?.return_settled_at&&((state.editing.ttn||'')!==(common.ttn||'')||state.editing.product_id!==common.product_id)&&
       !confirm('Зміна ТТН або товару скине погашення повернення. Продовжити?'))return;
@@ -2086,7 +2107,7 @@ form.addEventListener('submit',async e=>{
       !confirm('Зміна ТТН зніме позначку про виплату дропера. Продовжити?'))return;
     let savedLead;
     if(state.editing)({lead:savedLead}=await api('/api/leads/'+state.editing.id,{method:'PATCH',body:JSON.stringify({...common,version:state.editing.version,sale_total:decimal(f.total)})}));
-    else await post('/api/leads',{...common,name:f.name.value,phone:f.phone.value,product:f.product.value,quantity:Number(f.quantity.value),total:decimal(f.total)});
+    else await post('/api/leads',{...common,name:f.name.value,phone:f.phone.value,product:f.product.value,total:decimal(f.total)});
     const created=!state.editing;
     const changed=!created && state.editing.status!==common.status;
     dialog.close();
