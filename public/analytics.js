@@ -126,6 +126,13 @@ export function payoutSummary(rows){
   }
   return {paid,unpaid};
 }
+export function fullMargin(rows){
+  const transit={count:0,amount:0};
+  for(const row of rows)if(row.outcome==='transit')addMargin(transit,row);
+  const groups={...payoutSummary(rows),transit,warehouse:warehouseSummary(rows)};
+  const values=Object.values(groups).map(group=>group.amount);
+  return {groups,total:values.includes(null)?null:values.reduce((sum,value)=>sum+value,0)};
+}
 export function returnBalance(rows,{paid,unpaid}){
   let settled=0,outstanding=0;
   for(const row of rows){
@@ -167,20 +174,23 @@ function addAmounts(a,row){
 }
 export function summarize(rows,ads=[]){
   const totals=Object.fromEntries(outcomes.map(key=>[key,0]));
-  const money=amounts(),products=new Map();
+  const money=amounts(),products=new Map(),productRows=new Map();
   for(const row of rows){
     totals[row.outcome]+=row.total;
-    if(!['received','transit','post_refused'].includes(row.outcome))continue;
+    if(!row.warehouse&&!['received','transit','post_refused'].includes(row.outcome))continue;
     const key=row.product_id||'free:'+row.product;
     if(!products.has(key))products.set(key,{...amounts(),id:row.product_id,name:row.product});
+    if(!productRows.has(key))productRows.set(key,[]);
+    productRows.get(key).push(row);
     addAmounts(money,row);
     addAmounts(products.get(key),row);
   }
+  for(const [key,items] of productRows)products.get(key).fullMargin=fullMargin(items).total;
   // Accumulate daily spend in kopiykas before converting to hryvnias.
   for(const {items} of ads){
     for(const [id,cents] of Object.entries(items)){
       if(!cents)continue;
-      if(!products.has(id))products.set(id,{...amounts(),id,name:'Видалений товар'});
+      if(!products.has(id))products.set(id,{...amounts(),id,fullMargin:0,name:'Видалений товар'});
       products.get(id).ads+=cents;
       money.ads+=cents;
     }

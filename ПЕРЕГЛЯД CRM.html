@@ -291,7 +291,7 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:14px}.two{display:grid;gri
     background:white;border-radius:3px;box-shadow:0 0 0 2px white,0 2px 7px #172b4d30;
   }
 }
-#sales-report .product-line{grid-template-columns:minmax(0,1.8fr) repeat(7,minmax(0,1fr))}
+#sales-report .product-line{grid-template-columns:minmax(0,1.8fr) repeat(5,minmax(0,1fr))}
 @media(max-width:1250px){
   #sales-report .product-line{grid-template-columns:repeat(3,minmax(0,1fr))}
   #sales-report .product-line>strong{grid-column:1/-1}
@@ -539,18 +539,15 @@ dialog label{grid-template-columns:minmax(0,1fr)}
 @media(max-width:600px){.screen-title{gap:5px}}
 .heading:has(#analytics-months:not([hidden])) .heading-tools{align-self:flex-start}
 .title-row:has(#analytics-months:not([hidden])){flex-wrap:wrap;gap:8px 18px}
-#payout-summary{display:flex;gap:8px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
-#payout-summary :is(span,button){display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:46px;padding:6px 12px;border:1px solid #a6e1c5;border-radius:13px;background:#eef9f3;color:#116946}
+#payout-summary{display:flex;gap:7px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+#payout-summary :is(span,button){display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:46px;padding:6px 8px;border:1px solid #a6e1c5;border-radius:13px;background:#eef9f3;color:#116946}
+#payout-summary span+span{background:#fff7ed;border-color:#fed2a4;color:#994607}
 #payout-summary button{background:#eff4ff;border-color:#c4d6fa;color:#224daa;font:inherit;text-align:left}
 #payout-summary button:hover{background:#e0ebff;border-color:#8aaaf0}
-#payout-summary span+span{background:#fff7ed;border-color:#fed2a4;color:#994607}
-#payout-summary b{font-size:17px}
-#payout-summary strong{border-left:1px solid currentColor;padding-left:10px;font-size:16px;white-space:nowrap}
+#payout-summary b{font-size:16px}
+#payout-summary strong{border-left:1px solid currentColor;padding-left:6px;font-size:15px;white-space:nowrap}
 @media(min-width:1101px){
   .title-row:has(#analytics-months:not([hidden])){column-gap:10px}
-  #payout-summary :is(span,button){padding-inline:8px;gap:6px}
-  #payout-summary strong{padding-left:6px;font-size:15px}
-  #payout-summary b{font-size:16px}
   .title-row #analytics-months button{padding-inline:8px}
 }
 @media(min-width:1101px) and (max-width:1499px){
@@ -569,11 +566,9 @@ dialog label{grid-template-columns:minmax(0,1fr)}
 #analytics-months button[aria-pressed=true]{background:var(--blue);color:white}
 @media(max-width:680px){
   #payout-summary{grid-column:1/-1;font-size:13px;gap:6px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-  #payout-summary button{grid-column:1/-1;grid-template-columns:1fr auto auto;min-height:44px}
+  #payout-summary button{grid-column:1/-1;grid-template-columns:1fr auto auto}
   #payout-summary button strong{grid-column:auto;padding-left:8px;border-left:1px solid currentColor}
-  #payout-summary :is(span,button){flex:1;gap:2px 5px;min-height:40px;padding:6px 8px}
   #payout-summary strong{font-size:14px;white-space:normal;overflow-wrap:anywhere}
-  #payout-summary b{font-size:15px}
   #analytics-months button{padding:8px;font-size:13px}
   .heading:has(#analytics-months:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px}
   .heading-text:has(#analytics-months:not([hidden])),.title-row:has(#analytics-months:not([hidden])){display:contents}
@@ -1218,10 +1213,10 @@ html{scrollbar-gutter:stable}
           <button type="button" data-month="previous"></button>
           <button type="button" data-month="current"></button>
         </div>
-        <div id="payout-summary" hidden role="group" aria-label="Виплати й маржа на складі за вибраний період" title="Маржа отриманих посилок із галочкою та без неї. Борг за повернення показано окремо.">
+        <div id="payout-summary" hidden role="group" aria-label="Виплати й маржа на складі за вибраний період">
           <span>Виплачено <b id="summary-paid">—</b><strong id="summary-paid-amount">—</strong></span>
           <span>Не виплачено <b id="summary-unpaid">—</b><strong id="summary-unpaid-amount">—</strong></span>
-          <button type="button" data-report="warehouse" title="Відкрити замовлення без ТТН за вибраний період">Маржа на складі <b id="summary-warehouse">—</b><strong id="summary-warehouse-amount">—</strong></button>
+          <button type="button" data-report="warehouse" title="Відкрити замовлення без ТТН">Маржа на складі <b id="summary-warehouse">—</b><strong id="summary-warehouse-amount">—</strong></button>
         </div>
       </div>
       <div class="heading-info">
@@ -1765,6 +1760,13 @@ export function payoutSummary(rows){
   }
   return {paid,unpaid};
 }
+export function fullMargin(rows){
+  const transit={count:0,amount:0};
+  for(const row of rows)if(row.outcome==='transit')addMargin(transit,row);
+  const groups={...payoutSummary(rows),transit,warehouse:warehouseSummary(rows)};
+  const values=Object.values(groups).map(group=>group.amount);
+  return {groups,total:values.includes(null)?null:values.reduce((sum,value)=>sum+value,0)};
+}
 export function returnBalance(rows,{paid,unpaid}){
   let settled=0,outstanding=0;
   for(const row of rows){
@@ -1806,20 +1808,23 @@ function addAmounts(a,row){
 }
 export function summarize(rows,ads=[]){
   const totals=Object.fromEntries(outcomes.map(key=>[key,0]));
-  const money=amounts(),products=new Map();
+  const money=amounts(),products=new Map(),productRows=new Map();
   for(const row of rows){
     totals[row.outcome]+=row.total;
-    if(!['received','transit','post_refused'].includes(row.outcome))continue;
+    if(!row.warehouse&&!['received','transit','post_refused'].includes(row.outcome))continue;
     const key=row.product_id||'free:'+row.product;
     if(!products.has(key))products.set(key,{...amounts(),id:row.product_id,name:row.product});
+    if(!productRows.has(key))productRows.set(key,[]);
+    productRows.get(key).push(row);
     addAmounts(money,row);
     addAmounts(products.get(key),row);
   }
+  for(const [key,items] of productRows)products.get(key).fullMargin=fullMargin(items).total;
   // Accumulate daily spend in kopiykas before converting to hryvnias.
   for(const {items} of ads){
     for(const [id,cents] of Object.entries(items)){
       if(!cents)continue;
-      if(!products.has(id))products.set(id,{...amounts(),id,name:'Видалений товар'});
+      if(!products.has(id))products.set(id,{...amounts(),id,fullMargin:0,name:'Видалений товар'});
       products.get(id).ads+=cents;
       money.ads+=cents;
     }
@@ -3159,12 +3164,13 @@ const screenTips={
     callTip,
     ['Динаміка заявок','Висота стовпчика та число над ним показують усі заявки за датою надходження. Зелена частина показує, скільки з них мають статус «Замовив», навіть без ТТН. Якщо замовили 8 із 10, зеленим буде 80% стовпчика. Для дуже малої частки число стоїть під стовпчиком. За період понад 31 день заявки згруповано за кілька днів.'],
     ['Період','Зліва — минулий місяць, справа — поточний до сьогодні. Повторне натискання знімає вибір місяця. У фільтрі можна задати власні дати й статус. Заявки відбираються за датою надходження, реклама — за датою витрат.'],
-    ['Виплачено й не виплачено','Вгорі показані всі отримані посилки за період незалежно від фільтра статусів. З галочкою — виплачено, без неї — не виплачено. Сума кожної групи дорівнює маржі її посилок до витрат на рекламу й повернення.'],
+    ['Повна маржа','У «Продажах за товарами» для кожного товару додаються виплачена й невиплачена маржа отриманих посилок, маржа в процесі та маржа на складі. Враховуються вибрані дати й статус. Реклама й повернення не віднімаються. Якщо бракує цін, замість суми буде «—».'],
+    ['Виплати','Угорі показано кількість і маржу отриманих посилок за період. З галочкою — виплачено, без неї — не виплачено. Фільтр статусу не змінює ці суми й маржу на складі.'],
     ['Як рахується маржа','Від суми продажу віднімається закупівля за штуку, помножена на кількість. Наприклад, 2 499 грн за одну штуку мінус 1 930 грн закупівлі дають 569 грн маржі.'],
     ['Борг дроперу','Картка показує лише непогашені витрати за відмови й повернення за вибраний період незалежно від фільтра статусів. Натисніть суму й поставте галочку біля кожної посилки, за яку вже розрахувалися. Борг зменшиться, прибуток не зміниться. Усі повернення доступні через «Заявки» → «Відмови й повернення».'],
     ['Чистий прибуток','Маржа отриманих посилок мінус витрати на рекламу та повернення. Без фільтра статусів це сума обох груп виплат мінус ці витрати. Галочки не змінюють прибутку.'],
-    ['Фільтри','Статус звужує вибір заявок у звіті. Реклама залишається за весь вибраний період. Щоб звірити прибуток із двома сумами виплат, скиньте фільтр статусу.'],
-    ['Маржа на складі','Кількість замовлень зі статусом «Замовив» без ТТН за вибраний період і їхня очікувана маржа. Від суми продажів віднімається закупівля всіх одиниць. Фільтр статусу на блок не впливає. Якщо бракує цін, замість суми буде «—». Натисніть блок, щоб додати ТТН. Ця маржа ще не входить у чистий прибуток.'],
+    ['Фільтри','Статус звужує вибір заявок у звіті. Реклама залишається за весь вибраний період. Для звірки з верхніми підсумками скиньте фільтр статусу.'],
+    ['Маржа на складі','Угорі натисніть «Маржа на складі», щоб відкрити замовлення зі статусом «Замовив» без ТТН. Після додавання номера вони зникнуть із цієї групи.'],
     ['Маржа в процесі','Це очікувана маржа посилок у дорозі та у відділенні. До чистого прибутку вона потрапить після отримання. За відмову чи повернення віднімається один тариф за посилку.'],
     ['Результати заявок','Натисніть «Заявки», щоб побачити розподіл. Частки рахуються серед отриманих, у процесі, тих, хто не замовив, і відмов на пошті. Нові, у роботі й без підтвердження показані окремо.'],
     ['Деталі звіту','Натисніть показник, щоб перейти до відповідного списку. Графік показує надходження заявок, джерела групуються за назвою лендінгу, а таблиця внизу розкладає результат за товарами.']
@@ -3191,7 +3197,7 @@ const screenTips={
     settlementTip,
     commentTip,
     ['Борг дроперу','Після погашення посилка зникає зі списку боргів. Щоб скасувати погашення, відкрийте в аналітиці «Заявки» → «Відмови й повернення» і тричі натисніть галочку.'],
-    ['На складі без ТТН','У списку «Маржа на складі» натисніть «Немає ТТН», введіть 14 цифр і збережіть. Замовлення зникне з цього списку, а після підтвердження руху його маржа увійде в «Маржу в процесі».'],
+    ['На складі без ТТН','В аналітиці натисніть «Маржа на складі» біля виплат. У списку натисніть «Немає ТТН», введіть 14 цифр і збережіть. Замовлення зникне з цього списку, а після підтвердження руху його маржа увійде в «Маржу в процесі».'],
     ['Вибірка з аналітики','Тут зібрані заявки за вибраним результатом та періодом. Дата відповідає надходженню заявки. Лічильник показує кількість знайдених записів.'],
     ['Перевірка заявки','Пошук працює за ім’ям, телефоном, товаром або ТТН. Введіть повний номер ТТН або останні 4 цифри. Пошук враховує вибрані фільтри. Олівець відкриває картку з цінами, даними отримувача й ТТН.'],
     ['Після редагування','Якщо змінити статус, заявка може зникнути з цієї вибірки. Щоб переглянути оновлені підсумки, поверніться до «Аналітики».']
@@ -4132,8 +4138,6 @@ function profitAmount(a){
   if(!a)return 0;
   return a.received&&a.incomplete===a.received&&!a.refusals?null:a.profit;
 }
-const receivedSales=a=>a.received&&!a.hasSales?null:a.sales;
-const receivedCosts=a=>a.received&&!a.hasCosts?null:a.costs;
 const inTransit=a=>a.transit&&a.transit===a.missingMargin?null:a.transitMargin;
 function financialStats(money,groups,reviewCount){
   $('#in-transit').textContent=cash(inTransit(money));
@@ -4149,9 +4153,8 @@ function financialStats(money,groups,reviewCount){
   $('#missing-cost').textContent=warnings.join(' ');
   $('#sales-report').innerHTML=[...groups.values()].sort((a,b)=>b.units-a.units||b.transitMargin-a.transitMargin).map(g=>
     '<div class="product-line"><strong>'+escape(productById(g.id)?.name||g.name)+'</strong>'+stat('Продано',g.units+' шт.')+
-    stat('Продажі',cash(receivedSales(g)))+stat('Маржа в процесі',cash(inTransit(g)))+
-    stat('Закупівля',cash(receivedCosts(g)))+stat('Втрати на пошті',g.loss?'−'+cash(g.loss):cash(0),g.loss?'negative':'')+
-    stat('Реклама',cash(ads.error?null:g.ads))+stat('Прибуток',cash(profitAmount(g)),tone(profitAmount(g)))+'</div>').join('')||'<p>Ще немає відправлень або відмов на пошті.</p>';
+    stat('Повна маржа',cash(g.fullMargin))+stat('Втрати на пошті',g.loss?'−'+cash(g.loss):cash(0),g.loss?'negative':'')+
+    stat('Реклама',cash(ads.error?null:g.ads))+stat('Прибуток',cash(profitAmount(g)),tone(profitAmount(g)))+'</div>').join('')||'<p>За вибраними умовами немає даних про товари.</p>';
 }
 $('#find-product').oninput=renderCatalog;
 const mergeDialog=$('#merge-dialog'),mergeForm=$('#merge-form');

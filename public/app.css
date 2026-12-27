@@ -284,7 +284,7 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:14px}.two{display:grid;gri
     background:white;border-radius:3px;box-shadow:0 0 0 2px white,0 2px 7px #172b4d30;
   }
 }
-#sales-report .product-line{grid-template-columns:minmax(0,1.8fr) repeat(7,minmax(0,1fr))}
+#sales-report .product-line{grid-template-columns:minmax(0,1.8fr) repeat(5,minmax(0,1fr))}
 @media(max-width:1250px){
   #sales-report .product-line{grid-template-columns:repeat(3,minmax(0,1fr))}
   #sales-report .product-line>strong{grid-column:1/-1}
@@ -532,18 +532,15 @@ dialog label{grid-template-columns:minmax(0,1fr)}
 @media(max-width:600px){.screen-title{gap:5px}}
 .heading:has(#analytics-months:not([hidden])) .heading-tools{align-self:flex-start}
 .title-row:has(#analytics-months:not([hidden])){flex-wrap:wrap;gap:8px 18px}
-#payout-summary{display:flex;gap:8px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
-#payout-summary :is(span,button){display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:46px;padding:6px 12px;border:1px solid #a6e1c5;border-radius:13px;background:#eef9f3;color:#116946}
+#payout-summary{display:flex;gap:7px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+#payout-summary :is(span,button){display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:46px;padding:6px 8px;border:1px solid #a6e1c5;border-radius:13px;background:#eef9f3;color:#116946}
+#payout-summary span+span{background:#fff7ed;border-color:#fed2a4;color:#994607}
 #payout-summary button{background:#eff4ff;border-color:#c4d6fa;color:#224daa;font:inherit;text-align:left}
 #payout-summary button:hover{background:#e0ebff;border-color:#8aaaf0}
-#payout-summary span+span{background:#fff7ed;border-color:#fed2a4;color:#994607}
-#payout-summary b{font-size:17px}
-#payout-summary strong{border-left:1px solid currentColor;padding-left:10px;font-size:16px;white-space:nowrap}
+#payout-summary b{font-size:16px}
+#payout-summary strong{border-left:1px solid currentColor;padding-left:6px;font-size:15px;white-space:nowrap}
 @media(min-width:1101px){
   .title-row:has(#analytics-months:not([hidden])){column-gap:10px}
-  #payout-summary :is(span,button){padding-inline:8px;gap:6px}
-  #payout-summary strong{padding-left:6px;font-size:15px}
-  #payout-summary b{font-size:16px}
   .title-row #analytics-months button{padding-inline:8px}
 }
 @media(min-width:1101px) and (max-width:1499px){
@@ -562,11 +559,9 @@ dialog label{grid-template-columns:minmax(0,1fr)}
 #analytics-months button[aria-pressed=true]{background:var(--blue);color:white}
 @media(max-width:680px){
   #payout-summary{grid-column:1/-1;font-size:13px;gap:6px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-  #payout-summary button{grid-column:1/-1;grid-template-columns:1fr auto auto;min-height:44px}
+  #payout-summary button{grid-column:1/-1;grid-template-columns:1fr auto auto}
   #payout-summary button strong{grid-column:auto;padding-left:8px;border-left:1px solid currentColor}
-  #payout-summary :is(span,button){flex:1;gap:2px 5px;min-height:40px;padding:6px 8px}
   #payout-summary strong{font-size:14px;white-space:normal;overflow-wrap:anywhere}
-  #payout-summary b{font-size:15px}
   #analytics-months button{padding:8px;font-size:13px}
   .heading:has(#analytics-months:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px}
   .heading-text:has(#analytics-months:not([hidden])),.title-row:has(#analytics-months:not([hidden])){display:contents}

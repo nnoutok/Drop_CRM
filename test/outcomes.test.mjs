@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {createCrmServer} from '../server.mjs';
-import {addStats,deliveryDetail,outcomeFor,summarize,payoutSummary,warehouseSummary,returnBalance} from '../public/analytics.js';
+import {addStats,deliveryDetail,outcomeFor,summarize,payoutSummary,warehouseSummary,fullMargin,returnBalance} from '../public/analytics.js';
 import {supabaseStore} from '../lib/store.mjs';
 
 test('Виплати за отримані посилки залежать від галочки, реклама й повернення зменшують лише чистий прибуток',()=>{
@@ -242,4 +242,33 @@ test('Маржа на складі враховує тільки підтвер�
   order.ttn=null;
   order.unit_cost=null;
   assert.deepEqual(warehouseSummary(rows()),{count:1,amount:null});
+});
+
+test('Повна маржа включає чотири групи рівно один раз',()=>{
+  const rows=[
+    {outcome:'received',paid:1,profit:4552},{outcome:'received',profit:9594},
+    {outcome:'transit',profit:2845},{outcome:'pending',warehouse:true,profit:569},
+    {outcome:'pending',profit:900},{outcome:'post_refused',profit:400},{outcome:'new',profit:800}
+  ].map(row=>({...row,total:1}));
+  assert.equal(fullMargin(rows).total,17560);
+  rows[1].paid=1;
+  assert.equal(fullMargin(rows).total,17560);
+  rows[2].incomplete=1;
+  assert.equal(fullMargin(rows).total,null);
+  assert.equal(fullMargin([]).total,0);
+});
+
+test('Повна маржа розділена за товарами, включно з товарами лише на складі',()=>{
+  const order={status:'completed',product_id:'a',quantity:2,sale_total:2000,unit_cost:600};
+  const rows=[...addStats(new Map(),[
+    order,{...order,ttn:'1',delivery_code:'9'},{...order,ttn:'2',delivery_code:'9',dropper_paid_at:'paid'},
+    {...order,ttn:'3',delivery_code:'5'},{...order,status:'post_refused',return_fee:250},
+    {...order,product_id:'b',quantity:1},{...order,product_id:'c',unit_cost:null}
+  ]).values()];
+  const {products}=summarize(rows,[{items:{a:10000}}]);
+  assert.equal(products.get('a').fullMargin,3200);
+  assert.equal(products.get('a').profit,1250);
+  assert.equal(products.get('b').fullMargin,1400);
+  assert.equal(products.get('b').profit,0);
+  assert.equal(products.get('c').fullMargin,null);
 });
