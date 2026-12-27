@@ -1,10 +1,10 @@
 import {readFile,writeFile} from 'node:fs/promises';
 const read=p=>readFile(new URL(p,import.meta.url),'utf8');
-const [html,css,app,preview,analytics,checklist,checkCss,ads]=await Promise.all([
-  'public/index.html','public/app.css','public/app.js','preview-api.js','public/analytics.js',
+const [html,css,app,preview,directory,analytics,checklist,checkCss,ads]=await Promise.all([
+  'public/index.html','public/app.css','public/app.js','preview-api.js','public/directory.js','public/analytics.js',
   'public/checklist.js','public/checklist.css','public/ads.js'
 ].map(read));
-const script=[analytics,checklist,ads,preview,app.replace(/^import .* from '\.\/(?:analytics|checklist|ads)\.js';$/gm,'')].join('\n');
+const script=[directory,analytics,checklist,ads,preview,app.replace(/^import .* from '\.\/(?:directory|analytics|checklist|ads)\.js';$/gm,'')].join('\n');
 const result=html.replace('<link rel="icon" href="/favicon.svg" type="image/svg+xml">','')
   .replace('<link rel="stylesheet" href="/app.css">',()=>'<style>'+css+'</style>')
   .replace('<link id="checklist-styles" rel="stylesheet" href="/checklist.css">',()=>'<style id="checklist-styles">'+checkCss+'</style>')

@@ -1635,7 +1635,37 @@ html{scrollbar-gutter:stable}
     <button type="button" class="primary" id="confirm-delete">Видалити</button>
   </div>
 </dialog>
-<script type="module">// Shared by the server, the date-filtered report and the offline preview.
+<script type="module">const settlementId=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+
+export function cityOptions(rows){
+  const names=new Map();
+  for(const row of rows){
+    const name=row?.Present?.trim();
+    if(!name||name.length>120)continue;
+    const ref=settlementId.test(row.Ref)?row.Ref:null;
+    names.set(name,names.has(name)&&names.get(name)!==ref?null:ref);
+  }
+  return {cities:[...names.keys()].slice(0,20),refs:[...names.values()].slice(0,20)};
+}
+export function branchProperties(ref,term){
+  const properties={SettlementRef:ref};
+  if(term)properties[/^\d+$/.test(term)?'WarehouseId':'FindByString']=term;
+  return properties;
+}
+export function branchOptions(rows,properties){
+  const {SettlementRef:ref,WarehouseId:term}=properties;
+  const names=new Set();
+  for(const row of rows){
+    if(row?.SettlementRef&&row.SettlementRef.toLowerCase()!==ref.toLowerCase())continue;
+    if(properties.WarehouseId&&String(row?.Number)!==term)continue;
+    const name=row?.Description?.trim();
+    if(name&&name.length<=180)names.add(name);
+    if(names.size===20)break;
+  }
+  return [...names];
+}
+
+// Shared by the server, the date-filtered report and the offline preview.
 export const leadPageSize=20;
 export const refusalFee=250;
 export function branchCalls(leads,today){
@@ -2647,6 +2677,7 @@ export function initAds({api,state,today,stamp,cash,escape,load}){
 
 
 
+
 (() => {
 'use strict';
 const $=s=>document.querySelector(s);
@@ -3121,7 +3152,7 @@ const settlementTip=['Погасити повернення','Коли дроп�
 const historyTip=['Історія за телефоном','Під номером покупця видно, скільки посилок за попередніми заявками отримали, не забрали або відмовилися брати. Червона мітка попереджає про відмови й незабрані посилки. Інші повернення виділено окремо. Перед відправкою уточніть замовлення. Мітки не блокують дій. Історія охоплює всі лендінги й дати, незалежно від фільтрів.'];
 const quantityTip=['Кількість товару','Натисніть олівець і змініть «Шт.» від 1 до 999. CRM перерахує продаж за ціною одиниці в заявці, закупівлю та різницю. За потреби виправте «Продаж, разом» і натисніть «Зберегти». Від двох одиниць біля товару з’явиться помаранчева мітка. Заявка залишиться одна.'];
 const callTip=['Передзвонити','При вході CRM показує посилки, які чекають від двох календарних днів після першого підтвердження прибуття за київським часом. Натисніть номер для дзвінка. «Зроблено» назавжди прибирає нагадування для цієї ТТН. «Нагадати через 2 години» повертає його, якщо посилка ще чекає. Хрестик закриває вікно без змін. Відкрийте список знову кнопкою «Передзвонити» або телефоном біля ТТН. Фільтри не обмежують список.'];
-const recipientTip=['Дані отримувача','Покупець і отримувач можуть бути різними людьми. Введіть від двох літер назви міста чи села. Можна вставити «с. Іванівка, Одеська обл.» — пошук візьме назву до коми без «с.». Звірте район і область у списку. Якщо немає результатів, натисніть Enter для повтору або введіть адресу вручну. Виберіть населений пункт зі списку, потім знайдіть відділення за номером чи адресою. Зміна міста очищає відділення.'];
+const recipientTip=['Дані отримувача','Покупець і отримувач можуть бути різними людьми. Введіть від двох літер назви міста чи села. Можна вставити «с. Іванівка, Одеська обл.» — пошук візьме назву до коми без «с.». Звірте район і область у списку. Якщо сервер не отримає відповіді, браузер автоматично повторить пошук міста або відділення напряму в Новій пошті. У демоверсії доступні лише приклади. Якщо немає результатів, натисніть Enter для повтору або введіть адресу вручну. Виберіть населений пункт зі списку, потім знайдіть відділення за номером чи адресою. Зміна міста очищає відділення.'];
 const screenTips={
   mobile:['На телефоні','Переходьте між заявками, замовленнями, рекламою й аналітикою на нижній панелі. Цифра біля «Заявки» показує кількість нових заявок. У «Ще» відкриваються товари, чеклист і налаштування.'],
   new:[
@@ -4501,13 +4532,39 @@ function directoryPicker(input,id,search,choose){
   dialog.addEventListener('close',close);
   return {close,lookup};
 }
+async function directoryLookup(path,query,signal,ref){
+  const params=new URLSearchParams(ref?{ref,q:query}:{q:query});
+  const timeout=AbortSignal.timeout(8500);
+  try{
+    return await api('/api/'+path+'?'+params,{signal:AbortSignal.any([signal,timeout])});
+  }catch(error){
+    if(signal.aborted||isPreview||state.demo||(!timeout.aborted&&![502,503,504].includes(error.status)))throw error;
+  }
+  // Only send directory fields to Nova Poshta. Never forward CRM headers or credentials.
+  const properties=ref?branchProperties(ref,query.replace(/^№\s*/,'')):{CityName:query};
+  try{
+    const response=await fetch('https://api.novaposhta.ua/v2.0/json/',{
+      method:'POST',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',
+      headers:{'Content-Type':'application/json'},signal:AbortSignal.any([signal,AbortSignal.timeout(5000)]),
+      body:JSON.stringify({apiKey:'',modelName:'Address',calledMethod:ref?'getWarehouses':'searchSettlements',
+        methodProperties:{Page:'1',Limit:'20',...properties}})
+    });
+    if(!response.ok)throw Error();
+    const result=await response.json();
+    if(!result.success||!Array.isArray(result.data))throw Error();
+    if(ref)return {branches:branchOptions(result.data,properties)};
+    return cityOptions(result.data.length?result.data[0].Addresses:[]);
+  }catch{
+    throw Error('Не вдалося отримати відповідь від Нової пошти через CRM і напряму.');
+  }
+}
 const cityCache=new Map();
 async function lookupCities(query,signal){
   query=settlementName(query).replace(/\s+/g,' ').replace(/[’ʼ`]/g,"'").replace(/[‑–—]/g,'-');
   if(query.length<2)throw Error('Введіть хоча б дві літери назви.');
   const key=query.toLowerCase(),cached=cityCache.get(key);
   if(cached?.expires>Date.now())return cached.cities;
-  const {cities,refs}=await api('/api/settlements?q='+encodeURIComponent(query),{signal});
+  const {cities,refs}=await directoryLookup('settlements',query,signal);
   if(!signal.aborted&&cities.length){
     cities.forEach((name,i)=>settlementRefs.set(name,refs?.[i]));
     if(cityCache.size>=100)cityCache.delete(cityCache.keys().next().value);
@@ -4532,7 +4589,7 @@ const branchPicker=directoryPicker(branch,'branch',async(query,signal)=>{
   }
   const ref=settlementRefs.get(name);
   if(!ref)throw Error('Для пошуку виберіть населений пункт зі списку.');
-  const {branches}=await api('/api/branches?'+new URLSearchParams({ref,q:query}),{signal});
+  const {branches}=await directoryLookup('branches',query,signal,ref);
   return branches;
 });
 branch.addEventListener('focus',()=>branchPicker.lookup('',0));

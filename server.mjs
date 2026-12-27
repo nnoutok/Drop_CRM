@@ -20,6 +20,7 @@ const files=new Map([
   ['/app.css',['public/app.css','text/css; charset=utf-8']],
   ['/checklist.css',['public/checklist.css','text/css; charset=utf-8']],
   ['/checklist.js',['public/checklist.js','text/javascript; charset=utf-8']],
+  ['/directory.js',['public/directory.js','text/javascript; charset=utf-8']],
   ['/app.js',['public/app.js','text/javascript; charset=utf-8']],
   ['/ads.js',['public/ads.js','text/javascript; charset=utf-8']],
   ['/analytics.js',['public/analytics.js','text/javascript; charset=utf-8']],
@@ -27,7 +28,7 @@ const files=new Map([
 ]);
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
   'X-Frame-Options':'DENY','Permissions-Policy':'camera=(), microphone=(), geolocation=()',
-  'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"};
+  'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.novaposhta.ua/v2.0/json/; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"};
 const digest=s=>createHash('sha256').update(String(s)).digest();
 const equal=(a,b)=>timingSafeEqual(digest(a),digest(b));
 function json(res,status,value){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(value));}
