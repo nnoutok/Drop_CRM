@@ -443,13 +443,13 @@
       <label>ПІБ отримувача<input name="recipient_name" maxlength="150" autocomplete="off"></label>
       <label>Місто отримувача<input name="recipient_city" maxlength="120" autocomplete="off" placeholder="Місто або село" role="combobox" aria-autocomplete="list" aria-controls="city-options" aria-expanded="false" aria-describedby="city-message"></label>
       <div id="city-results" hidden>
-        <div id="city-message" role="status"></div>
+        <div class="directory-status"><div id="city-message" role="status"></div><button id="city-retry" class="ghost" type="button" hidden>Повторити пошук</button></div>
         <div id="city-options" role="listbox" aria-label="Населені пункти Нової пошти"></div>
       </div>
       <label>Номер телефону отримувача<input name="recipient_phone" type="tel" maxlength="24" placeholder="+380…" autocomplete="off"></label>
       <label>Відділення Нової пошти<input name="recipient_branch" maxlength="180" placeholder="Номер або адреса" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="branch-options" aria-expanded="false" aria-describedby="branch-message"></label>
       <div id="branch-results" hidden>
-        <div id="branch-message" role="status"></div>
+        <div class="directory-status"><div id="branch-message" role="status"></div><button id="branch-retry" class="ghost" type="button" hidden>Повторити пошук</button></div>
         <div id="branch-options" role="listbox" aria-label="Відділення Нової пошти"></div>
       </div>
     </div>

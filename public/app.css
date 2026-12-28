@@ -171,7 +171,9 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:14px}.two{display:grid;gri
 .recipient-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .recipient-fields label,.recipient-fields input{min-width:0}
 :is(#city-results,#branch-results){grid-column:1/-1;min-width:0;border:1px solid #dbe2ed;border-radius:12px;overflow:hidden}
-:is(#city-message,#branch-message){padding:9px 12px;background:var(--soft);color:var(--muted);font-size:13px}
+.directory-status{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;padding:9px 12px;background:var(--soft)}
+:is(#city-message,#branch-message){flex:1;min-width:180px;color:var(--muted);font-size:13px;line-height:1.45}
+.directory-status button{padding:7px 0;font-size:13px;white-space:nowrap;color:var(--blue)}
 :is(#city-options,#branch-options){max-height:180px;overflow:auto;overscroll-behavior:contain}
 :is(#city-options,#branch-options) [role=option]{padding:12px;cursor:pointer;font-size:14px;line-height:1.4;border-top:1px solid #edf1f6}
 :is(#city-options,#branch-options) [role=option]:hover,:is(#city-options,#branch-options) [aria-selected=true]{color:var(--blue);background:#edf3ff}
@@ -457,9 +459,11 @@ dialog label{grid-template-columns:minmax(0,1fr)}
 .delivery .refused{background:#ffeded;color:#a32632}
 .delivery .warning{background:#fff3db;color:#885006}
 .delivery .stale{color:#885006}
-.delivery .add-ttn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 10px;min-height:38px;font-size:13px;font-weight:650;color:var(--blue);background:var(--soft);border:1px solid #cfddff;border-radius:10px;white-space:nowrap}
-.delivery .add-ttn:hover{background:#e0ebff;border-color:#9ab9fa}
-.delivery .add-ttn svg{width:15px;height:15px}
+.ttn-actions{display:inline-flex;align-items:center;flex-wrap:wrap;gap:8px;max-width:100%}
+.delivery :is(.add-ttn,.paste-ttn){display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 10px;min-height:38px;font-size:13px;font-weight:650;color:var(--blue);background:var(--soft);border:1px solid #cfddff;border-radius:10px;white-space:nowrap}
+.delivery :is(.add-ttn,.paste-ttn):hover{background:#e0ebff;border-color:#9ab9fa}
+.delivery :is(.add-ttn,.paste-ttn) svg{width:15px;height:15px}
+.delivery .paste-ttn{background:#fff}
 #quick-ttn{width:min(400px,calc(100% - 24px));padding-bottom:0}
 #quick-ttn-form{display:grid;gap:14px}
 #quick-ttn-order{font-size:14px;overflow-wrap:anywhere}
@@ -469,7 +473,7 @@ dialog label{grid-template-columns:minmax(0,1fr)}
 #quick-ttn input{font-size:18px;font-variant-numeric:tabular-nums}
 @media(max-width:600px){
   #quick-ttn{padding:16px 14px 0}
-  .delivery .add-ttn{min-height:44px}
+  .delivery :is(.add-ttn,.paste-ttn){min-height:44px}
 }
 @media(min-width:961px){
   #lead-list.with-delivery td:nth-child(5){width:1%}
@@ -966,7 +970,7 @@ html{scrollbar-gutter:stable}
   #lead-list #rows .delivery{grid-area:3/1;gap:4px}
   #lead-list #rows .delivery-label{display:none}
   #rows .delivery .parcel{font-size:12px;padding:5px 7px}
-  #rows .delivery .add-ttn{min-height:42px}
+  #rows .delivery :is(.add-ttn,.paste-ttn){min-height:42px}
   #lead-list.with-delivery #rows td:nth-child(5){grid-area:1/2;align-self:start}
   #lead-list #rows .row-actions{gap:5px}
   #orders{display:flex;flex-wrap:wrap;align-items:center;gap:8px}

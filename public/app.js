@@ -1,4 +1,4 @@
-import {cityOptions,branchOptions,branchProperties} from './directory.js';
+import {findCities,settlementName,settlementQuery,createDirectoryCache,branchOptions,branchProperties} from './directory.js';
 import {initAds} from './ads.js';
 import {leadPageSize,outcomeFor,deliveryDetail,deliveryGroups,refusalFee,summarize,payoutSummary,warehouseSummary,returnBalance} from './analytics.js';
 import {initChecklist} from './checklist.js';
@@ -476,7 +476,7 @@ const settlementTip=['Погасити повернення','Коли дроп�
 const historyTip=['Історія за телефоном','Під номером покупця видно, скільки посилок за попередніми заявками отримали, не забрали або відмовилися брати. Червона мітка попереджає про відмови й незабрані посилки. Інші повернення виділено окремо. Перед відправкою уточніть замовлення. Мітки не блокують дій. Історія охоплює всі лендінги й дати, незалежно від фільтрів.'];
 const quantityTip=['Кількість товару','Натисніть олівець і змініть «Шт.» від 1 до 999. CRM перерахує продаж за ціною одиниці в заявці, закупівлю та різницю. За потреби виправте «Продаж, разом» і натисніть «Зберегти». Від двох одиниць біля товару з’явиться помаранчева мітка. Заявка залишиться одна.'];
 const callTip=['Передзвонити','При вході CRM показує посилки, які чекають від двох календарних днів після першого підтвердження прибуття за київським часом. Натисніть номер для дзвінка. «Зроблено» назавжди прибирає нагадування для цієї ТТН. «Нагадати через 2 години» повертає його, якщо посилка ще чекає. Хрестик закриває вікно без змін. Відкрийте список знову кнопкою «Передзвонити» або телефоном біля ТТН. Фільтри не обмежують список.'];
-const recipientTip=['Дані отримувача','Покупець і отримувач можуть бути різними людьми. Введіть від двох літер назви міста чи села. Можна вставити «с. Іванівка, Одеська обл.» — пошук візьме назву до коми без «с.». Звірте район і область у списку. Якщо сервер не отримає відповіді, браузер автоматично повторить пошук міста або відділення напряму в Новій пошті. У демоверсії доступні лише приклади. Якщо немає результатів, натисніть Enter для повтору або введіть адресу вручну. Виберіть населений пункт зі списку, потім знайдіть відділення за номером чи адресою. Зміна міста очищає відділення.'];
+const recipientTip=['Дані отримувача','Покупець і отримувач можуть бути різними людьми. Введіть від двох літер міста чи села. Для «Камянець» CRM також перевірить «Кам’янець»; різні апострофи й тире розпізнаються однаково. Можна вставити «с. Іванівка, Одеська обл.» — пошук візьме назву без типу, району й області. Звірте область і район та виберіть результат мишею або стрілками й Enter. Потім знайдіть відділення за номером чи адресою. Зміна міста очищає попереднє відділення. Поверніться в поле міста, щоб знову відкрити підказки. Успішні результати міст і відділень запам’ятовуються на 5 хвилин. Якщо нічого не знайдено, скоротіть назву; якщо пошук недоступний, натисніть «Повторити пошук» або Enter. Можна ввести адресу вручну й зберегти. Якщо сервер не відповідає, CRM спробує звернутися до довідника напряму. У демоверсії є лише приклади, зокрема Кам’янець-Подільський, Королево та Київ.'];
 const screenTips={
   mobile:['На телефоні','Переходьте між заявками, замовленнями, рекламою й аналітикою на нижній панелі. Цифра біля «Заявки» показує кількість нових заявок. У «Ще» відкриваються товари, чеклист і налаштування.'],
   new:[
@@ -504,7 +504,7 @@ const screenTips={
     ['Знайти замовлення','Шукайте за ім’ям, телефоном, товаром або ТТН. Введіть прізвище або його частину. CRM перевірить контакт покупця й поле «ПІБ отримувача» без урахування регістру. Для ТТН введіть повний номер або останні 4 цифри. Пошук враховує вибрані фільтри. У фільтрах оберіть дати надходження заявок, статус доставки чи виплати. «Усі» показує також замовлення без підтвердженого статусу.'],
     ['Отримано','Увімкніть «Отримано», щоб бачити лише оплачені замовлення й погашені повернення. Зніміть галочку, щоб повернутися до решти замовлень. «Виплачено» вмикає галочку, а «Не виплачено», «У дорозі» та «Прибуло у відділення» вимикають її. Фільтр відмов працює в обох списках.'],
     ['Нова заявка','Для ручного створення заявки натисніть «+ Нова заявка». На вузькому екрані це кнопка «+» праворуч від пошуку.'],
-    ['Додати ТТН','Натисніть «Немає ТТН» або олівець. Введіть 14 цифр і збережіть. У картці можна перевірити статус вручну. Після збереження ТТН замовлення зникне з «Маржі на складі». Заміна номера скине позначку виплати.'],
+    ['Додати ТТН','Для замовлення без ТТН скопіюйте номер і натисніть «Вставити» поруч із «Немає ТТН». Відкриється коротке вікно з номером із буфера: перевірте замовлення й 14 цифр, потім натисніть «Зберегти ТТН». Пробіли та дефіси при вставленні прибираються. Якщо браузер не дає доступу до буфера, вставте номер у поле через Ctrl+V, ⌘V або меню «Вставити». «Немає ТТН» відкриває це вікно для ручного введення. Після збереження кнопки вставлення зникнуть, а замовлення зникне з «Маржі на складі». У картці можна перевірити статус вручну. Заміна номера скине позначку виплати.'],
     ['Доставка','«У дорозі» охоплює й створені накладні. «Прибуло у відділення» означає, що клієнт ще не забрав посилку. Продаж зараховується після підтвердження отримання.'],
     ['Відмови','Відмови, незабрані відправлення й повернення входять до одного фільтра. CRM віднімає вартість повернення один раз за посилку. Суперечливі статуси потребують перевірки.'],
     ['Помилки оновлення','Сервер перевіряє активні ТТН за розкладом. Після підтвердженого отримання автоматичні перевірки припиняються. «Оновити» повторює перевірку ТТН із помилками по черзі.'],
@@ -563,7 +563,7 @@ const screenTips={
     settlementTip,
     commentTip,
     ['Борг дроперу','Після погашення посилка зникає зі списку боргів. Щоб скасувати погашення, відкрийте в аналітиці «Заявки» → «Відмови й повернення» і тричі натисніть галочку.'],
-    ['На складі без ТТН','В аналітиці натисніть «Маржа на складі» біля виплат. У списку натисніть «Немає ТТН», введіть 14 цифр і збережіть. Замовлення зникне з цього списку, а після підтвердження руху його маржа увійде в «Маржу в процесі».'],
+    ['На складі без ТТН','В аналітиці натисніть «Маржа на складі» біля виплат. Для замовлення без накладної натисніть «Вставити» поруч із «Немає ТТН»: номер із буфера з’явиться в короткому вікні. Перевірте замовлення й 14 цифр, потім натисніть «Зберегти ТТН». Якщо доступу до буфера немає, скористайтеся Ctrl+V, ⌘V або меню поля. «Немає ТТН» відкриває ручне введення. Після збереження замовлення зникне з цього списку, а після підтвердження руху його маржа увійде в «Маржу в процесі».'],
     ['Вибірка з аналітики','Тут зібрані заявки за вибраним результатом та періодом. Дата відповідає надходженню заявки. Лічильник показує кількість знайдених записів.'],
     recipientTip,
     ['Перевірка заявки','Пошук працює за ім’ям, телефоном, товаром або ТТН. Введіть прізвище або його частину. CRM перевірить контакт покупця й поле «ПІБ отримувача» без урахування регістру. Для ТТН введіть повний номер або останні 4 цифри. Пошук враховує вибрані фільтри. Олівець відкриває картку з цінами, даними отримувача й ТТН.'],
@@ -638,11 +638,6 @@ window.addEventListener('resize',()=>{
   recipientPopup.style.top=Math.max(10,Math.min(box.top,innerHeight-box.height-10))+'px';
 });
 document.body.append(recipientPopup);
-function settlementName(address){
-  const first=address.split(/[,;(]/,1)[0].trim();
-  const name=first.replace(/^(?:селище\s+міського\s+типу|населений\s+пункт|місто|село|селище|хутір|смт|с-ще|сщ|м|с)(?:\.\s*|\s+)/iu,'').trim();
-  return name||first||address;
-}
 function recipientSummary(lead){
   const branch=lead.recipient_branch?.trim()||'';
   const number=branch.match(/(?:№\s*|^)(\d+)/u)?.[1];
@@ -1439,9 +1434,13 @@ window.addEventListener('blur',resetPayoutClicks);
 function deliveryCell(l){
   const start='<td class="delivery"><span class="delivery-label">Нова пошта</span>';
   if(!validTTN(l.ttn)){
-    return start+'<button type="button" class="add-ttn" data-ttn="'+escape(l.id)+'" aria-haspopup="dialog" aria-controls="quick-ttn" '+
+    const paste=l.status==='completed'?'<button type="button" class="paste-ttn" data-ttn="'+escape(l.id)+'" data-paste-ttn '+
+      'aria-haspopup="dialog" aria-controls="quick-ttn" aria-label="Вставити ТТН з буфера — '+escape(l.name)+'" title="Вставити ТТН з буфера">'+
+      '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+
+      '<rect x="8" y="3" width="8" height="4" rx="1"/><path d="M8 5H5v16h14V5h-3M9 12h6M9 16h6"/></svg>Вставити</button>':'';
+    return start+'<span class="ttn-actions"><button type="button" class="add-ttn" data-ttn="'+escape(l.id)+'" aria-haspopup="dialog" aria-controls="quick-ttn" '+
       'aria-label="Немає ТТН. Додати ТТН — '+escape(l.name)+'" title="Додати ТТН">'+
-      '<svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 2v12M2 8h12"/></svg>Немає ТТН</button></td>';
+      '<svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 2v12M2 8h12"/></svg>Немає ТТН</button>'+paste+'</span></td>';
   }
   const error=l.tracking_error,status=l.delivery_status;
   const label=status||(error?(error.startsWith('Номер не знайдено')?'ТТН не знайдено':'Не вдалося перевірити'):
@@ -1784,6 +1783,7 @@ const city=f.recipient_city,branch=f.recipient_branch;
 const settlementRefs=new Map();
 function directoryPicker(input,id,search,choose){
   const results=$('#'+id+'-results'),list=$('#'+id+'-options'),message=$('#'+id+'-message');
+  const retry=$('#'+id+'-retry');
   let timer,request,index=-1,pending=false;
   function close(){
     clearTimeout(timer);
@@ -1793,31 +1793,38 @@ function directoryPicker(input,id,search,choose){
     results.hidden=true;
     list.replaceChildren();
     message.textContent='';
+    retry.hidden=true;
+    list.removeAttribute('aria-busy');
     input.setAttribute('aria-expanded','false');
     input.removeAttribute('aria-activedescendant');
   }
   function select(name){
+    const previous=input.value;
     input.focus();
     close();
     input.value=name;
     leadDirty=true;
-    choose?.();
+    choose?.(name,previous);
     input.dispatchEvent(new Event('change',{bubbles:true}));
   }
-  function lookup(query,delay=350){
+  function lookup(query,delay=250){
     close();
     pending=true;
     timer=setTimeout(async()=>{
       request=new AbortController();
       const {signal}=request;
       results.hidden=false;
+      list.setAttribute('aria-busy','true');
       message.textContent='Шукаємо в довіднику Нової пошти…';
       try{
         const names=await search(query,AbortSignal.any([signal,AbortSignal.timeout(15000)]));
         if(signal.aborted)return;
         const demo=isPreview?'Демо · ':'';
-        message.textContent=demo+(names.length?(id==='city'?'Оберіть населений пункт':'Оберіть відділення або уточніть номер чи адресу')+' · '+names.length:
-          isPreview&&id==='city'?'У демо є лише приклади. Спробуйте Королево або Київ.':'Збігів немає. Уточніть запит, натисніть Enter для повтору або введіть дані вручну.');
+        message.textContent=demo+(names.length?(id==='city'?'Оберіть населений пункт · звірте область':'Оберіть відділення або уточніть номер чи адресу')+' · '+names.length:
+          isPreview&&id==='city'?'Спробуйте Камянець, Королево або Київ — у демо є лише приклади.':
+          id==='city'?'Місто чи село не знайдено. Скоротіть назву або введіть адресу вручну.':
+          'Відділення не знайдено. Перевірте номер, адресу та вибране місто. Можна ввести вручну.');
+        retry.hidden=!!names.length;
         names.forEach((name,i)=>{
           const option=document.createElement('div');
           option.id=id+'-option-'+i;
@@ -1829,16 +1836,20 @@ function directoryPicker(input,id,search,choose){
         });
         input.setAttribute('aria-expanded',String(!!names.length));
       }catch(error){
-        if(!signal.aborted)message.textContent=error.message+' Натисніть Enter для повтору або введіть дані вручну.';
-      }finally{if(!signal.aborted)pending=false;}
+        if(!signal.aborted){
+          message.textContent=error.message+' Можна повторити пошук або ввести адресу вручну.';
+          retry.hidden=false;
+        }
+      }finally{if(!signal.aborted){pending=false;list.removeAttribute('aria-busy');}}
     },delay);
   }
   input.addEventListener('keydown',event=>{
     const options=list.children;
-    if(event.key==='Escape'&&!results.hidden){event.preventDefault();close();return;}
+    if(event.key==='Escape'&&!results.hidden){event.preventDefault();event.stopPropagation();close();return;}
     if(event.key==='Enter'){
       event.preventDefault();
       if(index>=0)options[index].click();
+      else if(options.length===1)options[0].click();
       else if(!pending&&!options.length&&(id==='branch'||input.value.trim().length>=2))lookup(input.value.trim(),0);
       return;
     }
@@ -1852,11 +1863,24 @@ function directoryPicker(input,id,search,choose){
     selected.scrollIntoView({block:'nearest'});
   });
   list.addEventListener('mousedown',event=>event.preventDefault());
+  retry.onclick=()=>{
+    input.focus();
+    lookup(input.value.trim(),0);
+  };
   dialog.addEventListener('focusin',event=>{if(event.target!==input&&!results.contains(event.target))close();});
   dialog.addEventListener('close',close);
   return {close,lookup};
 }
+const directoryCache=createDirectoryCache();
 async function directoryLookup(path,query,signal,ref){
+  const key=JSON.stringify([path,ref||'',query.toLocaleLowerCase('uk')]);
+  const cached=directoryCache.get(key);
+  if(cached)return cached;
+  const result=await requestDirectory(path,query,signal,ref);
+  if(!signal.aborted)directoryCache.set(key,result);
+  return result;
+}
+async function requestDirectory(path,query,signal,ref){
   const params=new URLSearchParams(ref?{ref,q:query}:{q:query});
   const timeout=AbortSignal.timeout(8500);
   try{
@@ -1865,38 +1889,45 @@ async function directoryLookup(path,query,signal,ref){
     if(signal.aborted||isPreview||state.demo||(!timeout.aborted&&![502,503,504].includes(error.status)))throw error;
   }
   // Only send directory fields to Nova Poshta. Never forward CRM headers or credentials.
-  const properties=ref?branchProperties(ref,query.replace(/^№\s*/,'')):{CityName:query};
-  try{
+  const directSignal=AbortSignal.any([signal,AbortSignal.timeout(5000)]);
+  async function request(calledMethod,properties){
+    directSignal.throwIfAborted();
     const response=await fetch('https://api.novaposhta.ua/v2.0/json/',{
       method:'POST',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',
-      headers:{'Content-Type':'application/json'},signal:AbortSignal.any([signal,AbortSignal.timeout(5000)]),
-      body:JSON.stringify({apiKey:'',modelName:'Address',calledMethod:ref?'getWarehouses':'searchSettlements',
+      headers:{'Content-Type':'application/json'},signal:directSignal,
+      body:JSON.stringify({apiKey:'',modelName:'Address',calledMethod,
         methodProperties:{Page:'1',Limit:'20',...properties}})
     });
     if(!response.ok)throw Error();
     const result=await response.json();
     if(!result.success||!Array.isArray(result.data))throw Error();
-    if(ref)return {branches:branchOptions(result.data,properties)};
-    return cityOptions(result.data.length?result.data[0].Addresses:[]);
+    const rows=calledMethod==='searchSettlements'&&result.data.length?result.data[0]?.Addresses:result.data;
+    if(!Array.isArray(rows))throw Error();
+    return rows;
+  }
+  try{
+    if(!ref)return await findCities(query,request);
+    const properties=branchProperties(ref,query.replace(/^№\s*/,''));
+    return {branches:branchOptions(await request('getWarehouses',properties),properties)};
   }catch{
     throw Error('Не вдалося отримати відповідь від Нової пошти через CRM і напряму.');
   }
 }
-const cityCache=new Map();
 async function lookupCities(query,signal){
-  query=settlementName(query).replace(/\s+/g,' ').replace(/[’ʼ`]/g,"'").replace(/[‑–—]/g,'-');
+  query=settlementQuery(query);
   if(query.length<2)throw Error('Введіть хоча б дві літери назви.');
-  const key=query.toLowerCase(),cached=cityCache.get(key);
-  if(cached?.expires>Date.now())return cached.cities;
   const {cities,refs}=await directoryLookup('settlements',query,signal);
   if(!signal.aborted&&cities.length){
     cities.forEach((name,i)=>settlementRefs.set(name,refs?.[i]));
-    if(cityCache.size>=100)cityCache.delete(cityCache.keys().next().value);
-    cityCache.set(key,{cities,expires:Date.now()+300000});
   }
   return cities;
 }
-const citiesPicker=directoryPicker(city,'city',lookupCities);
+const citiesPicker=directoryPicker(city,'city',lookupCities,(name,previous)=>{
+  if(name!==previous){branch.value='';branchPicker.close();}
+});
+city.addEventListener('focus',()=>{
+  if(city.value.trim().length>=2)citiesPicker.lookup(city.value.trim(),0);
+});
 city.addEventListener('input',()=>{
   citiesPicker.close();
   branchPicker.close();
@@ -2038,7 +2069,7 @@ quickTtn.onclose=()=>{
   ttnError.textContent='';
 };
 ttnInput.oninput=()=>{ttnError.textContent='';};
-$('#paste-ttn').onclick=async()=>{
+async function pasteTtn(){
   const lead=ttnLead,previous=ttnInput.value;
   let number;
   try{
@@ -2050,14 +2081,15 @@ $('#paste-ttn').onclick=async()=>{
   ttnInput.focus();
   if(number===null){
     ttnInput.select();
-    ttnError.textContent='Немає доступу до буфера обміну. Натисніть Ctrl+V або виберіть «Вставити» в меню поля.';
+    ttnError.textContent='Немає доступу до буфера обміну. Натисніть Ctrl+V чи ⌘V або виберіть «Вставити» в меню поля.';
   }else if(!validTTN(number)){
     ttnError.textContent='Скопіюйте номер ТТН із 14 цифр і спробуйте ще раз.';
   }else{
     ttnInput.value=formatTTN(number);
     ttnError.textContent='';
   }
-};
+}
+$('#paste-ttn').onclick=pasteTtn;
 ttnForm.onsubmit=async e=>{
   e.preventDefault();
   const lead=ttnLead,ttn=ttnInput.value.replace(/[\s-]/g,'');
@@ -2109,7 +2141,11 @@ $('#rows').addEventListener('click',async e=>{
     await load();
     return;
   }
-  if(button.dataset.ttn){openTtn(lead);return;}
+  if(button.dataset.ttn){
+    openTtn(lead);
+    if(button.hasAttribute('data-paste-ttn'))void pasteTtn();
+    return;
+  }
   if(button.dataset.id){openLead(lead);return;}
   const status=button.dataset.next;
   if(!['new','completed','cancelled'].includes(status))return;

@@ -87,12 +87,14 @@
     if(url.pathname==='/api/settlements'){
       const cities=['м. Київ, Київська обл.','м. Львів, Львівська обл.','селище Ворохта, Надвірнянський р-н, Івано-Франківська обл.',
         'с. Іванівка, Чернігівський р-н, Чернігівська обл.','с. Іванівка, Березівський р-н, Одеська обл.',
-        'селище Королево, Берегівський р-н, Закарпатська обл.'];
-      const matches=cities.filter(name=>name.toLowerCase().includes(p.get('q').toLowerCase()));
+        'селище Королево, Берегівський р-н, Закарпатська обл.',
+        "м. Кам'янець-Подільський, Кам'янець-Подільський р-н, Хмельницька обл."];
+      const searchable=value=>settlementQuery(value).toLowerCase().replaceAll("'",'');
+      const matches=cities.filter(name=>searchable(name).includes(searchable(p.get('q'))));
       return response({cities:matches,refs:matches.map(name=>'demo-'+cities.indexOf(name))});
     }
     if(url.pathname==='/api/branches'){
-      const street=['Хрещатик','Городоцька','Данила Галицького','Садова','Центральна'][Number(p.get('ref').split('-')[1])];
+      const street=['Хрещатик','Городоцька','Данила Галицького','Садова','Центральна','Центральна','Соборна'][Number(p.get('ref').split('-')[1])];
       const term=p.get('q').toLowerCase().replace(/^№\s*/,'');
       const branches=p.get('ref')==='demo-5'?['Відділення №1: вул. Центральна, 118','Відділення №2: вул. Володимира Великого, 5',
         'Відділення №3: вул. Злагоди, 13']:[1,2,12].map(n=>'Відділення №'+n+': вул. '+street+', '+n);
