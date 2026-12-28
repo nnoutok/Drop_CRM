@@ -41,6 +41,10 @@
         product_id:catalog[index].id,unit_cost:catalog[index].cost_price,sale_total:total,quantity,status,notes:'',utm:{},version:1,created_at:date.toISOString(),created_day:dayOf(date)});
     }
   });
+  // Include arrivals today and yesterday alongside the older waiting parcels.
+  leads.filter(l=>deliveryDetail(l)==='at_branch').slice(0,2).forEach((lead,days)=>{
+    lead.branch_since=new Date(todayUTC-days*86400000).toISOString().slice(0,10);
+  });
   Object.assign(leads.find(l=>l.status==='new')||{},{notes:'Перетелефонувати 28 грудня о 12:00.',recipient_name:'Коваль Олена',recipient_phone:'+380670000000',
     details:'К-010 · 180×60×30 см',recipient_city:'селище Королево, Берегівський р-н, Закарпатська обл.',recipient_branch:'Відділення №1: вул. Центральна, 118'});
   for(const [i,detail] of ['unclaimed','received','declined'].entries()){

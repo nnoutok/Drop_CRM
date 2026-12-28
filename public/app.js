@@ -1,6 +1,6 @@
 import {findCities,settlementName,settlementQuery,createDirectoryCache,branchOptions,branchProperties} from './directory.js';
 import {initAds} from './ads.js';
-import {leadPageSize,outcomeFor,deliveryDetail,deliveryGroups,refusalFee,summarize,payoutSummary,warehouseSummary,returnBalance} from './analytics.js';
+import {leadPageSize,outcomeFor,deliveryDetail,deliveryGroups,daysAtBranch,refusalFee,summarize,payoutSummary,warehouseSummary,returnBalance} from './analytics.js';
 import {initChecklist} from './checklist.js';
 (() => {
 'use strict';
@@ -18,7 +18,7 @@ let period={key:'all'},fromReport=false,statsRows=[],orderOutcome='',draftOutcom
 let analyticsOutcome='';
 const isPayoutFilter=key=>key==='paid'||key==='unmarked';
 const outcomeLabels={warehouse:'На складі без ТТН',outstanding:'Повернення до погашення',settled:'Погашені повернення',paid:'Виплачено',unmarked:'Не виплачено',received:'Відправлення отримано',post_refused:'Відмова від отримання',declined:'Відмова від отримання',on_way:'У дорозі',at_branch:'Прибуло у відділення',unclaimed:'Не забрали',other_return:'Інші повернення',review:'Потребують перевірки'};
-const showReceived=$('#show-received');
+const showReceived=$('#show-received'),showArrived=$('#show-arrived');
 const canFilterOutcome=()=>state.view==='orders'&&state.queue==='completed'&&!fromReport;
 const monthBar=$('#analytics-months');
 const monthFormat=new Intl.DateTimeFormat('uk-UA',{month:'long',timeZone:'UTC'});
@@ -77,7 +77,8 @@ function showPeriod(){
   const canFilter=analytics||(orders&&(state.queue==='completed'||fromReport));
   const dates=selectedDates(),filter=$('#pick-dates'),clear=$('#clear-period');
   $('.heading-tools').hidden=!orders&&!analytics&&state.view!=='settings';
-  $('#received-toggle').hidden=!canFilterOutcome();
+  $('#delivery-toggles').hidden=!canFilterOutcome();
+  showArrived.checked=orderOutcome==='at_branch';
   filter.hidden=!canFilter;
   const outcome=analytics?analyticsOutcome:canFilterOutcome()?orderOutcome:'';
   filter.classList.toggle('active',!!dates||!!outcome);
@@ -477,6 +478,7 @@ const historyTip=['Історія за телефоном','Під номеро�
 const quantityTip=['Кількість товару','Натисніть олівець і змініть «Шт.» від 1 до 999. CRM перерахує продаж за ціною одиниці в заявці, закупівлю та різницю. За потреби виправте «Продаж, разом» і натисніть «Зберегти». Від двох одиниць біля товару з’явиться помаранчева мітка. Заявка залишиться одна.'];
 const callTip=['Передзвонити','При вході CRM показує посилки, які чекають від двох календарних днів після першого підтвердження прибуття за київським часом. Натисніть номер для дзвінка. «Зроблено» назавжди прибирає нагадування для цієї ТТН. «Нагадати через 2 години» повертає його, якщо посилка ще чекає. Хрестик закриває вікно без змін. Відкрийте список знову кнопкою «Передзвонити» або телефоном біля ТТН. Фільтри не обмежують список.'];
 const recipientTip=['Дані отримувача','Покупець і отримувач можуть бути різними людьми. Введіть від двох літер міста чи села. Для «Камянець» CRM також перевірить «Кам’янець»; різні апострофи й тире розпізнаються однаково. Можна вставити «с. Іванівка, Одеська обл.» — пошук візьме назву без типу, району й області. Звірте область і район та виберіть результат мишею або стрілками й Enter. Потім знайдіть відділення за номером чи адресою. Зміна міста очищає попереднє відділення. Поверніться в поле міста, щоб знову відкрити підказки. Успішні результати міст і відділень запам’ятовуються на 5 хвилин. Якщо нічого не знайдено, скоротіть назву; якщо пошук недоступний, натисніть «Повторити пошук» або Enter. Можна ввести адресу вручну й зберегти. Якщо сервер не відповідає, CRM спробує звернутися до довідника напряму. У демоверсії є лише приклади, зокрема Кам’янець-Подільський, Королево та Київ.'];
+const arrivalTip=['Днів у відділенні','Маленька цифра праворуч від статусу прибуття показує кількість календарних днів після першого підтвердження прибуття в CRM за київським часом: сьогодні — без цифри, учора — 1, позавчора — 2 і далі. Лічильник є у всіх списках прибулих посилок, незалежно від нагадувань: «Зроблено» або відкладення дзвінка його не приховує. Наведіть курсор на цифру, щоб побачити дату початку відліку. Якщо дата ще невідома, цифри немає. Після отримання чи повернення посилки лічильник зникає.'];
 const screenTips={
   mobile:['На телефоні','Переходьте між заявками, замовленнями, рекламою й аналітикою на нижній панелі. Цифра біля «Заявки» показує кількість нових заявок. У «Ще» відкриваються товари, чеклист і налаштування.'],
   new:[
@@ -496,15 +498,17 @@ const screenTips={
   ],
   completed:[
     callTip,
+    arrivalTip,
     quantityTip,
     historyTip,
     settlementTip,
     commentTip,
     recipientTip,
     ['Знайти замовлення','Шукайте за ім’ям, телефоном, товаром або ТТН. Введіть прізвище або його частину. CRM перевірить контакт покупця й поле «ПІБ отримувача» без урахування регістру. Для ТТН введіть повний номер або останні 4 цифри. Пошук враховує вибрані фільтри. У фільтрах оберіть дати надходження заявок, статус доставки чи виплати. «Усі» показує також замовлення без підтвердженого статусу.'],
-    ['Отримано','Увімкніть «Отримано», щоб бачити лише оплачені замовлення й погашені повернення. Зніміть галочку, щоб повернутися до решти замовлень. «Виплачено» вмикає галочку, а «Не виплачено», «У дорозі» та «Прибуло у відділення» вимикають її. Фільтр відмов працює в обох списках.'],
+    ['Отримано','Увімкніть «Отримано», щоб бачити лише оплачені замовлення й погашені повернення. Це вимикає «Прибуло». Зніміть галочку, щоб повернутися до решти замовлень. «Виплачено» вмикає галочку, а «Не виплачено», «У дорозі» та «Прибуло у відділення» вимикають її. Фільтр відмов працює в обох списках.'],
+    ['Прибуло','Праворуч від «Отримано» увімкніть «Прибуло», щоб побачити посилки, які за даними Нової пошти прибули у відділення або поштомат і ще чекають на отримання. «Отримано» при цьому вимикається. Пошук і вибрані дати продовжують діяти; для всіх прибулих посилок очистьте пошук і виберіть усі дати. Зніміть галочку, щоб повернутися до решти замовлень. «Прибуло» синхронізується зі статусом «Прибуло у відділення» у фільтрах. Вибір іншого статусу або скидання фільтрів знімає галочку.'],
     ['Нова заявка','Для ручного створення заявки натисніть «+ Нова заявка». На вузькому екрані це кнопка «+» праворуч від пошуку.'],
-    ['Додати ТТН','Для замовлення без ТТН скопіюйте номер і натисніть «Вставити» поруч із «Немає ТТН». Відкриється коротке вікно з номером із буфера: перевірте замовлення й 14 цифр, потім натисніть «Зберегти ТТН». Пробіли та дефіси при вставленні прибираються. Якщо браузер не дає доступу до буфера, вставте номер у поле через Ctrl+V, ⌘V або меню «Вставити». «Немає ТТН» відкриває це вікно для ручного введення. Після збереження кнопки вставлення зникнуть, а замовлення зникне з «Маржі на складі». У картці можна перевірити статус вручну. Заміна номера скине позначку виплати.'],
+    ['Додати ТТН','Для замовлення без ТТН скопіюйте номер і натисніть маленьку кнопку з іконкою буфера праворуч від «Немає ТТН» у тому самому рядку. Підказка при наведенні — «Вставити ТТН з буфера». Відкриється коротке вікно з номером із буфера: перевірте замовлення й 14 цифр, потім натисніть «Зберегти ТТН». Пробіли та дефіси при вставленні прибираються. Якщо браузер не дає доступу до буфера, вставте номер у поле через Ctrl+V, ⌘V або меню «Вставити». «Немає ТТН» відкриває це вікно для ручного введення. Після збереження кнопки вставлення зникнуть, а замовлення зникне з «Маржі на складі». У картці можна перевірити статус вручну. Заміна номера скине позначку виплати.'],
     ['Доставка','«У дорозі» охоплює й створені накладні. «Прибуло у відділення» означає, що клієнт ще не забрав посилку. Продаж зараховується після підтвердження отримання.'],
     ['Відмови','Відмови, незабрані відправлення й повернення входять до одного фільтра. CRM віднімає вартість повернення один раз за посилку. Суперечливі статуси потребують перевірки.'],
     ['Помилки оновлення','Сервер перевіряє активні ТТН за розкладом. Після підтвердженого отримання автоматичні перевірки припиняються. «Оновити» повторює перевірку ТТН із помилками по черзі.'],
@@ -558,12 +562,13 @@ const screenTips={
   ],
   report:[
     callTip,
+    arrivalTip,
     quantityTip,
     historyTip,
     settlementTip,
     commentTip,
     ['Борг дроперу','Після погашення посилка зникає зі списку боргів. Щоб скасувати погашення, відкрийте в аналітиці «Заявки» → «Відмови й повернення» і тричі натисніть галочку.'],
-    ['На складі без ТТН','В аналітиці натисніть «Маржа на складі» біля виплат. Для замовлення без накладної натисніть «Вставити» поруч із «Немає ТТН»: номер із буфера з’явиться в короткому вікні. Перевірте замовлення й 14 цифр, потім натисніть «Зберегти ТТН». Якщо доступу до буфера немає, скористайтеся Ctrl+V, ⌘V або меню поля. «Немає ТТН» відкриває ручне введення. Після збереження замовлення зникне з цього списку, а після підтвердження руху його маржа увійде в «Маржу в процесі».'],
+    ['На складі без ТТН','В аналітиці натисніть «Маржа на складі» біля виплат. Для замовлення без накладної натисніть маленьку кнопку з іконкою буфера праворуч від «Немає ТТН» у тому самому рядку: номер із буфера з’явиться в короткому вікні. Перевірте замовлення й 14 цифр, потім натисніть «Зберегти ТТН». Якщо доступу до буфера немає, скористайтеся Ctrl+V, ⌘V або меню поля. «Немає ТТН» відкриває ручне введення. Після збереження замовлення зникне з цього списку, а після підтвердження руху його маржа увійде в «Маржу в процесі».'],
     ['Вибірка з аналітики','Тут зібрані заявки за вибраним результатом та періодом. Дата відповідає надходженню заявки. Лічильник показує кількість знайдених записів.'],
     recipientTip,
     ['Перевірка заявки','Пошук працює за ім’ям, телефоном, товаром або ТТН. Введіть прізвище або його частину. CRM перевірить контакт покупця й поле «ПІБ отримувача» без урахування регістру. Для ТТН введіть повний номер або останні 4 цифри. Пошук враховує вибрані фільтри. Олівець відкриває картку з цінами, даними отримувача й ТТН.'],
@@ -728,10 +733,12 @@ document.addEventListener('pointerdown',e=>{
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hideComment();});
 window.addEventListener('resize',hideComment);
 window.addEventListener('scroll',e=>{if(commentButton&&e.target!==commentPopup)hideComment();},true);
+let rowsDay='';
 function renderRows(leads){
   hideComment();
   resetPayoutClicks();
   state.leads=leads;
+  rowsDay=today();
   const completed=['completed','received','transit','pending','post_refused'].includes(state.queue)||Object.hasOwn(outcomeLabels,state.queue);
   const showLanding=!completed&&state.queue!=='new';
   $('#product-column').textContent=showLanding?'Товар / лендінг':'Товар';
@@ -888,7 +895,7 @@ async function warmQueue(status){
 }
 function displayList(list,p,redraw){
   state.total=list.total;
-  if(redraw)renderRows(list.leads);
+  if(redraw||rowsDay!==today())renderRows(list.leads);
   const pages=Math.max(1,Math.ceil(list.total/leadPageSize));
   const count=$('#list-count');
   const countText=numbers.format(state.total);
@@ -1109,6 +1116,12 @@ compactSearch.addEventListener('change',sizeSearchLabel);
 sizeSearchLabel();
 showReceived.onchange=()=>{
   if(isPayoutFilter(orderOutcome)||['on_way','at_branch'].includes(orderOutcome))orderOutcome='';
+  showPeriod();
+  selectQueue(state.queue);
+};
+showArrived.onchange=()=>{
+  orderOutcome=showArrived.checked?'at_branch':'';
+  if(showArrived.checked)showReceived.checked=false;
   showPeriod();
   selectQueue(state.queue);
 };
@@ -1437,7 +1450,7 @@ function deliveryCell(l){
     const paste=l.status==='completed'?'<button type="button" class="paste-ttn" data-ttn="'+escape(l.id)+'" data-paste-ttn '+
       'aria-haspopup="dialog" aria-controls="quick-ttn" aria-label="Вставити ТТН з буфера — '+escape(l.name)+'" title="Вставити ТТН з буфера">'+
       '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+
-      '<rect x="8" y="3" width="8" height="4" rx="1"/><path d="M8 5H5v16h14V5h-3M9 12h6M9 16h6"/></svg>Вставити</button>':'';
+      '<rect x="8" y="3" width="8" height="4" rx="1"/><path d="M8 5H5v16h14V5h-3M9 12h6M9 16h6"/></svg></button>':'';
     return start+'<span class="ttn-actions"><button type="button" class="add-ttn" data-ttn="'+escape(l.id)+'" aria-haspopup="dialog" aria-controls="quick-ttn" '+
       'aria-label="Немає ТТН. Додати ТТН — '+escape(l.name)+'" title="Додати ТТН">'+
       '<svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 2v12M2 8h12"/></svg>Немає ТТН</button>'+paste+'</span></td>';
@@ -1456,8 +1469,11 @@ function deliveryCell(l){
     else if(outcome==='transit')style='transit';
   }
   const note=status&&error?'<small class="stale">Не вдалося оновити</small>':'';
+  const days=daysAtBranch(l,rowsDay||today());
+  const ageTitle=days>0?'У відділенні: '+waitLabel(days)+' · з '+stamp(l.branch_since)+' (за київським часом)':'';
+  const age=days>0?'<span class="arrival-days" role="img" aria-label="'+escape(ageTitle)+'" title="'+escape(ageTitle)+'">'+days+'</span>':'';
   const callback=deliveryDetail(l)==='at_branch'?'<button type="button" hidden data-call-open="'+escape(l.id)+'" title="Передзвонити покупцю" aria-label="Передзвонити — '+escape(l.name)+'"></button>':'';
-  return start+'<span class="parcel '+style+'">'+escape(label)+'</span>'+note+callback+'</td>';
+  return start+'<span class="delivery-status"><span class="parcel '+style+'">'+escape(label)+'</span>'+age+'</span>'+note+callback+'</td>';
 }
 function deliveryLine(l){
   if(!validTTN(l.ttn))return '';

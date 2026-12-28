@@ -43,6 +43,37 @@ test('Прибуття 26-го — дзвінок 28-го, найдовше оч
   assert.deepEqual(branchCalls(list,'2026-12-28').map(r=>r.days),[4,2]);
 });
 
+test('Фільтр «Прибуло» повертає всі прибулі посилки зі сторінками й пошуком та прибирає отримані',async t=>{
+  const store=await sqliteStore(':memory:');
+  const server=await createCrmServer({store,demo:true,env:{}});
+  server.listen(0,'127.0.0.1');await once(server,'listening');
+  t.after(()=>new Promise(done=>server.close(done)));
+  const origin='http://127.0.0.1:'+server.address().port;
+  const arrived=[];
+  for(let i=0;i<27;i++){
+    const data=intake({source:'manual',landing:'Тест',request_id:randomUUID(),product:'Тест',name:'Замовлення '+i,phone:'0670000000',quantity:1,total:1000});
+    const row=await store.insert({...data,status:i===26?'cancelled':'completed',notes:'',ttn:String(20400000000000+i)});
+    const code=i<23?(i%2?'8':'7'):['5','9','103','7'][i-23];
+    await store.setTracking(row.id,row.ttn,{delivery_code:code});
+    if(i<23)arrived.push(row);
+  }
+  const get=async(extra='')=>{
+    const response=await fetch(origin+'/api/leads?scope=all&outcome=at_branch&hidePaid=1'+extra);
+    assert.equal(response.status,200);
+    return response.json();
+  };
+  const first=await get('&page=1'),second=await get('&page=2');
+  assert.equal(first.total,23);
+  assert.equal(first.leads.length,20);
+  assert.equal(second.leads.length,3);
+  assert.deepEqual(new Set([...first.leads,...second.leads].map(l=>l.id)),new Set(arrived.map(l=>l.id)));
+  const target=arrived[0];
+  assert.deepEqual((await get('&q='+target.ttn)).leads.map(l=>l.id),[target.id]);
+  await store.setTracking(target.id,target.ttn,{delivery_code:'9'});
+  assert.equal((await get()).total,22);
+  assert.equal((await get('&q='+target.ttn)).total,0);
+});
+
 test('Повторна перевірка зберігає дату й позначку, отримання прибирає нагадування',async t=>{
   const db=await sqliteStore(':memory:');
   t.after(()=>db.close());

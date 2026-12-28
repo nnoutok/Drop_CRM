@@ -1,9 +1,20 @@
 // Shared by the server, the date-filtered report and the offline preview.
 export const leadPageSize=20;
 export const refusalFee=250;
+export function daysAtBranch(lead,today){
+  if(deliveryDetail(lead)!=='at_branch')return null;
+  // Both values are Kyiv calendar dates; UTC date arithmetic avoids DST shifts.
+  const dates=[lead.branch_since,today].map(value=>{
+    if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return NaN;
+    const time=Date.parse(value);
+    return Number.isFinite(time)&&new Date(time).toISOString().slice(0,10)===value?time:NaN;
+  });
+  const days=(dates[1]-dates[0])/86400000;
+  return Number.isInteger(days)&&days>=0?days:null;
+}
 export function branchCalls(leads,today){
   return leads.filter(l=>!l.reminded_at&&l.status==='completed'&&l.branch_since&&deliveryDetail(l)==='at_branch')
-    .map(l=>({...l,days:(Date.parse(today)-Date.parse(l.branch_since))/86400000}))
+    .map(l=>({...l,days:daysAtBranch(l,today)}))
     .filter(l=>l.days>=2)
     .sort((a,b)=>b.days-a.days||a.id.localeCompare(b.id));
 }
