@@ -411,10 +411,10 @@ const editIcon='<svg aria-hidden="true" focusable="false" width="19" height="19"
   '<path d="M14.8 5.2 18.6 9M3 21l4.8-1 12.6-12.6a2.7 2.7 0 0 0-3.8-3.8L4 16.2 3 21Z"/></svg>';
 function historyBadges(history){
   if(!history)return '';
-  const items=[['declined','Відмови','risk'],['unclaimed','Не забрано','risk'],['other_return','Інші повернення','review'],['received','Отримано','success']];
+  const items=[['declined','Відмови','risk'],['unclaimed','Не забрано','risk'],['other_return','Інші повернення','review'],['cancelled','Не замовив','review'],['received','Отримано','success']];
   const badges=items.filter(([key])=>history[key]>0).map(([key,label,tone])=>
     '<span class="buyer-'+tone+'">'+label+' · '+numbers.format(history[key])+'</span>').join('');
-  return badges?'<div class="buyer-badges" title="Попередні посилки за телефоном покупця">'+badges+'</div>':'';
+  return badges?'<div class="buyer-badges" title="Попередні заявки за телефоном покупця">'+badges+'</div>':'';
 }
 function formatPhone(phone){
   const raw=String(phone??''),digits=raw.replace(/[\s()+.-]/g,'');
@@ -474,11 +474,12 @@ const screenInfo=$('#screen-info'),screenHint=$('#screen-hint');
 screenInfo.innerHTML=infoIcon;
 const commentTip=['Коментар','Збережіть коментар у картці. Наведіть курсор на значок повідомлення ліворуч від олівця або торкніться його на телефоні. Після отримання посилки значок зникне, а текст залишиться в картці.'];
 const settlementTip=['Погасити повернення','Коли дропер утримав гроші або ви повернули їх окремо, поставте галочку біля кожної відповідної відмови. Сума перейде в «Погашено». Щоб скасувати, натисніть галочку тричі. Заміна ТТН або товару скидає позначку.'];
-const historyTip=['Історія за телефоном','Під номером покупця видно, скільки посилок за попередніми заявками отримали, не забрали або відмовилися брати. Червона мітка попереджає про відмови й незабрані посилки. Інші повернення виділено окремо. Перед відправкою уточніть замовлення. Мітки не блокують дій. Історія охоплює всі лендінги й дати, незалежно від фільтрів.'];
+const historyTip=['Історія за телефоном','Під номером покупця та в картці видно результати попередніх заявок з усіх лендінгів незалежно від фільтрів. «Не замовив · 2» означає, що дві попередні заявки за цим номером позначили «Не замовив». Поточна заявка до підрахунку не входить. Отримані посилки, відмови на пошті, незабрані посилки й інші повернення рахуються окремо. Мітки не блокують дій.'];
 const quantityTip=['Кількість товару','Натисніть олівець і змініть «Шт.» від 1 до 999. CRM перерахує продаж за ціною одиниці в заявці, закупівлю та різницю. За потреби виправте «Продаж, разом» і натисніть «Зберегти». Від двох одиниць біля товару з’явиться помаранчева мітка. Заявка залишиться одна.'];
-const callTip=['Передзвонити','При вході CRM показує посилки, які чекають від двох календарних днів після першого підтвердження прибуття за київським часом. Натисніть номер для дзвінка. «Зроблено» назавжди прибирає нагадування для цієї ТТН. «Нагадати через 2 години» повертає його, якщо посилка ще чекає. Хрестик закриває вікно без змін. Відкрийте список знову кнопкою «Передзвонити» або телефоном біля ТТН. Фільтри не обмежують список.'];
+const callTip=['Передзвонити','При вході CRM нагадує про посилки, які чекають на отримання два календарні дні або довше. Щоб знову відкрити нагадування, натисніть «Передзвонити» над списком заявок або замовлень. Натисніть номер для дзвінка. «Зроблено» прибирає нагадування для цієї ТТН, а «Нагадати через 2 години» відкладає його, якщо посилка ще чекає. Хрестик закриває вікно без змін. Фільтри не обмежують список нагадувань.'];
 const recipientTip=['Дані отримувача','Покупець і отримувач можуть бути різними людьми. Введіть від двох літер міста чи села. Для «Камянець» CRM також перевірить «Кам’янець»; різні апострофи й тире розпізнаються однаково. Можна вставити «с. Іванівка, Одеська обл.» — пошук візьме назву без типу, району й області. Звірте область і район та виберіть результат мишею або стрілками й Enter. Потім знайдіть відділення за номером чи адресою. Зміна міста очищає попереднє відділення. Поверніться в поле міста, щоб знову відкрити підказки. Успішні результати міст і відділень запам’ятовуються на 5 хвилин. Якщо нічого не знайдено, скоротіть назву; якщо пошук недоступний, натисніть «Повторити пошук» або Enter. Можна ввести адресу вручну й зберегти. Якщо сервер не відповідає, CRM спробує звернутися до довідника напряму. У демоверсії є лише приклади, зокрема Кам’янець-Подільський, Королево та Київ.'];
-const arrivalTip=['Днів у відділенні','Маленька цифра праворуч від статусу прибуття показує кількість календарних днів після першого підтвердження прибуття в CRM за київським часом: сьогодні — без цифри, учора — 1, позавчора — 2 і далі. Лічильник є у всіх списках прибулих посилок, незалежно від нагадувань: «Зроблено» або відкладення дзвінка його не приховує. Наведіть курсор на цифру, щоб побачити дату початку відліку. Якщо дата ще невідома, цифри немає. Після отримання чи повернення посилки лічильник зникає.'];
+const arrivalTip=['Днів у відділенні','CRM рахує календарні дні від першого підтвердження прибуття за київським часом. У день прибуття цифри немає, наступного дня праворуч від статусу з’являється 1. Коли посилка чекає два дні або довше, статус і кількість днів стають червоними. Позначка «Зроблено» й відкладення дзвінка не змінюють колір. Наведіть курсор на цифру, щоб побачити дату прибуття за даними CRM. Якщо дата невідома, цифри немає. Після отримання чи повернення посилки лічильник зникає.'];
+const recipientPhoneTip=['Телефон отримувача','Якщо номер збігається з номером покупця, поставте галочку «Із заявки» праворуч у полі телефону отримувача. У новій заявці спочатку введіть повний номер покупця. Поки галочка активна, зміни номера покупця переносяться в це поле. Зніміть галочку до збереження, щоб повернути попереднє значення, або введіть інший номер вручну — галочка зніметься автоматично. Натисніть «Зберегти».'];
 const screenTips={
   mobile:['На телефоні','Переходьте між заявками, замовленнями, рекламою й аналітикою на нижній панелі. Цифра біля «Заявки» показує кількість нових заявок. У «Ще» відкриваються товари, чеклист і налаштування.'],
   new:[
@@ -486,10 +487,11 @@ const screenTips={
     quantityTip,
     historyTip,
     ['Картка на телефоні','Поруч із телефоном натисніть олівець для редагування. Якщо є дані отримувача або коментар, тут також з’являться ⓘ і значок повідомлення. Унизу картки виберіть «Замовив» або «Не замовив».'],
-    ['Ручна перевірка','У новій заявці введіть повний номер покупця. CRM перевірить його до збереження. Відмова під час дзвінка не вважається відмовою на пошті.'],
+    ['Ручна перевірка','У новій заявці введіть повний номер покупця. Ще до збереження CRM покаже історію за номером, зокрема скільки разів покупець залишав заявку, але не замовив.'],
     commentTip,
     ['Пошук і створення','Заявки з підключених лендінгів з’являються автоматично. Шукайте за ім’ям, телефоном, товаром або ТТН. Введіть прізвище або його частину. CRM перевірить контакт покупця й поле «ПІБ отримувача» без урахування регістру. Для ТТН введіть повний номер або останні 4 цифри. Пошук враховує вибрані фільтри. Для замовлення з іншого джерела натисніть «Нова заявка».'],
     ['Контакти','Натисніть номер для дзвінка або значок поруч, щоб скопіювати його. Олівець відкриває картку з товаром, джерелом, рекламними мітками та коментарем.'],
+    recipientPhoneTip,
     recipientTip,
     ['Копіювати замовлення','Натисніть ⓘ біля олівця, потім значок копіювання біля ×. Отримаєте сім рядків — ПІБ, телефон без пробілів, населений пункт з областю, відділення у форматі «Відділення №1», деталі товару із заявки (артикул і розмір), «Спосіб оплати Наложений Платіж» і суму продажу за всі одиниці. Замість відсутніх даних буде «—». Галочка підтверджує копіювання.'],
     ['Копіювати окреме поле','Натисніть значок біля потрібного значення. Для міста скопіюється лише назва без типу, району й області, для відділення — повна адреса. Закрийте вікно хрестиком ×.'],
@@ -503,6 +505,7 @@ const screenTips={
     historyTip,
     settlementTip,
     commentTip,
+    recipientPhoneTip,
     recipientTip,
     ['Знайти замовлення','Шукайте за ім’ям, телефоном, товаром або ТТН. Введіть прізвище або його частину. CRM перевірить контакт покупця й поле «ПІБ отримувача» без урахування регістру. Для ТТН введіть повний номер або останні 4 цифри. Пошук враховує вибрані фільтри. У фільтрах оберіть дати надходження заявок, статус доставки чи виплати. «Усі» показує також замовлення без підтвердженого статусу.'],
     ['Отримано','Увімкніть «Отримано», щоб бачити лише оплачені замовлення й погашені повернення. Це вимикає «Прибуло». Зніміть галочку, щоб повернутися до решти замовлень. «Виплачено» вмикає галочку, а «Не виплачено», «У дорозі» та «Прибуло у відділення» вимикають її. Фільтр відмов працює в обох списках.'],
@@ -570,6 +573,7 @@ const screenTips={
     ['Борг дроперу','Після погашення посилка зникає зі списку боргів. Щоб скасувати погашення, відкрийте в аналітиці «Заявки» → «Відмови й повернення» і тричі натисніть галочку.'],
     ['На складі без ТТН','В аналітиці натисніть «Маржа на складі» біля виплат. Для замовлення без накладної натисніть маленьку кнопку з іконкою буфера праворуч від «Немає ТТН» у тому самому рядку: номер із буфера з’явиться в короткому вікні. Перевірте замовлення й 14 цифр, потім натисніть «Зберегти ТТН». Якщо доступу до буфера немає, скористайтеся Ctrl+V, ⌘V або меню поля. «Немає ТТН» відкриває ручне введення. Після збереження замовлення зникне з цього списку, а після підтвердження руху його маржа увійде в «Маржу в процесі».'],
     ['Вибірка з аналітики','Тут зібрані заявки за вибраним результатом та періодом. Дата відповідає надходженню заявки. Лічильник показує кількість знайдених записів.'],
+    recipientPhoneTip,
     recipientTip,
     ['Перевірка заявки','Пошук працює за ім’ям, телефоном, товаром або ТТН. Введіть прізвище або його частину. CRM перевірить контакт покупця й поле «ПІБ отримувача» без урахування регістру. Для ТТН введіть повний номер або останні 4 цифри. Пошук враховує вибрані фільтри. Олівець відкриває картку з цінами, даними отримувача й ТТН.'],
     ['Після редагування','Якщо змінити статус, заявка може зникнути з цієї вибірки. Щоб переглянути оновлені підсумки, поверніться до «Аналітики».']
@@ -936,13 +940,6 @@ function drawCalls(){
     '<div class="call-actions"><button type="button" data-choice="done">Зроблено</button>'+
     '<button type="button" class="secondary" data-choice="later">Нагадати через 2 години</button></div></div>').join('');
   if(!callBusy&&callsMarkup!==markup)$('#calls-list').innerHTML=callsMarkup=markup;
-  for(const button of document.querySelectorAll('#rows [data-call-open]')){
-    const lead=calls.find(l=>l.id===button.dataset.callOpen);
-    button.hidden=!lead;
-    if(!lead)continue;
-    button.classList.add('urgent');
-    button.innerHTML=callIcon+waitLabel(lead.days);
-  }
 }
 async function refreshCalls(){
   if(!state.loaded||callBusy)return;
@@ -983,14 +980,6 @@ $('#calls-list').onclick=async e=>{
   }finally{callBusy=false;button.disabled=false;}
   drawCalls();void refreshCalls();
 };
-$('#rows').addEventListener('click',e=>{
-  const button=e.target.closest('[data-call-open]');
-  if(!button)return;
-  toggleCalls(true);
-  const row=[...$('#calls-list').children].find(el=>el.dataset.call===button.dataset.callOpen);
-  row?.querySelector('a').focus();
-  row?.scrollIntoView({block:'center'});
-});
 const retryButton=$('#retry-errors'),retryProgress=$('#retry-progress');
 let retrySequence=0,retryTimer,retryRunning=false;
 async function refreshErrors(start=false){
@@ -1086,7 +1075,6 @@ async function load(){
     if(list){
       if(remember&&cache===lists)cache.set(status,{key,list});
       displayList(list,p,rowsChanged||!list.leads.length);
-      drawCalls();
     }else lastQuery=null;
     if(stats){
       ads.update(stats);
@@ -1472,8 +1460,8 @@ function deliveryCell(l){
   const days=daysAtBranch(l,rowsDay||today());
   const ageTitle=days>0?'У відділенні: '+waitLabel(days)+' · з '+stamp(l.branch_since)+' (за київським часом)':'';
   const age=days>0?'<span class="arrival-days" role="img" aria-label="'+escape(ageTitle)+'" title="'+escape(ageTitle)+'">'+days+'</span>':'';
-  const callback=deliveryDetail(l)==='at_branch'?'<button type="button" hidden data-call-open="'+escape(l.id)+'" title="Передзвонити покупцю" aria-label="Передзвонити — '+escape(l.name)+'"></button>':'';
-  return start+'<span class="delivery-status"><span class="parcel '+style+'">'+escape(label)+'</span>'+age+'</span>'+note+callback+'</td>';
+  const statusClass=days>=2?'delivery-status long-wait':'delivery-status';
+  return start+'<span class="'+statusClass+'"><span class="parcel '+style+'">'+escape(label)+'</span>'+age+'</span>'+note+'</td>';
 }
 function deliveryLine(l){
   if(!validTTN(l.ttn))return '';
@@ -1965,8 +1953,12 @@ const branchPicker=directoryPicker(branch,'branch',async(query,signal)=>{
 });
 branch.addEventListener('focus',()=>branchPicker.lookup('',0));
 branch.addEventListener('input',()=>branchPicker.lookup(branch.value.trim()));
-const recipientPhone=f.recipient_phone;
+const recipientPhone=f.recipient_phone,samePhone=$('#same-phone');
 const phoneHint='Введіть 9 цифр після +380. Наприклад, +380 50 744 03 15.';
+const fullPhone=/^\+380 [1-9]\d \d{3} \d{2} \d{2}$/;
+function validatePhone(input,value){
+  input.setCustomValidity(!value||fullPhone.test(value)?'':phoneHint);
+}
 function phoneFits(value){
   if(!/^\+?[\d\s().-]*$/.test(value))return false;
   const digits=value.replace(/\D/g,'');
@@ -2007,7 +1999,7 @@ function bindPhone(input){
       return;
     }
     previous=null;
-    input.setCustomValidity(!raw||/^\+380 [1-9]\d \d{3} \d{2} \d{2}$/.test(formatted)?'':phoneHint);
+    validatePhone(input,formatted);
     if(input.value===formatted)return;
     let remaining=input.value.slice(input.selectionStart).replace(/\D/g,'').length;
     let caret=formatted.length;
@@ -2019,6 +2011,29 @@ function bindPhone(input){
 }
 bindPhone(recipientPhone);
 bindPhone(f.phone);
+let previousRecipientPhone='';
+function syncRecipientPhone(){
+  const buyer=formatPhone(state.editing?.phone??f.phone.value);
+  const valid=fullPhone.test(buyer);
+  samePhone.disabled=!valid&&!samePhone.checked;
+  if(samePhone.checked){
+    recipientPhone.value=valid?buyer:'';
+    recipientPhone.setCustomValidity('');
+  }
+}
+samePhone.addEventListener('change',()=>{
+  if(samePhone.checked)previousRecipientPhone=recipientPhone.value;
+  else{
+    recipientPhone.value=previousRecipientPhone;
+    validatePhone(recipientPhone,previousRecipientPhone);
+  }
+  syncRecipientPhone();
+});
+recipientPhone.addEventListener('input',()=>{
+  samePhone.checked=false;
+  syncRecipientPhone();
+});
+f.phone.addEventListener('input',syncRecipientPhone);
 let historyTimer,historyRequest=0;
 f.phone.addEventListener('input',()=>{
   const request=++historyRequest,box=$('#buyer-history');
@@ -2030,7 +2045,7 @@ f.phone.addEventListener('input',()=>{
   historyTimer=setTimeout(async()=>{
     try{
       const history=await post('/api/buyer-history',{phone});
-      if(request===historyRequest)box.innerHTML=historyBadges(history)||'Немає отриманих або повернених посилок за цим номером.';
+      if(request===historyRequest)box.innerHTML=historyBadges(history)||'За цим номером немає заявок зі статусом «Не замовив», отриманих посилок або повернень.';
     }catch{
       if(request===historyRequest)box.textContent='Не вдалося перевірити історію номера.';
     }
@@ -2045,6 +2060,9 @@ function fillLead(lead){
   state.editing=lead;form.reset();$('#form-error').textContent='';$('#new-fields').disabled=Boolean(lead);
   for(const key of recipientFields)f[key].value=lead?.[key]??'';
   recipientPhone.value=formatPhone(recipientPhone.value);
+  previousRecipientPhone=recipientPhone.value;
+  samePhone.checked=fullPhone.test(recipientPhone.value)&&recipientPhone.value===formatPhone(lead?.phone);
+  syncRecipientPhone();
   $('#delete-test-lead').hidden=!lead;
   $('#new-fields').hidden=Boolean(lead);$('#lead-info').hidden=!lead;$('#dialog-title').textContent=lead?'Картка заявки':'Нова заявка';
   if(lead){

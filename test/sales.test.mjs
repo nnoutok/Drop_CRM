@@ -446,18 +446,26 @@ test('return settlement is separate from payout and reversible',async t=>{
   assert.equal(await count('closed'),0);
 });
 
-test('buyer history matches normalized phones across statuses and excludes current shipment',async t=>{
+test('Історія за телефоном рахує «Не замовив» окремо від відмов на пошті й виключає поточну заявку',async t=>{
   const call=await crm(t,undefined,false);
   const add=async(status,phone)=>(await call('leads','POST',{...landing(),phone,total:1300,status,notes:''},201)).lead;
   const old=await add('post_refused','0671234567');
-  await add('cancelled','0671234567');
+  const first=await add('cancelled','0671234567');
   await add('post_refused','0671234568');
+  await add('cancelled','0671234568');
+  await add('processing','0671234567');
+  await add('cancelled','+380671234567');
   const fresh=await add('new','+380 67 123 45 67');
   const page=await call('leads?scope=all&status=new');
   assert.equal(page.leads[0].id,fresh.id);
-  assert.deepEqual(page.leads[0].history,{received:0,declined:1,unclaimed:0,other_return:0});
+  const expected={received:0,declined:1,unclaimed:0,other_return:0,cancelled:2};
+  assert.deepEqual(page.leads[0].history,expected);
+  assert.deepEqual((await call('leads/'+fresh.id)).lead.history,expected);
+  assert.deepEqual(await call('buyer-history','POST',{phone:'0671234567'}),expected);
   assert.equal((await call('leads/'+old.id)).lead.history.declined,0);
-  assert.equal((await call('buyer-history','POST',{phone:'0671234567'})).declined,1);
+  assert.equal((await call('leads/'+first.id)).lead.history.cancelled,0);
+  await call('leads/'+first.id,'PATCH',{version:first.version,status:'new',notes:''});
+  assert.equal((await call('leads/'+fresh.id)).lead.history.cancelled,1);
 });
 
 test('Менеджер змінює кількість в одній заявці, повтор лендінгу не скидає її',async t=>{

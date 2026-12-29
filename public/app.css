@@ -168,8 +168,20 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:14px}.two{display:grid;gri
 #shipping-status:empty{display:none}
 #lead-dialog,#product-dialog{width:min(540px,calc(100% - 24px))}
 #lead-form{gap:12px}
-.recipient-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.recipient-fields{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:12px}
 .recipient-fields label,.recipient-fields input{min-width:0}
+.recipient-phone{display:grid;min-width:0;gap:6px}
+.recipient-phone-control{display:flex;min-width:0;border:1px solid #cfd8e5;border-radius:10px;background:white;font-size:14px;font-weight:600}
+#recipient-phone{flex:1;border:0;padding-inline:10px 2px;outline:none}
+.recipient-phone-control:has(#recipient-phone:focus-visible){outline:3px solid #81a7ff;outline-offset:2px}
+.same-phone{display:flex;align-items:center;gap:4px;padding:0 9px 0 4px;white-space:nowrap;font-size:12px;color:#354f75;cursor:pointer}
+#same-phone{width:17px;height:17px;margin:0;padding:0;accent-color:var(--blue);cursor:inherit}
+.same-phone:has(:checked){color:var(--blue)}
+.same-phone:has(:disabled){color:var(--muted);cursor:default}
+@media(max-width:360px){
+  .same-phone{flex-direction:column;justify-content:center;gap:1px;padding:0 6px 0 2px;font-size:11px;line-height:1.2}
+  #recipient-phone{padding-inline:6px 1px;letter-spacing:-.35px}
+}
 :is(#city-results,#branch-results){grid-column:1/-1;min-width:0;border:1px solid #dbe2ed;border-radius:12px;overflow:hidden}
 .directory-status{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;padding:9px 12px;background:var(--soft)}
 :is(#city-message,#branch-message){flex:1;min-width:180px;color:var(--muted);font-size:13px;line-height:1.45}
@@ -458,6 +470,7 @@ dialog label{grid-template-columns:minmax(0,1fr)}
 .delivery .parcel{display:inline-block;max-width:100%;padding:5px 10px;border-radius:10px;font-size:13px;line-height:1.35;font-weight:600;vertical-align:middle;color:#515f75;background:#f0f3f8}
 .delivery .transit{background:#edf3ff;color:#2352ac}
 .delivery .arrival{background:#f1edff;color:#6036a8}
+.delivery .long-wait :is(.parcel,.arrival-days){background:#fff0ef;color:#ad2424}
 .delivery .delivered{background:#e4f7ed;color:#126640}
 .delivery .refused{background:#ffeded;color:#a32632}
 .delivery .warning{background:#fff3db;color:#885006}
@@ -901,15 +914,15 @@ html{scrollbar-gutter:stable}
 #buyer-history:empty,#ttn-history:empty{display:none}
 #buyer-history,#ttn-history{font-size:14px;margin-bottom:10px}
 #calls-bar{margin-bottom:14px}
-#calls-toggle,#rows [data-call-open],.wait-days{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:#fff4dd;color:#8b4300;border:1px solid #f3cf90;border-radius:10px;font-weight:700;white-space:nowrap}
+#calls-toggle,.wait-days{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:#fff4dd;color:#8b4300;border:1px solid #f3cf90;border-radius:10px;font-weight:700;white-space:nowrap}
 #calls-toggle{padding:8px 13px}
 #calls-toggle{background:#fff0ef;color:#ad2424;border-color:#ffbdb8}
 #calls-toggle b{background:#ad2424;color:white;border-radius:20px;min-width:24px;padding:2px 7px}
-#rows [data-call-open],.wait-days{margin-top:4px;padding:5px 9px;font-size:13px;min-height:0;height:auto}
-#rows [data-call-open].urgent,.wait-days.urgent{background:#fff0ef;color:#ad2424;border-color:#ffbdb8}
-#calls-toggle.done,#rows [data-call-open].done{background:#e9f9ef;color:#12683e;border-color:#9bd9b8}
+.wait-days{margin-top:4px;padding:5px 9px;font-size:13px;min-height:0;height:auto}
+.wait-days.urgent{background:#fff0ef;color:#ad2424;border-color:#ffbdb8}
+#calls-toggle.done{background:#e9f9ef;color:#12683e;border-color:#9bd9b8}
 #calls-toggle.done b{background:#12683e}
-#calls-toggle:hover,#rows [data-call-open]:hover{box-shadow:0 0 0 2px currentColor}
+#calls-toggle:hover{box-shadow:0 0 0 2px currentColor}
 #calls-error{color:#ab2424}
 #calls-panel{width:min(960px,calc(100% - 28px));padding:0 22px 10px}
 #calls-panel .dialog-head{position:sticky;top:0;background:white;padding:16px 0 10px;z-index:1}
@@ -986,7 +999,6 @@ html{scrollbar-gutter:stable}
   #retry-bar.idle #retry-progress{display:none}
   #retry-bar.idle #retry-errors::after{content:'ТТН';margin-left:4px}
   #orders .empty{padding:24px 12px;background:white;border-radius:14px}
-  #rows [data-call-open]{min-height:40px}
   #calls-panel .call-actions button{min-height:44px;border-radius:9px}
   #calls-panel .call-actions{gap:6px}
   #calls-panel .call-item{padding-block:12px}

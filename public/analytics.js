@@ -72,7 +72,7 @@ export function outcomeFor(lead){
 }
 // Use the buyer's phone across all sources, including orders outside the current report.
 export function buyerHistory(lead,orders){
-  const counts={received:0,declined:0,unclaimed:0,other_return:0};
+  const counts={received:0,declined:0,unclaimed:0,other_return:0,cancelled:0};
   for(const order of orders){
     if(order.phone!==lead.phone||order.id===lead.id||(lead.created_at&&Date.parse(order.created_at)>Date.parse(lead.created_at)))continue;
     const detail=deliveryDetail(order);

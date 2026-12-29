@@ -47,7 +47,7 @@
   });
   Object.assign(leads.find(l=>l.status==='new')||{},{notes:'Перетелефонувати 28 грудня о 12:00.',recipient_name:'Коваль Олена',recipient_phone:'+380670000000',
     details:'К-010 · 180×60×30 см',recipient_city:'селище Королево, Берегівський р-н, Закарпатська обл.',recipient_branch:'Відділення №1: вул. Центральна, 118'});
-  for(const [i,detail] of ['unclaimed','received','declined'].entries()){
+  for(const [i,detail] of ['unclaimed','received','declined','cancelled'].entries()){
     const previous=leads.find(l=>deliveryDetail(l)===detail);
     if(previous)Object.assign(previous,{phone:leads[i].phone,name:leads[i].name});
   }

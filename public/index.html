@@ -449,7 +449,16 @@
         <div class="directory-status"><div id="city-message" role="status"></div><button id="city-retry" class="ghost" type="button" hidden>Повторити пошук</button></div>
         <div id="city-options" role="listbox" aria-label="Населені пункти Нової пошти"></div>
       </div>
-      <label>Номер телефону отримувача<input name="recipient_phone" type="tel" maxlength="24" placeholder="+380…" autocomplete="off"></label>
+      <div class="recipient-phone">
+        <label for="recipient-phone">Номер телефону отримувача</label>
+        <div class="recipient-phone-control">
+          <input id="recipient-phone" name="recipient_phone" type="tel" maxlength="24" placeholder="+380…" autocomplete="off">
+          <label class="same-phone" title="Використати номер телефону із заявки">
+            <input id="same-phone" type="checkbox" autocomplete="off" aria-controls="recipient-phone" aria-label="Використати номер телефону із заявки" disabled>
+            Із заявки
+          </label>
+        </div>
+      </div>
       <label>Відділення Нової пошти<input name="recipient_branch" maxlength="180" placeholder="Номер або адреса" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="branch-options" aria-expanded="false" aria-describedby="branch-message"></label>
       <div id="branch-results" hidden>
         <div class="directory-status"><div id="branch-message" role="status"></div><button id="branch-retry" class="ghost" type="button" hidden>Повторити пошук</button></div>
