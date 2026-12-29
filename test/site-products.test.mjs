@@ -211,6 +211,42 @@ test('Заявка до першого імпорту не перетворює 
   assert.deepEqual(await store.get(lead.id),lead);
 });
 
+test('Після імпорту і перейменування ціни варіантів належать тільки прив’язаній картці',async t=>{
+  const store=await memory(t);
+  const link=shop('assortment','Каталог столів',1000);
+  await register(store,link);
+  const sync=()=>syncSiteProducts(store,link.hub,async()=>Response.json(await describeSite(link,false)),false);
+  await sync();
+  const site=await store.siteByOrigin(link.origin);
+  const item=await store.product({id:site.product_id});
+  const variants=[{sale_price:1500,cost_price:890},{sale_price:2000,cost_price:1250}];
+  await store.saveProduct(itemInput({...item,name:'Столи',cost_price:500,price_variants:variants},item.id),true);
+  await store.saveProduct(itemInput({name:'Стільці',sale_price:2000,cost_price:800}));
+  await sync();
+  const receive=data=>snapshot(store,intake(order(link,data)),null,site);
+  assert.equal((await receive({total:2000})).unit_cost,1250);
+  assert.equal((await receive({total:2000,quantity:2})).unit_cost,500);
+  assert.equal((await receive({product:'Стільці',total:2000})).unit_cost,800);
+  assert.deepEqual((await store.product({id:item.id})).price_variants,variants);
+});
+
+test('Supabase зберігає варіанти, а до оновлення схеми явно попереджає про відсутнє поле',async()=>{
+  const env={SUPABASE_URL:'https://cloud.example',SUPABASE_SECRET_KEY:'sb_secret_test'};
+  const variants=[{sale_price:2000,cost_price:1470}];
+  const item=itemInput({name:'Набір',sale_price:1000,cost_price:500,price_variants:variants});
+  let migrated=false;
+  const store=supabaseStore(env,async(url,init)=>{
+    const data=JSON.parse(init.body);
+    if(!migrated&&'price_variants' in data)
+      return Response.json({code:'PGRST204',message:"Could not find the 'price_variants' column"},{status:400});
+    return Response.json([data]);
+  });
+  await assert.rejects(store.saveProduct(item),{status:503,message:/price-variants\.sql/});
+  assert.equal((await store.saveProduct({...item,price_variants:[]})).cost_price,500);
+  migrated=true;
+  assert.deepEqual((await store.saveProduct(item,true)).price_variants,variants);
+});
+
 test('SQLite оновлює попередню схему без втрати цін і версій',async t=>{
   const directory=await mkdtemp(join(tmpdir(),'crm-products-'));
   const path=join(directory,'local.sqlite');
@@ -225,6 +261,7 @@ test('SQLite оновлює попередню схему без втрати ц
   try{
     const old=await store.product({id:'old'});
     assert.equal(old.cost_price,0);
+    assert.deepEqual(old.price_variants,[]);
     assert.equal(old.version,7);
     await register(store,link);
     const report=await syncSiteProducts(store,link.hub,async()=>Response.json(await describeSite(link,false)),true);

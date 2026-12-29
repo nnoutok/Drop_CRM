@@ -24,6 +24,7 @@ const files=new Map([
   ['/app.js',['public/app.js','text/javascript; charset=utf-8']],
   ['/ads.js',['public/ads.js','text/javascript; charset=utf-8']],
   ['/analytics.js',['public/analytics.js','text/javascript; charset=utf-8']],
+  ['/pricing.js',['public/pricing.js','text/javascript; charset=utf-8']],
   ['/favicon.svg',['public/favicon.svg','image/svg+xml']]
 ]);
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
@@ -288,7 +289,13 @@ export async function createCrmServer({env=process.env,store:given, demo=false, 
       }
       const productRoute=route.match(/^\/api\/products\/([^/]+)$/);
       if(productRoute&&uuid(productRoute[1])&&method==='PATCH'){
-        const product=await store.saveProduct(itemInput(await body(req),productRoute[1]),true);
+        const input=await body(req),id=productRoute[1];
+        // Older editors omit variants. Validate a changed base price against the saved list too.
+        if(typeof input?.name==='string'&&!Object.hasOwn(input,'price_variants')){
+          const current=await store.product({id});
+          if(current?.price_variants?.length)input.price_variants=current.price_variants;
+        }
+        const product=await store.saveProduct(itemInput(input,id),true);
         notify();
         return json(res,200,{product});
       }

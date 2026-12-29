@@ -35,6 +35,50 @@ const contact={name:'Тест CRM',phone:'0670000000'};
 const product={name:'Товар 1',sale_price:1000,cost_price:600};
 const landing=()=>({...contact,source:'shop',landing:'Для дому',product:'товар   1',request_id:randomUUID()});
 
+test('Варіанти з лендінгу підбираються за ціною штуки, зберігають ручні правки й стару маржу',async t=>{
+  const call=await crm(t);
+  const variants=[{sale_price:1500,cost_price:950},{sale_price:2000,cost_price:1430}];
+  const {product:item}=await call('products','POST',product,201);
+  const path='products/'+item.id;
+  const save=(data,status=200)=>call(path,'PATCH',{...product,version:1,...data},status);
+  for(const invalid of [null,{},[null],[{...variants[0],cost_price:1.5}],[{sale_price:1500}],
+    [{sale_price:1000,cost_price:999}],[variants[1],variants[1]]])
+    await save({price_variants:invalid},400);
+  const {product:edited}=await save({price_variants:variants});
+  assert.deepEqual(edited.price_variants,variants);
+  await save({version:edited.version,sale_price:1500},400);
+  const receive=async payload=>{
+    const {id}=await call('intake','POST',payload);
+    return (await call('leads/'+id)).lead;
+  };
+  const payload={...landing(),quantity:1,total:2000,details:'Розмір XL',unit_cost:1,price_variants:[]};
+  const expensive=await receive(payload);
+  assert.equal(expensive.unit_cost,1430);
+  assert.equal(margin(expensive),570);
+  for(const [quantity,total,cost] of [[2,2000,600],[1,1500,950],[2,3000,950],[3,6000,1430],
+    [2,2999,null],[1,1700,null],[1,null,null]]){
+    const lead=await receive({...landing(),total,quantity});
+    assert.equal(lead.product_id,item.id);
+    assert.equal(lead.unit_cost,cost);
+    assert.equal(lead.sale_total,total);
+    assert.equal(margin(lead),cost===null?null:total-cost*quantity);
+  }
+  const manual=async data=>(await call('leads','POST',{...contact,product_id:item.id,total:2000,...data},201)).lead;
+  assert.equal((await manual({})).unit_cost,1430);
+  assert.equal((await manual({unit_cost:0})).unit_cost,0);
+  assert.equal((await manual({total:undefined})).unit_cost,600);
+  assert.equal((await manual({total:null})).unit_cost,null);
+  const free=await manual({product_id:null,product:'Інший товар'});
+  const linked=await call('leads/'+free.id,'PATCH',{product_id:item.id,version:1,status:'new'});
+  assert.equal(linked.lead.unit_cost,1430);
+  const {product:updated}=await save({version:edited.version,price_variants:[{sale_price:2000,cost_price:0}]});
+  assert.equal((await receive(payload)).unit_cost,1430);
+  assert.equal((await receive({...landing(),total:2000})).unit_cost,0);
+  const {product:cleared}=await save({version:updated.version,price_variants:[]});
+  assert.deepEqual(cleared.price_variants,[]);
+  assert.equal((await receive({...landing(),total:1700})).unit_cost,600);
+});
+
 test('Відділення фільтруються за ідентифікатором населеного пункту, номером або адресою',async t=>{
   const ref=randomUUID(),other=randomUUID();
   const call=await crm(t,async(url,init)=>{

@@ -187,6 +187,8 @@
       const current=method==='PATCH'?catalog.find(p=>p.id===url.pathname.split('/').at(-1)):null;
       if(method==='PATCH'&&(!current||current.version!==input.version))return response({message:'Товар уже змінено або видалено.'},409);
       if(!normalize(input.name))return response({message:'Введіть назву товару.'},400);
+      const message=priceVariantsError(input.sale_price,input.price_variants??current?.price_variants??[]);
+      if(message)return response({message},400);
       if(catalog.some(p=>p!==current&&normalize(p.name)===normalize(input.name)))return response({message:'Такий товар уже є.'},409);
       const product=current||{id:'p-'+Date.now()};
       Object.assign(product,input,{version:(current?.version||0)+1});
@@ -237,8 +239,9 @@
     }
     if(url.pathname==='/api/leads'&&method==='POST'){
       const product=catalog.find(c=>input.product_id?c.id===input.product_id:normalize(c.name)===normalize(input.product));
+      const sale=catalogSale(product,input.total,input.quantity,input);
       const date=new Date().toISOString(),l={...input,product:product?.name||input.product,product_id:product?.id||null,return_fee:product?.return_fee??refusalFee,
-        sale_total:input.total??(product?.sale_price!=null?product.sale_price*input.quantity:null),unit_cost:input.unit_cost??product?.cost_price??null,id:'demo-'+Date.now(),source:'manual',landing:'Вручну',created_at:date,created_day:dayOf(new Date(date)),version:1,utm:{}};
+        sale_total:sale,unit_cost:input.unit_cost??catalogCost(product,sale,input.quantity),id:'demo-'+Date.now(),source:'manual',landing:'Вручну',created_at:date,created_day:dayOf(new Date(date)),version:1,utm:{}};
       l.phone='+380'+l.phone.replace(/\D/g,'').slice(-9);
       leads.unshift(l);return response({lead:l},201);
     }

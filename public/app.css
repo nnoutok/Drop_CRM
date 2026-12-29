@@ -154,6 +154,17 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:14px}.two{display:grid;gri
 #product-form{display:grid;gap:16px}
 #product-form label+.scope{margin-top:-9px}
 #product-form .two{gap:12px}
+.variant-editor,#price-variants{display:grid;gap:10px;min-width:0}
+#price-variants:empty{display:none}
+.variant-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) 38px;align-items:end;gap:8px}
+.variant-row label{font-size:13px;min-width:0}
+.variant-row .ghost{padding:0;height:42px;color:#b32633}
+.variant-row .ghost:hover{background:#fff1f1}
+#add-variant,#apply-cost{font-size:13px;padding:8px 11px;color:var(--blue);justify-self:start}
+#variant-help,#cost-hint{font-size:13px;line-height:1.45}
+#cost-hint{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:9px 12px;background:#fff5de;color:#804700;border-radius:10px}
+#variant-choice{display:flex;align-items:center;gap:10px}
+#order-variant{flex:1;min-width:0;font-size:14px;text-overflow:ellipsis}
 .catalog-choice,.tracking-field{display:flex;gap:10px;align-items:end}
 .catalog-choice label{flex:1}
 .catalog-choice select{min-width:0;max-width:100%;text-overflow:ellipsis}

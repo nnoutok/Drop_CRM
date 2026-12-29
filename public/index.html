@@ -423,10 +423,15 @@
       <button id="inline-product" class="secondary" type="button">+ Товар</button>
     </div>
     <label id="free-label">Назва товару<input name="product" maxlength="240"></label>
+    <label id="variant-choice" hidden>Варіант товару<select id="order-variant"></select></label>
     <div class="price-grid">
       <label>Шт.<input name="quantity" type="number" inputmode="numeric" step="1" min="1" max="999" value="1" required></label>
       <label>Продаж, разом<input name="total" type="number" min="0" max="100000000" placeholder="грн" step="1"></label>
       <label>Закупівля за шт.<input name="unit_cost" type="number" min="0" max="100000000" placeholder="грн" step="1"></label>
+    </div>
+    <div id="cost-hint" hidden>
+      <span id="cost-message"></span>
+      <button type="button" class="secondary" id="apply-cost"></button>
     </div>
     <output class="calc" id="order-profit" aria-live="polite"></output>
     <section class="shipment">
@@ -479,8 +484,14 @@
       <label>Продаж, грн за шт.<input name="sale_price" type="number" min="0" max="100000000" step="1" required placeholder="1 000"></label>
       <label>У дропера, грн за шт.<input name="cost_price" type="number" min="0" max="100000000" step="1" required placeholder="600"></label>
     </div>
-    <label>Вартість повернення, грн за посилку<input name="return_fee" type="number" min="0" max="100000000" step="1" placeholder="250"></label>
     <output class="calc" id="unit-profit" aria-live="polite"></output>
+    <section class="variant-editor" aria-label="Варіанти товару">
+      <div id="price-variants"></div>
+      <p id="variant-error" class="error" role="alert"></p>
+      <button type="button" class="secondary" id="add-variant">+ Додати варіант</button>
+      <p id="variant-help">Якщо закупівля залежить від варіанта, додайте його ціну за штуку. Без точного збігу CRM залишить закупівлю порожньою.</p>
+    </section>
+    <label>Вартість повернення, грн за посилку<input name="return_fee" type="number" min="0" max="100000000" step="1" placeholder="250"></label>
     <p id="product-changed" class="change-warning" role="status" hidden>Товар уже змінили. Ваші правки залишилися у формі. Скопіюйте їх і відкрийте товар знову.</p>
     <p id="product-error" class="error" role="alert"></p>
     <div class="actions"><button type="button" class="secondary" id="cancel-product">Скасувати</button><button class="primary">Зберегти товар</button></div>
@@ -495,7 +506,7 @@
     <label>Дублікат, який приєднати<select required id="merge-source"></select></label>
     <p class="merge-info" id="merge-move"></p>
     <p id="merge-summary" aria-live="polite"></p>
-    <p class="merge-note">Заявки, рекламу за всі дати й підключення сайтів перенесемо до основної картки. Ціни в попередніх заявках не зміняться. Для нових діятиме собівартість основної картки.</p>
+    <p class="merge-note">Заявки, рекламу за всі дати й підключення сайтів перенесемо до основної картки. Ціни в попередніх заявках не зміняться. Для нових діятимуть лише ціни й варіанти основної картки. Варіанти дубліката буде видалено.</p>
     <p id="merge-error" class="error" role="alert"></p>
     <div class="actions">
       <button type="button" class="secondary" id="merge-cancel">Скасувати</button>

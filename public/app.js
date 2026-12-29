@@ -2,6 +2,7 @@ import {findCities,settlementName,settlementQuery,createDirectoryCache,branchOpt
 import {initAds} from './ads.js';
 import {leadPageSize,outcomeFor,deliveryDetail,deliveryGroups,daysAtBranch,refusalFee,summarize,payoutSummary,warehouseSummary,returnBalance} from './analytics.js';
 import {initChecklist} from './checklist.js';
+import {catalogCost,priceVariantsError} from './pricing.js';
 (() => {
 'use strict';
 const $=s=>document.querySelector(s);
@@ -480,11 +481,13 @@ const callTip=['Передзвонити','При вході CRM нагадує 
 const recipientTip=['Дані отримувача','Покупець і отримувач можуть бути різними людьми. Введіть від двох літер міста чи села. Для «Камянець» CRM також перевірить «Кам’янець»; різні апострофи й тире розпізнаються однаково. Можна вставити «с. Іванівка, Одеська обл.» — пошук візьме назву без типу, району й області. Звірте область і район та виберіть результат мишею або стрілками й Enter. Потім знайдіть відділення за номером чи адресою. Зміна міста очищає попереднє відділення. Поверніться в поле міста, щоб знову відкрити підказки. Успішні результати міст і відділень запам’ятовуються на 5 хвилин. Якщо нічого не знайдено, скоротіть назву; якщо пошук недоступний, натисніть «Повторити пошук» або Enter. Можна ввести адресу вручну й зберегти. Якщо сервер не відповідає, CRM спробує звернутися до довідника напряму. У демоверсії є лише приклади, зокрема Кам’янець-Подільський, Королево та Київ.'];
 const arrivalTip=['Днів у відділенні','CRM рахує календарні дні від першого підтвердження прибуття за київським часом. У день прибуття цифри немає, наступного дня праворуч від статусу з’являється 1. Коли посилка чекає два дні або довше, статус і кількість днів стають червоними. Позначка «Зроблено» й відкладення дзвінка не змінюють колір. Наведіть курсор на цифру, щоб побачити дату прибуття за даними CRM. Якщо дата невідома, цифри немає. Після отримання чи повернення посилки лічильник зникає.'];
 const recipientPhoneTip=['Телефон отримувача','Якщо номер збігається з номером покупця, поставте галочку «Із заявки» праворуч у полі телефону отримувача. У новій заявці спочатку введіть повний номер покупця. Поки галочка активна, зміни номера покупця переносяться в це поле. Зніміть галочку до збереження, щоб повернути попереднє значення, або введіть інший номер вручну — галочка зніметься автоматично. Натисніть «Зберегти».'];
+const variantTip=['Варіант товару','Якщо в товару кілька цін, CRM ділить суму з лендінгу на кількість і підставляє закупівлю за точним збігом. Без збігу введіть закупівлю вручну. У картці виберіть «Варіант товару», щоб змінити продаж і закупівлю разом. Для виправлення лише закупівлі натисніть «Взяти з каталогу», якщо ціни відрізняються, і збережіть заявку.'];
 const screenTips={
   mobile:['На телефоні','Переходьте між заявками, замовленнями, рекламою й аналітикою на нижній панелі. Цифра біля «Заявки» показує кількість нових заявок. У «Ще» відкриваються товари, чеклист і налаштування.'],
   new:[
     callTip,
     quantityTip,
+    variantTip,
     historyTip,
     ['Картка на телефоні','Поруч із телефоном натисніть олівець для редагування. Якщо є дані отримувача або коментар, тут також з’являться ⓘ і значок повідомлення. Унизу картки виберіть «Замовив» або «Не замовив».'],
     ['Ручна перевірка','У новій заявці введіть повний номер покупця. Ще до збереження CRM покаже історію за номером, зокрема скільки разів покупець залишав заявку, але не замовив.'],
@@ -502,6 +505,7 @@ const screenTips={
     callTip,
     arrivalTip,
     quantityTip,
+    variantTip,
     historyTip,
     settlementTip,
     commentTip,
@@ -519,10 +523,12 @@ const screenTips={
   ],
   catalog:[
     ['Картка товару','Знайдіть товар за назвою, відкрийте олівцем або створіть новий. Укажіть ціну продажу та закупівлі за одну штуку, а вартість повернення — за посилку.'],
+    ['Кілька цін на лендінгу','Залиште першу пару цін у верхніх полях. Натисніть «+ Додати варіант» для кожної іншої ціни продажу, вкажіть її закупівлю за штуку й збережіть товар. Приберіть зайвий рядок значком кошика. У таблиці видно основні ціни та кількість варіантів.'],
+    ['Як CRM вибирає закупівлю','Для однієї штуки за 2 000 грн діє ціна 2 000, для двох за ту саму суму — 1 000 за штуку. Ціни продажу мають бути унікальними в межах картки. Якщо є варіанти, а точного збігу немає, закупівля в новій заявці залишиться порожньою. Без варіантів діє одна закупівля.'],
     ['Імпорт із сайтів','Імпорт додає відсутні товари з активних лендінгів. Після імпорту перевірте назву, ціну й заповніть закупівлю, щоб CRM могла порахувати маржу.'],
     ['Ціни та продажі','Різниця за штуку дорівнює ціні продажу мінус закупівля. У заявці зберігаються її власні ціни. Зміна картки не переписує старі продажі.'],
     ['Підсумки за весь час','«Продано» рахує одиниці отриманих товарів. Прибуток враховує їхню маржу, витрати на повернення та рекламу товару.'],
-    ['Об’єднання','Для одного товару з різних сайтів виберіть основну картку й дублікат. Перевірте напрямок перенесення. Заявки та сайти перейдуть до основної картки, рекламні суми за однакові дати додадуться.'],
+    ['Об’єднання','Для одного товару з різних сайтів виберіть основну картку й дублікат. Заздалегідь внесіть потрібні варіанти в основну картку. Ціни дубліката не переносяться. Заявки та сайти перейдуть до основної картки, рекламні суми за однакові дати додадуться.'],
     ['Видалення','Старі заявки й ціни залишаться у звітах. Щоб історія дубліката перейшла до іншого товару, спочатку об’єднайте картки.']
   ],
   ads:[
@@ -539,7 +545,7 @@ const screenTips={
     ['Період','Зліва — минулий місяць, справа — поточний до сьогодні. Повторне натискання знімає вибір місяця. У фільтрі можна задати власні дати й статус. Заявки відбираються за датою надходження, реклама — за датою витрат.'],
     ['Повна маржа','У «Продажах за товарами» для кожного товару додаються виплачена й невиплачена маржа отриманих посилок, маржа в процесі та маржа на складі. Враховуються вибрані дати й статус. Реклама й повернення не віднімаються. Якщо бракує цін, замість суми буде «—».'],
     ['Виплати','Угорі показано кількість і маржу отриманих посилок за період. З галочкою — виплачено, без неї — не виплачено. Фільтр статусу не змінює ці суми й маржу на складі.'],
-    ['Як рахується маржа','Від суми продажу віднімається закупівля за штуку, помножена на кількість. Наприклад, 2 499 грн за одну штуку мінус 1 930 грн закупівлі дають 569 грн маржі.'],
+    ['Як рахується маржа','Від суми продажу віднімається закупівля за штуку із заявки, помножена на кількість. Варіанти одного товару входять у спільний підсумок зі своїми закупівлями. Якщо в заявці бракує закупівлі, відкрийте її, вкажіть ціну й збережіть. Зміни цін у каталозі не перераховують старі заявки.'],
     ['Борг дроперу','Картка показує лише непогашені витрати за відмови й повернення за вибраний період незалежно від фільтра статусів. Натисніть суму й поставте галочку біля кожної посилки, за яку вже розрахувалися. Борг зменшиться, прибуток не зміниться. Усі повернення доступні через «Заявки» → «Відмови й повернення».'],
     ['Чистий прибуток','Маржа отриманих посилок мінус витрати на рекламу та повернення. Без фільтра статусів це сума обох груп виплат мінус ці витрати. Галочки не змінюють прибутку.'],
     ['Фільтри','Статус звужує вибір заявок у звіті. Реклама залишається за весь вибраний період. Для звірки з верхніми підсумками скиньте фільтр статусу.'],
@@ -557,6 +563,7 @@ const screenTips={
   ],
   settings:[
     ['Підключити лендінг','Вставте адресу сайту та натисніть «Підключити». Для зв’язку з CRM на лендінгу має бути налаштований серверний модуль приймання заявок.'],
+    ['Асортимент на лендінгу','Після підключення відкрийте «Товари» й додайте варіанти з різними цінами в картку товару. Для підбору закупівлі лендінг має передавати суму за один вид товару та його кількість.'],
     ['Перевірити доступність','Зелена точка означає, що сторінка й форма пройшли перевірку. Біля червоної вказано причину. Час поруч показує останню перевірку. Кнопка «Перевірити» запускає її вручну без створення заявки.'],
     ['Передача в CRM','Пауза зупиняє передачу нових заявок у CRM. Сайт і його Telegram працюють окремо. Зелена точка не підтверджує доставку повідомлень у Telegram.'],
     ['Зміна адреси','Видалення підключення зберігає попередні заявки та аналітику. Після підключення нової адреси перевірте прив’язку товару. Дублікати можна об’єднати в «Товарах».'],
@@ -567,6 +574,7 @@ const screenTips={
     callTip,
     arrivalTip,
     quantityTip,
+    variantTip,
     historyTip,
     settlementTip,
     commentTip,
@@ -1337,6 +1345,7 @@ function syncDialogs(latest,catalogChanged){
         state.productEditing=fresh;
         pf.name.value=fresh.name;pf.sale_price.value=fresh.sale_price??'';pf.cost_price.value=fresh.cost_price??'';
         pf.return_fee.value=fresh.return_fee??'';
+        fillVariants(fresh);
         calculateProduct();
       }
     }
@@ -1349,6 +1358,7 @@ function syncDialogs(latest,catalogChanged){
       $('#form-error').textContent='Товар видалено з каталогу. Перевірте назву й ціни перед збереженням.';
     }
     fillProducts(selected);
+    showVariantMatch();
   }
   const current=state.editing;
   if(!current||!latest||latest.id!==current.id)return;
@@ -1523,7 +1533,8 @@ function renderCatalog(){
       .map(link=>'<small class="product-site">'+escape(link.origin.replace('https://',''))+'</small>').join('');
     const profit=profitAmount(g),id=escape(p.id),name=escape(p.name);
     const cost=p.cost_price==null?'<button type="button" class="price-needed" data-edit="'+id+'" aria-label="Вказати закупівлю — '+name+'">Вказати</button>':cash(p.cost_price);
-    return '<tr><td><div class="catalog-name">'+packageIcon+'<div><strong>'+name+'</strong>'+sites+'</div></div></td>'+
+    const variants=p.price_variants?.length?'<small>Варіантів за ціною · '+(p.price_variants.length+1)+'</small>':'';
+    return '<tr><td><div class="catalog-name">'+packageIcon+'<div><strong>'+name+'</strong>'+sites+variants+'</div></div></td>'+
       '<td data-label="Продаж">'+cash(p.sale_price)+'</td><td data-label="Закупівля">'+cost+'</td>'+
       '<td data-label="Повернення"><button type="button" class="return-fee" data-edit="'+id+'" aria-label="Змінити вартість повернення — '+name+'">'+cash(p.return_fee??refusalFee)+'</button></td>'+
       '<td data-label="Різниця" class="'+tone(delta)+'">'+cash(delta)+'</td>'+
@@ -1568,6 +1579,7 @@ function showMerge(){
   const counts=p=>statsRows.reduce((sum,row)=>sum+(row.product_id===p.id?Number(row.total):0),0);
   const spend=p=>ads.rows().reduce((sum,row)=>sum+(row.items[p.id]||0),0);
   const detail=p=>p?[p.name,'Закупівля '+cash(p.cost_price)+' · Заявок '+counts(p)+' · Реклама '+(ads.error?'—':cash(spend(p)/100)),
+    ...(p.price_variants||[]).map(row=>cash(row.sale_price)+' → '+cash(row.cost_price)),
     ...productLinks.filter(link=>link.product_id===p.id).map(link=>link.origin)].join('\n'):'';
   $('#merge-keep').textContent=detail(target);
   $('#merge-move').textContent=detail(source);
@@ -1612,16 +1624,47 @@ mergeForm.onsubmit=async e=>{
     for(const el of mergeForm.elements)el.disabled=false;
   }
 };
-function showDifference(output,amount,cost,count,unit=false){
+function showDifference(output,amount,cost,count,label){
   const gap=diff(amount,cost,count);
   output.hidden=gap==null;
   output.innerHTML=gap==null?'':
-    '<span>'+(unit?'Різниця за штуку':'Закупівля '+cash(count*cost)+' · різниця')+'</span><strong class="'+tone(gap)+'">'+cash(gap)+'</strong>';
+    '<span>'+(label??'Закупівля '+cash(count*cost)+' · різниця')+'</span><strong class="'+tone(gap)+'">'+cash(gap)+'</strong>';
 }
-function calculateProduct(){showDifference($('#unit-profit'),decimal(pf.sale_price),decimal(pf.cost_price),1,true);}
+const variantsList=$('#price-variants');
+function appendVariant(variant={}){
+  const row=document.createElement('div');
+  row.className='variant-row';
+  row.innerHTML='<label>Продаж, грн/шт.<input type="number" min="0" max="100000000" step="1" required></label>'+
+    '<label>У дропера, грн/шт.<input type="number" min="0" max="100000000" step="1" required></label>'+
+    '<button type="button" class="ghost" aria-label="Прибрати варіант" title="Прибрати варіант">'+trashIcon+'</button>';
+  const [sale,cost]=row.querySelectorAll('input');
+  sale.value=variant.sale_price??'';
+  cost.value=variant.cost_price??'';
+  row.querySelector('button').onclick=()=>{
+    row.remove();productDirty=true;calculateProduct();
+    $('#add-variant').focus();
+  };
+  variantsList.append(row);
+  return sale;
+}
+function fillVariants(p){
+  variantsList.replaceChildren();
+  for(const row of p?.price_variants||[])appendVariant(row);
+}
+$('#add-variant').onclick=()=>{
+  productDirty=true;
+  appendVariant().focus();
+  calculateProduct();
+};
+function calculateProduct(){
+  $('#variant-error').textContent='';
+  const label=variantsList.childElementCount?'Різниця за основною ціною':'Різниця за штуку';
+  showDifference($('#unit-profit'),decimal(pf.sale_price),decimal(pf.cost_price),1,label);
+}
 function editProduct(p=null){
   productDirty=false;$('#product-changed').hidden=true;productForm.querySelector('.primary').disabled=false;
   productForm.reset();state.productEditing=p;
+  fillVariants(p);
   $('#product-title').textContent=p?'Змінити товар':'Новий товар';
   $('#product-error').textContent='';
   if(p){
@@ -1681,7 +1724,18 @@ productForm.onsubmit=async e=>{
   e.preventDefault();
   const old=state.productEditing,save=productForm.querySelector('.primary');
   const v={name:pf.name.value.trim(),sale_price:decimal(pf.sale_price),cost_price:decimal(pf.cost_price),return_fee:decimal(pf.return_fee)??refusalFee,version:old?.version};
-  save.disabled=true;$('#product-error').textContent='';
+  v.price_variants=Array.from(variantsList.children,row=>{
+    const [sale,cost]=row.querySelectorAll('input');
+    return {sale_price:decimal(sale),cost_price:decimal(cost)};
+  });
+  const error=priceVariantsError(v.sale_price,v.price_variants);
+  $('#product-error').textContent='';
+  if(error){
+    $('#variant-error').textContent=error;
+    $('#variant-error').scrollIntoView({block:'nearest'});
+    return;
+  }
+  save.disabled=true;
   try{
     const {product}=await api('/api/products'+(old?'/'+old.id:''),{method:old?'PATCH':'POST',body:JSON.stringify(v)});
     state.products=state.products.filter(p=>p.id!==product.id).concat(product).sort((a,b)=>a.name.localeCompare(b.name,'uk'));
@@ -1702,13 +1756,53 @@ function showProductFields(){
   $('#free-label').hidden=!custom;
   f.product.required=custom;f.product.disabled=!custom;
   $('#inline-product').hidden=!!f.product_id.value;
+  const product=productById(f.product_id.value);
+  $('#variant-choice').hidden=!product?.price_variants?.length;
+  orderVariant.replaceChildren();
+  if(product?.price_variants?.length){
+    const other=new Option('Інша ціна','');
+    other.disabled=true;
+    orderVariant.append(other,...[product,...product.price_variants].map(p=>new Option(cash(p.sale_price)+' за шт.',String(p.sale_price))));
+  }
 }
+const orderVariant=$('#order-variant');
+let manualCost=false;
+function currentCatalogCost(){
+  return catalogCost(productById(f.product_id.value),decimal(f.total),decimal(f.quantity));
+}
+function showVariantMatch(){
+  const hint=$('#cost-hint');
+  hint.hidden=true;
+  if($('#variant-choice').hidden)return;
+  const cost=currentCatalogCost();
+  orderVariant.value=cost==null?'':String(decimal(f.total)/decimal(f.quantity));
+  const actual=decimal(f.unit_cost);
+  if(cost!=null&&cost===actual)return;
+  hint.hidden=false;
+  $('#cost-message').textContent=cost==null?'Ціни за штуку немає серед варіантів. Перевірте суму й закупівлю.':
+    actual==null?'У каталозі є закупівля для цієї ціни.':'Закупівля в каталозі відрізняється.';
+  $('#apply-cost').hidden=cost==null;
+  $('#apply-cost').textContent='Взяти з каталогу · '+cash(cost);
+}
+function applyCatalogCost(){
+  f.unit_cost.value=currentCatalogCost()??'';
+  manualCost=false;leadDirty=true;
+  calculateOrder();
+}
+$('#apply-cost').onclick=applyCatalogCost;
+orderVariant.onchange=()=>{
+  if(!orderVariant.value||!f.quantity.reportValidity())return showVariantMatch();
+  f.total.value=Number(orderVariant.value)*Number(f.quantity.value);
+  rememberSale();
+  applyCatalogCost();
+};
 let saleBasis=null;
 function rememberSale(){
   const quantity=Number(f.quantity.value),total=decimal(f.total);
   saleBasis=quantity>0&&total!=null?{total,quantity}:null;
 }
 function calculateOrder(){
+  showVariantMatch();
   if(state.editing){
     const summary=$('#lead-info [data-order-total]');
     if(summary)summary.textContent=(f.quantity.value||'—')+' шт.'+(f.total.value===''?'':' · '+cash(decimal(f.total)));
@@ -1718,8 +1812,9 @@ function calculateOrder(){
 function chooseProduct(){
   showProductFields();
   const p=productById(f.product_id.value);
-  f.unit_cost.value=p?.cost_price??'';
   if(!state.editing || f.total.value==='')f.total.value=p?.sale_price!=null?p.sale_price*Number(f.quantity.value):'';
+  manualCost=false;
+  f.unit_cost.value=currentCatalogCost()??'';
   rememberSale();
   calculateOrder();
 }
@@ -1729,12 +1824,16 @@ f.quantity.oninput=()=>{
   const quantity=Number(f.quantity.value);
   if(f.quantity.validity.valid){
     if(saleBasis)f.total.value=Math.round(saleBasis.total*quantity/saleBasis.quantity);
-    else if(item?.sale_price!=null)f.total.value=item.sale_price*quantity;
+    else if(item?.sale_price!=null&&!item.price_variants?.length)f.total.value=item.sale_price*quantity;
   }
   calculateOrder();
 };
-f.total.oninput=()=>{rememberSale();calculateOrder();};
-f.unit_cost.oninput=calculateOrder;
+f.total.oninput=()=>{
+  rememberSale();
+  if(!manualCost&&!$('#variant-choice').hidden)f.unit_cost.value=currentCatalogCost()??'';
+  calculateOrder();
+};
+f.unit_cost.oninput=()=>{manualCost=f.unit_cost.value!=='';calculateOrder();};
 function shipping(){
   const l=state.editing,ttn=f.ttn.value.replace(/[\s-]/g,'');
   const saved=!!ttn && l?.ttn===ttn;
@@ -2075,6 +2174,7 @@ function fillLead(lead){
   for(const k of ['name','phone'])f[k].required=!lead;
   f.quantity.value=lead?.quantity??1;
   f.total.value=lead?.sale_total??'';f.unit_cost.value=lead?.unit_cost??'';
+  manualCost=lead?.unit_cost!=null;
   f.ttn.value=formatTTN(lead?.ttn||'');
   fillProducts(lead?.product_id||'');rememberSale();calculateOrder();shipping();
 }
